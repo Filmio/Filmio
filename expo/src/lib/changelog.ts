@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.57.2', date: '2026-12-23', title: "Dashes no longer listed",
+    intro: "The list of hidden labels is easier to read.",
+    improved: [
+      { title: "No dashes and lines under Verborgen", text: "In Settings, Appearance, \"Zenderlabels en categorieën verbergen\" dashes and vertical lines that you hid no longer appear as buttons under \"Verborgen\". They still stay out of the names. Want them back in the names? Tap \"Alles weer tonen\"; this also brings back your other hidden labels." },
+    ],
+  },
+  {
     version: '1.57.1', date: '2026-12-23', title: "Simpler Kijkstatus",
     intro: "The Kijkstatus page has one button less.",
     improved: [

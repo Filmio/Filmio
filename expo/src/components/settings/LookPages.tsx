@@ -50,7 +50,9 @@ export function LookPage() {
   );
 }
 
-/** Eén los teken, zoals | of -: iets groter, anders valt het weg. */
+/** Streepjes en strepen: die werken wel, maar staan niet als knop onder Verborgen. */
+const isLine = (label: string) => /^[-–—_|│┃｜¦❘‖]+$/u.test(label);
+/** Eén los teken, zoals ★ of #: iets groter, anders valt het weg. */
 const isSign = (label: string) => /^[^\p{L}\p{N}\s]$/u.test(label);
 
 const Pill = ({ label, count, on, onPress }: { label: string; count?: number; on: boolean; onPress(): void }) => (
@@ -95,6 +97,7 @@ export function LabelsPage() {
   // Op deze pagina verandert alles meteen; de rest van de app volgt als je even niet tikt of teruggaat
   const [chosen, setChosen] = useState(() => ({ channels: getPrefs().hiddenLabels, folders: getPrefs().hiddenFolderLabels }));
   const labels = chosen[tab];
+  const visible = labels.filter((l) => !isLine(l));
   const waiting = useRef<{ timer?: ReturnType<typeof setTimeout>; value?: typeof chosen }>({}).current;
   const commit = () => {
     clearTimeout(waiting.timer);
@@ -170,8 +173,8 @@ export function LabelsPage() {
       ) : null}
       <SettingsCard title="Verborgen">
         <View style={pills}>
-          {labels.map((l) => <Pill key={l} label={l} on onPress={() => save(labels.filter((x) => x !== l))} />)}
-          {labels.length ? null : <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 16 }}>Niets verborgen</Text>}
+          {visible.map((l) => <Pill key={l} label={l} on onPress={() => save(labels.filter((x) => x !== l))} />)}
+          {visible.length ? null : <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 16 }}>{labels.length ? 'Alleen streepjes' : 'Niets verborgen'}</Text>}
         </View>
       </SettingsCard>
       {!hints ? (
