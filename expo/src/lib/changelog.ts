@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.58.1', date: '2026-12-23', title: "More line symbols no longer listed",
+    intro: "A small follow-up for the list of hidden labels.",
+    improved: [
+      { title: "Symbols made of lines", text: "In Settings, Appearance, \"Zenderlabels en categorieën verbergen\" the symbol with three lines, and all other symbols that only consist of lines, no longer appear as buttons under \"Verborgen\". They still stay out of the names." },
+    ],
+  },
+  {
     version: '1.58.0', date: '2026-12-23', title: "Continue live TV where you paused",
     intro: "Pause a channel and carry on from the same moment, instead of jumping back to the live broadcast.",
     added: [

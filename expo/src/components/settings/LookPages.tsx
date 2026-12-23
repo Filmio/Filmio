@@ -51,7 +51,7 @@ export function LookPage() {
 }
 
 /** Streepjes en strepen: die werken wel, maar staan niet als knop onder Verborgen. */
-const isLine = (label: string) => /^[-–—_|│┃｜¦❘‖]+$/u.test(label);
+const isLine = (label: string) => /^[-_|=~¦‖｜≡≣☰☱-☷Ξ三\u2010-\u2015\u2212\u2500-\u257F\u2758-\u275A\uFE0E\uFE0F\s]+$/u.test(label);
 /** Eén los teken, zoals ★ of #: iets groter, anders valt het weg. */
 const isSign = (label: string) => /^[^\p{L}\p{N}\s]$/u.test(label);
 
