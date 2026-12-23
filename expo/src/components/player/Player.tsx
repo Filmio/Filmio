@@ -12,7 +12,7 @@ import { Glass, type MenuAnchor } from '@/components/ui';
 import { nowAndNext } from '@/lib/epg';
 import { addRecentChannel, allChannels, favoriteChannels, useLiveGroups } from '@/lib/live';
 import { type Aspect, setPlayerPrefs, usePlayerPrefs } from '@/lib/playerSession';
-import { type Channel, type Episode, isFinished, type PlaybackRequest } from '@/lib/types';
+import { type Channel, type Episode, isFinished, type PlaybackRequest, type Programme } from '@/lib/types';
 import { localFile, useDownloads } from '@/lib/downloads';
 import { findTrack, trackNames, usePrefs } from '@/lib/prefs';
 import { episodeSegments, type Segment, segmentAt } from '@/lib/segments';
@@ -26,7 +26,7 @@ import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
 import { ChannelGuide } from './ChannelGuide';
-import { CenterButtons, LiveBottom, type ToolProps, TopBar, VodBottom } from './Controls';
+import { ArchiveBottom, CenterButtons, LiveBottom, type ToolProps, TopBar, VodBottom } from './Controls';
 import { appleCanOpen, engineAvailable, engineOrder, fileType, preferredEngine } from './engines';
 import { EpisodePanel } from './EpisodePanel';
 import { type MenuItem, PlayerMenu } from './Menu';
@@ -235,6 +235,18 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const folder = useMemo(() => (channel ? groups.flatMap((g) => g.folders).find((f) => f.channels.some((c) => c.id === channel.id)) : undefined), [groups, channel]);
   const programmes = channel?.epgID ? library.epg[channel.epgID] : undefined;
   const guide = nowAndNext(programmes, now);
+  // Terugkijken: de tv-gids van die dag erbij zoeken, voor het programma van toen en wat erna kwam
+  const aired = request.aired;
+  const airedChannel = useMemo(() => (aired ? library.snapshot.channels.find((c) => (c.key ?? c.id) === aired.channelID) : undefined), [aired, library.snapshot]);
+  const [airedGuide, setAiredGuide] = useState<Programme[]>();
+  useEffect(() => {
+    if (!airedChannel) return;
+    let alive = true;
+    library.channelGuide(airedChannel).then((list) => { if (alive) setAiredGuide(list); }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [airedChannel?.id]);
+  const guideChannel = channel ?? airedChannel;
   const openChannel = (c: Channel) => {
     setPanel(undefined);
     if (!c.streamURL || c.id === request.itemID) return;
@@ -475,7 +487,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const others = sources.length > 1 || (sources.length === 1 && sources[0].url !== request.url);
   const names = useMemo(() => trackNames(menu?.kind === 'audio' ? tracks.audio : menu?.kind === 'subtitles' ? tracks.subtitles : []), [menu?.kind, tracks.audio, tracks.subtitles]);
   const moreItems: MenuItem[] = [
-    ...(live && channel ? [{ key: 'guide', label: 'TV-gids', icon: 'calendar-month-outline' as const, onPress: () => setPanel('guide') }] : []),
+    ...(guideChannel ? [{ key: 'guide', label: 'TV-gids', icon: 'calendar-month-outline' as const, onPress: () => setPanel('guide') }] : []),
     { key: 'info', label: 'Stream info', icon: 'information-outline', onPress: () => setPanel('info') },
     { key: 'sources', label: 'Andere bronnen', icon: 'access-point', items: others
       ? sources.map((s) => ({ key: s.id, label: s.label, note: s.note, checked: s.url === request.url, onPress: () => pickSource(s) }))
@@ -552,6 +564,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
             ) : null}
             {live
               ? <LiveBottom name={request.title} logo={request.imageURL} now={now} behind={livePaused || behind > 5 ? behind : undefined} paused={livePaused} programmes={programmes} {...tools} />
+              : aired ? <ArchiveBottom name={aired.name} logo={aired.logoURL} programme={aired.programme} programmes={airedGuide} position={time.position} onSeek={seek} onScrub={setScrubbing} {...tools} />
               : <VodBottom title={request.title} subtitle={subtitle} position={time.position} duration={time.duration} onSeek={seek} onScrub={setScrubbing} {...tools} />}
           </>
         )}
@@ -581,11 +594,15 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       {menu ? <PlayerMenu items={menuItems} anchor={menu.anchor} onClose={() => { setMenu(undefined); touch(); }} /> : null}
       {panel === 'episodes' ? <EpisodePanel episodes={episodes} currentID={request.itemID} watched={watched} onPick={pickEpisode} onClose={() => setPanel(undefined)} /> : null}
       {panel === 'info' ? <StreamInfoSheet load={() => surface.current?.info() ?? Promise.resolve({})} quality={quality()} engine={casting ? 'Chromecast' : ENGINE_NAMES[engine]} onClose={() => setPanel(undefined)} /> : null}
-      {panel === 'guide' && channel ? (
-        <ChannelGuide channel={channel} name={channel.name} now={now} onClose={() => setPanel(undefined)}
+      {panel === 'guide' && guideChannel ? (
+        <ChannelGuide channel={guideChannel} name={guideChannel.name} now={now} at={aired?.programme.start} onClose={() => setPanel(undefined)}
           onReplay={(r) => router.replace({ pathname: '/player', params: { key: stash(r) } })}
           // Terug naar het live-moment als je achterloopt of op pauze staat
-          onWatch={() => { if (behind > 5) restart(); else if (!playing) toggle(); }} />
+          onWatch={() => {
+            if (airedChannel?.streamURL) {
+              if (airedChannel.key) addRecentChannel(airedChannel.key);
+              router.replace({ pathname: '/player', params: { key: stash({ itemID: airedChannel.id, kind: 'live', url: airedChannel.streamURL, title: airedChannel.name, imageURL: airedChannel.logoURL } satisfies PlaybackRequest) } });
+            } else if (behind > 5) restart(); else if (!playing) toggle(); }} />
       ) : null}
     </View>
   );

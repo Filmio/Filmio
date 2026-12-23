@@ -43,8 +43,8 @@ export function LookPage() {
         <SwitchRow label="Titel tonen" value={settings.showPosterTitles} onChange={settings.setShowPosterTitles} />
         <PickerRow label="Score" value={prefs.posterScore} onChange={set('posterScore')} last options={[{ value: 'none', label: 'Geen' }, { value: 'imdb', label: 'IMDb' }, { value: 'rt', label: 'Rotten Tomatoes' }, { value: 'tmdb', label: 'TMDB' }]} />
       </SettingsCard>
-      <SettingsCard title="Zenders en mappen">
-        <SettingsRow label="Namen opschonen" onPress={() => openSettingsPage('labels')} last />
+      <SettingsCard title="Opgeschoonde titels">
+        <SettingsRow label="Zenderlabels en categorieën verbergen" onPress={() => openSettingsPage('labels')} last />
       </SettingsCard>
     </>
   );

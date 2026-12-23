@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.57.0', date: '2026-12-23', title: "TV guide while watching back",
+    intro: "When you watch back a programme from an earlier moment, the player now shows the TV guide of that day.",
+    added: [
+      { title: "Programme information while watching back", text: "The player now shows the same as with live TV: the channel with its logo, the day, the programme with its description, and the programme that came after it. The bar shows the times of that day, so you see for example that you are at 08:27 of yesterday. You can still drag the bar to skip." },
+      { title: "TV guide of that day in the player", text: "Tap the three dots while watching back and choose \"TV-gids\". The guide opens on the day you are watching, with \"Kijk je nu\" next to your programme. From there you start another programme, or go to the live channel." },
+    ],
+    improved: [
+      { title: "Old name is back", text: "\"Namen opschonen\" in Settings, Appearance is called \"Zenderlabels en categorieën verbergen\" again." },
+    ],
+  },
+  {
     version: '1.56.1', date: '2026-12-23', title: "Calmer resolution label",
     intro: "A small visual change in the window where you choose a source.",
     improved: [

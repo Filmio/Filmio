@@ -263,7 +263,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     }
     return out;
   }, [playlists, snapshots, hiddenMedia, hideAnime, hideAdult]);
-  // Nette namen (Namen opschonen) komen er als laatste overheen
+  // Nette namen (Zenderlabels en categorieën verbergen) komen er als laatste overheen
   const channelNames = useChannelNames();
   const channels = useMemo(() => {
     const own = Object.keys(channelNames).length > 0;

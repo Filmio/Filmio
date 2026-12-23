@@ -18,7 +18,7 @@ const DAY = 864e5;
 const dayStart = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 /** TV-gids van één zender, ook een aantal dagen terug: per dag, met omschrijving, Nu kijken en Herinnering. */
-export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }: { channel: Channel; name: string; now: number; onWatch(): void; /** Uitzending van eerder afspelen */ onReplay(request: PlaybackRequest): void; onClose(): void }) {
+export function ChannelGuide({ channel, name, now, at, onWatch, onReplay, onClose }: { channel: Channel; name: string; now: number; /** Begintijd van de uitzending die je terugkijkt: daar opent de gids */ at?: number; onWatch(): void; /** Uitzending van eerder afspelen */ onReplay(request: PlaybackRequest): void; onClose(): void }) {
   const library = useLibrary();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -41,7 +41,8 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
     if (!list.length) return [];
     return Array.from({ length: 10 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i - 7); return d.getTime(); });
   }, [list.length > 0, today]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [day, setDay] = useState(today);
+  const first = at === undefined ? today : dayStart(at);
+  const [day, setDay] = useState(first);
   const label = (d: number) => {
     if (d === today) return 'Vandaag';
     if (Math.round((d - today) / DAY) === 1) return 'Morgen';
@@ -49,7 +50,7 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
     return new Date(d).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
   };
   // Vandaag begint bij nu; wat er al geweest is, klap je open
-  const [earlier, setEarlier] = useState(false);
+  const [earlier, setEarlier] = useState(at !== undefined && first === today);
   const shown = useMemo(() => list.filter((p) => (day === today ? (p.stop > now || (earlier && dayStart(p.stop) === today)) && dayStart(p.start) <= today : dayStart(p.start) === day)), [list, day, today, now, earlier]);
   const hasEarlier = day === today && list.some((p) => p.stop <= now && dayStart(p.stop) === today);
   const replay = (p: Programme) => {
@@ -60,7 +61,15 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
   // Met vorige dagen ervoor staat Vandaag anders buiten beeld
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const strip = useRef<any>(null);
-
+  // Bij terugkijken meteen naar de uitzending die je kijkt
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = useRef<any>(null);
+  const watching = at !== undefined && day === first ? shown.findIndex((p) => p.start === at) : -1;
+  useEffect(() => {
+    if (watching < 1) return;
+    const t = setTimeout(() => rows.current?.scrollToIndex({ index: watching, viewOffset: 40, animated: false }), 60);
+    return () => clearTimeout(t);
+  }, [watching, full]);
 
   const slide = useRef(new Animated.Value(height)).current;
   useEffect(() => { Animated.timing(slide, { toValue: 0, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [slide]);
@@ -102,7 +111,7 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
         {days.length ? (
           <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: insets.left + 16, paddingVertical: 10 }}>
             {days.map((d) => (
-              <Pressable key={d} onLayout={d === today ? (e) => strip.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - insets.left - 90), animated: false }) : undefined} onPress={() => { setDay(d); setOpen(undefined); }} accessibilityState={{ selected: d === day }}
+              <Pressable key={d} onLayout={d === first ? (e) => strip.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - insets.left - 90), animated: false }) : undefined} onPress={() => { setDay(d); setOpen(undefined); }} accessibilityState={{ selected: d === day }}
                 style={{ height: 33, borderRadius: 17, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: d === day ? '#fff' : 'rgba(255,255,255,0.13)' }}>
                 <Text style={{ color: d === day ? '#000' : 'rgba(255,255,255,0.7)', fontSize: 14, fontWeight: d === day ? '600' : '400' }}>{label(d)}</Text>
               </Pressable>
@@ -110,7 +119,10 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
           </ScrollView>
         ) : null}
         <FlatList
-          key={day}
+          ref={rows}
+          key={`${day}|${!!full}`}
+          initialNumToRender={Math.max(10, watching + 8)}
+          onScrollToIndexFailed={() => {}}
           data={shown}
           extraData={[open, reminders, now]}
           keyExtractor={(p) => String(p.start)}
@@ -139,6 +151,7 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       {live ? <View style={{ height: 17, borderRadius: 9, paddingHorizontal: 7, justifyContent: 'center', backgroundColor: '#DE4B3F' }}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '800', letterSpacing: 0.2 }}>LIVE</Text></View> : null}
                       <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13.5, lineHeight: 20, fontVariant: ['tabular-nums'] }}>{timeRange(p)}</Text>
+                      {p.start === at ? <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>Kijk je nu</Text> : null}
                       {back ? <MaterialCommunityIcons name="history" size={16} color="#fff" accessibilityLabel="Terug te kijken" /> : null}
                     </View>
                     {live ? (

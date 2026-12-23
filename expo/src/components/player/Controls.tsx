@@ -52,7 +52,7 @@ function RoundButton({ size, label, onPress, children }: { size: number; label: 
 }
 
 /** Tijdbalk: sleep of tik om naar een ander moment te gaan. */
-function Scrubber({ position, duration, onScrub, onSeek }: { position: number; duration: number; onScrub(active: boolean): void; onSeek(seconds: number): void }) {
+function Scrubber({ position, duration, from, onScrub, onSeek }: { position: number; duration: number; /** Begintijd van een uitzending: dan staan er kloktijden onder de balk */ from?: number; onScrub(active: boolean): void; onSeek(seconds: number): void }) {
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<number>();
   const live = useRef({ width: 0, duration: 0, startX: 0, value: 0, onScrub, onSeek });
@@ -91,8 +91,17 @@ function Scrubber({ position, duration, onScrub, onSeek }: { position: number; d
         <View pointerEvents="none" style={{ position: 'absolute', left: Math.max(0, Math.min(width - 3, x - 1.5)), width: 3, height: drag !== undefined ? 24 : 18, borderRadius: 1.5, backgroundColor: '#fff' }} />
       </View>
       <View pointerEvents="none" style={{ height: 18, marginTop: 1 }}>
-        <Text style={[styles.time, { position: 'absolute', width: 80, textAlign: 'center', left: Math.max(-14, Math.min(width - 146, x - 40)) }]}>{formatTime(shown)}</Text>
-        <Text style={[styles.time, { position: 'absolute', right: 0 }]}>-{formatTime(duration - shown)}</Text>
+        {from === undefined ? (
+          <>
+            <Text style={[styles.time, { position: 'absolute', width: 80, textAlign: 'center', left: Math.max(-14, Math.min(width - 146, x - 40)) }]}>{formatTime(shown)}</Text>
+            <Text style={[styles.time, { position: 'absolute', right: 0 }]}>-{formatTime(duration - shown)}</Text>
+          </>
+        ) : (
+          <>
+            {x > 78 ? <Text style={[styles.time, { position: 'absolute', left: 0 }]}>{clock(from)}</Text> : null}
+            <Text style={[styles.time, { position: 'absolute', width: 80, textAlign: x > 78 ? 'center' : 'left', color: '#fff', left: x > 78 ? Math.min(width - 60, x - 40) : 0 }]}>{clock(from + shown * 1000)}</Text>
+          </>
+        )}
       </View>
     </View>
   );
@@ -221,22 +230,9 @@ export function VodBottom({ title, subtitle, position, duration, onSeek, onScrub
 const LATE = 150;
 const MAIN = 0.79; // breedte van het huidige programma in de balk
 
-/** Onderkant voor live tv: zender, programma met omschrijving, en de balk met het volgende programma erachter. */
-export function LiveBottom({ name, logo, now, behind, paused, programmes, ...tools }: ToolProps & {
-  name: string; logo?: string; now: number; /** Zoveel seconden loop je achter; leeg als je live kijkt */ behind?: number; paused?: boolean; programmes?: Programme[];
-}) {
-  const late = behind !== undefined;
-  /** Het moment dat je op het scherm ziet: bij een pauze blijft dat staan terwijl live doorloopt */
-  const live = late ? Date.now() : now;
-  const seen = live - (behind ?? 0) * 1000;
-  const { now: current, next } = nowAndNext(programmes, seen);
-  const [width, setWidth] = useState(0);
-  const main = width * MAIN - 8;
-  const x = current ? elapsed(current, seen) * main : 0;
-  const edge = current && late ? elapsed(current, live) * main : 0;
+/** Zender, programma met omschrijving en de knoppen; daaronder de balk. */
+function ChannelBottom({ name, logo, day, current, children, ...tools }: ToolProps & { name: string; logo?: string; day?: string; current?: Programme; children: ReactNode }) {
   const wide = tools.landscape;
-  // De huidige tijd alleen tonen als hij niet over de tijden ernaast valt
-  const showNow = !!current && x > 90 && x < main - 34;
   const text = (
     <View style={{ flex: 1 }} pointerEvents="none">
       <Text numberOfLines={1} style={{ color: '#fff', fontSize: 14, lineHeight: 19, fontWeight: '500' }}>{current?.title ?? 'Geen programma-informatie'}</Text>
@@ -247,6 +243,7 @@ export function LiveBottom({ name, logo, now, behind, paused, programmes, ...too
     <View pointerEvents="none" style={{ flex: wide ? 1 : undefined, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
       <ChannelLogo url={logo} name={name} width={54} height={34} />
       <Text numberOfLines={1} style={{ flexShrink: 1, color: '#fff', fontSize: 18, fontWeight: '700' }}>{name}</Text>
+      {day ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, fontWeight: '500', marginLeft: -4 }}>{day}</Text> : null}
     </View>
   );
   return (
@@ -262,6 +259,56 @@ export function LiveBottom({ name, logo, now, behind, paused, programmes, ...too
           <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>{text}<Tools {...tools} /></View>
         </>
       )}
+      {children}
+    </Bottom>
+  );
+}
+
+/** Onderkant bij terugkijken: net als live, met het programma van toen en het programma dat erna kwam. In de balk kun je spoelen. */
+export function ArchiveBottom({ name, logo, programme, programmes, position, onSeek, onScrub, ...tools }: ToolProps & {
+  name: string; logo?: string; programme: Programme; /** Tv-gids van de zender, zodra die er is */ programmes?: Programme[]; position: number; onSeek(seconds: number): void; onScrub(active: boolean): void;
+}) {
+  // De opname loopt iets langer door: dan is het volgende programma al begonnen
+  const seen = programme.start + position * 1000;
+  const found = nowAndNext(programmes, seen);
+  const current = found.now ?? programme;
+  const next = found.next ?? programmes?.find((p) => p.start >= current.stop);
+  const offset = (current.start - programme.start) / 1000;
+  const today = new Date().setHours(0, 0, 0, 0);
+  const ago = Math.round((today - new Date(programme.start).setHours(0, 0, 0, 0)) / 864e5);
+  const day = ago === 0 ? 'Vandaag' : ago === 1 ? 'Gisteren' : new Date(programme.start).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+  return (
+    <ChannelBottom name={name} logo={logo} day={day} current={current} {...tools}>
+      <View pointerEvents="box-none" style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+        <View style={{ flex: MAIN }}>
+          <Scrubber position={Math.max(0, position - offset)} duration={(current.stop - current.start) / 1000} from={current.start} onSeek={(s) => onSeek(offset + s)} onScrub={onScrub} />
+        </View>
+        <View pointerEvents="none" style={{ flex: 1 - MAIN }}>
+          <View style={{ height: 24, justifyContent: 'center' }}><View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)' }} /></View>
+          <Text numberOfLines={1} style={[styles.time, { marginTop: 1 }]}>{clock(next?.start ?? current.stop)}{next ? `  ${next.title}` : ''}</Text>
+        </View>
+      </View>
+    </ChannelBottom>
+  );
+}
+
+/** Onderkant voor live tv: zender, programma met omschrijving, en de balk met het volgende programma erachter. */
+export function LiveBottom({ name, logo, now, behind, paused, programmes, ...tools }: ToolProps & {
+  name: string; logo?: string; now: number; /** Zoveel seconden loop je achter; leeg als je live kijkt */ behind?: number; paused?: boolean; programmes?: Programme[];
+}) {
+  const late = behind !== undefined;
+  /** Het moment dat je op het scherm ziet: bij een pauze blijft dat staan terwijl live doorloopt */
+  const live = late ? Date.now() : now;
+  const seen = live - (behind ?? 0) * 1000;
+  const { now: current, next } = nowAndNext(programmes, seen);
+  const [width, setWidth] = useState(0);
+  const main = width * MAIN - 8;
+  const x = current ? elapsed(current, seen) * main : 0;
+  const edge = current && late ? elapsed(current, live) * main : 0;
+  // De huidige tijd alleen tonen als hij niet over de tijden ernaast valt
+  const showNow = !!current && x > 90 && x < main - 34;
+  return (
+    <ChannelBottom name={name} logo={logo} current={current} {...tools}>
       <View pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: 12 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ width: Math.max(0, main), height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)', overflow: 'hidden' }}>
@@ -288,7 +335,7 @@ export function LiveBottom({ name, logo, now, behind, paused, programmes, ...too
           {next ? <Text numberOfLines={1} style={[styles.time, { position: 'absolute', left: main + 8, right: 0 }]}>{clock(next.start)}  {next.title}</Text> : null}
         </View>
       </View>
-    </Bottom>
+    </ChannelBottom>
   );
 }
 

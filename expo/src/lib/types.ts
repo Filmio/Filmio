@@ -215,6 +215,8 @@ export interface PlaybackRequest {
   listID?: string;
   /** Teruggekeken uitzending: niet bij Verder kijken zetten */
   archive?: boolean;
+  /** Bij een teruggekeken uitzending: zender en programma, voor de tv-gids van toen in de speler */
+  aired?: { channelID: string; name: string; logoURL?: string; programme: Programme };
 }
 
 export const progressFraction = (p: WatchProgress) => (p.duration > 0 ? Math.min(Math.max(p.position / p.duration, 0), 1) : 0);

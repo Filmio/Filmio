@@ -73,7 +73,11 @@ export const canReplay = (channel: Channel, p: Programme, now: number) => !!chan
 
 export function replayRequest(channel: Channel, p: Programme, when: string): PlaybackRequest | undefined {
   const url = archiveURL(channel, p);
-  return url ? { itemID: `archive|${channel.key ?? channel.id}|${p.start}`, kind: 'movie', archive: true, url, title: p.title, subtitle: `${channel.name} · ${when}`, imageURL: channel.logoURL } : undefined;
+  const channelID = channel.key ?? channel.id;
+  return url ? {
+    itemID: `archive|${channelID}|${p.start}`, kind: 'movie', archive: true, url, title: p.title, subtitle: `${channel.name} · ${when}`, imageURL: channel.logoURL,
+    aired: { channelID, name: channel.name, logoURL: channel.logoURL, programme: p },
+  } : undefined;
 }
 
 /** Dezelfde uitzending om op je iPhone te bewaren, met een vaste datum in plaats van 'gisteren'. */
