@@ -58,7 +58,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const engineChoice = live ? choices.engineLive : choices.engineVOD;
   // Staat de titel op het toestel, dan die gebruiken
   const downloads = useDownloads();
-  const file = localFile(request.itemID);
+  const saved = localFile(request.itemID);
+  // Kan de speler het gedownloade bestand niet openen (.ts in Expo Go), dan gewoon streamen
+  const file = saved && (engineOrder().some((e) => e !== 'apple') || appleCanOpen(saved)) ? saved : undefined;
   const url = file ?? request.url;
   /** In de speler gekozen: geldt alleen tot je de speler sluit, Instellingen blijft zoals het is */
   const [onceEngine, setOnceEngine] = useState<EngineID>();

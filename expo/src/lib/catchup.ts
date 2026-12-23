@@ -43,7 +43,8 @@ function fill(text: string, p: Programme): string {
   });
 }
 
-function archiveURL(channel: Channel, p: Programme): string | undefined {
+/** whole = als één bestand, om te bewaren. Kan de aanbieder dat niet, dan komt er een adres met losse stukjes terug. */
+function archiveURL(channel: Channel, p: Programme, whole = false): string | undefined {
   const { catchup, streamURL: url } = channel;
   if (!catchup || !url) return undefined;
   const start = Math.floor(p.start / 1000);
@@ -54,10 +55,11 @@ function archiveURL(channel: Channel, p: Programme): string | undefined {
       if (!m) return undefined;
       const [Y, mo, d, H, M] = parts(p.start, catchup.zone);
       // Iets langer, want programma's lopen vaak uit
-      return `${m[1]}/timeshift/${m[2]}/${m[3]}/${Math.ceil(seconds / 60) + 5}/${Y}-${mo}-${d}:${H}-${M}/${m[4]}.m3u8`;
+      return `${m[1]}/timeshift/${m[2]}/${m[3]}/${Math.ceil(seconds / 60) + 5}/${Y}-${mo}-${d}:${H}-${M}/${m[4]}.${whole ? 'ts' : 'm3u8'}`;
     }
     case 'append': return url + fill(catchup.source ?? '', p);
     case 'flussonic': case 'flussonic-hls': case 'fs':
+      if (whole && /\.m3u8/i.test(url)) return url.replace(/\/[^/?]+\.m3u8/i, `/archive-${start}-${seconds}.mp4`);
       if (catchup.source) return fill(catchup.source, p);
       return /\.m3u8/i.test(url) ? url.replace(/\/([^/?]+)\.m3u8/i, `/$1-${start}-${seconds}.m3u8`) : undefined;
     default:
@@ -72,4 +74,11 @@ export const canReplay = (channel: Channel, p: Programme, now: number) => !!chan
 export function replayRequest(channel: Channel, p: Programme, when: string): PlaybackRequest | undefined {
   const url = archiveURL(channel, p);
   return url ? { itemID: `archive|${channel.key ?? channel.id}|${p.start}`, kind: 'movie', archive: true, url, title: p.title, subtitle: `${channel.name} · ${when}`, imageURL: channel.logoURL } : undefined;
+}
+
+/** Dezelfde uitzending om op je iPhone te bewaren, met een vaste datum in plaats van 'gisteren'. */
+export function keepRequest(channel: Channel, p: Programme, when: string, image?: string): PlaybackRequest | undefined {
+  const request = replayRequest(channel, p, when);
+  const url = archiveURL(channel, p, true);
+  return request && url ? { ...request, url, imageURL: image } : undefined;
 }

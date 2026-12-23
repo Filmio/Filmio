@@ -133,7 +133,7 @@ export function DownloadsPage() {
               {[...groups].map(([key, items], g) => {
                 const lastGroup = g === groups.size - 1;
                 const d = items[0];
-                if (!d.request.seriesID) return row(d, { title: d.request.title, sub: `Film · ${megabytes(d.bytes)}`, art: d.request.imageURL, icon: 'play', onPress: () => watch(d), remove: [d], last: lastGroup });
+                if (!d.request.seriesID) return row(d, { title: d.request.title, sub: `${d.request.archive ? d.request.subtitle : 'Film'} · ${megabytes(d.bytes)}`, art: d.request.imageURL, icon: 'play', onPress: () => watch(d), remove: [d], last: lastGroup });
                 if (items.length === 1) return row(d, { title: d.request.title, sub: [d.request.subtitle, megabytes(d.bytes)].filter(Boolean).join(' · '), art: d.request.imageURL, icon: 'play', onPress: () => watch(d), remove: [d], last: lastGroup });
                 const open = unfolded === key;
                 const sorted = [...items].sort((a, b) => (a.request.subtitle ?? '').localeCompare(b.request.subtitle ?? '', 'nl', { numeric: true }));

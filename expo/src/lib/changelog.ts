@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.54.0', date: '2026-12-23', title: "Download a broadcast",
+    intro: "You can now save a programme from the TV guide on your iPhone, with the same download button as films and series.",
+    added: [
+      { title: "Download button in the watch-back window", text: "Tap a programme with a clock in the TV guide on Live and you see a download button next to \"Terugkijken\". It works and moves the same as on the page of a film or series: a ring shows how far it is and a check mark appears when it is ready. You find your saved broadcasts in Settings under Downloads. While downloading, some providers do not allow you to watch something else at the same time." },
+    ],
+    improved: [
+      { title: "Calendar button removed", text: "The calendar button in that window has made way for the download button. You still open the full guide of a channel by holding its logo in the TV guide, or by holding the channel in the list." },
+      { title: "Clear about what plays where", text: "Most providers supply broadcasts as a file that Expo Go cannot open, only the Watchtivo app itself. The app tells you this before you start downloading. Watching back without downloading keeps working as before." },
+    ],
+  },
+  {
     version: '1.53.2', date: '2026-12-23', title: "Larger TV guide",
     intro: "Everything in the big TV guide on Live is a size larger, so it is easier to read and to tap.",
     improved: [
