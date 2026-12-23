@@ -138,14 +138,10 @@ export function cleanCategories(list: MediaCategory[], labels: readonly string[]
 export interface LabelHint { label: string; count: number }
 /** Woorden die vrijwel altijd een toevoeging zijn en geen deel van de naam. */
 const KNOWN = /^(?:SD|(?:HD|FHD|UHD)(?:\+|TV)?|QHD|[248]K\+?|\d{3,4}[PI]|HDR(?:10\+?)?|SDR|HLG|DV|DOVI|FULLHD|10BIT|HEVC|[HX]\.?26[45]|AVC|MPEG[24]|AV1|\d{2}FPS|RAW|VIP|BACKUP|BK|LOW|LQ|HQ|SQ|PPV|24\/7|MULTI|DUAL|SUBS?|ATMOS|DOLBY|TRUEHD|DTS|E?AC-?3|DDP?|AAC|[57]\.1|WEB-?DL|WEB-?RIP|WEB|BLU-?RAY|BDRIP|REMUX|HDCAM|HDTS|CAM|TEST|ULTRA|ALT|MAIN|GOLD|PREMIUM|NEW|NIEUW|OTT|SAT|IPTV|OD|VOD)$/i;
-/** Losse tekens die playlists als versiering gebruiken. */
-const SIGNS = ['|', '#', '_', '*', '~', '=', '•', '│', '┃'];
-const DASHES = ['-', '–', '—'];
-const LOOSE_DASH = /(?<![\p{L}\p{N}])[-–—]|[-–—](?![\p{L}\p{N}])/gu;
 const CODE = new RegExp(`^[\\s${SEP}]*([A-Z]{2,4})\\s*([|:·•│┃｜¦❘‖–—]|-(?=\\s))`, 'u');
 
 const SPECIAL = /[^\x20-\x7E]/;
-/** Teksten uit de namen van de playlist die je waarschijnlijk niet wilt zien, de meest voorkomende eerst. */
+/** Teksten uit de namen van de playlist die je waarschijnlijk niet wilt zien. Losse tekens en icoontjes niet: die voeg je zelf toe als eigen tekst. */
 function* labelSteps(names: string[], codes: boolean): Generator<void, LabelHint[]> {
   const counts = new Map<string, LabelHint>();
   const add = (label: string) => {
@@ -181,9 +177,6 @@ function* labelSteps(names: string[], codes: boolean): Generator<void, LabelHint
       if (parts.length) { words.delete(w); parts.forEach((x) => words.add(x)); }
     }
     for (const w of new Map([...words].map((w) => [w.toUpperCase(), w])).values()) add(w);
-    if (SPECIAL.test(name)) for (const icon of new Set(name.match(ICONS) ?? [])) if (icon.trim() && !/[\u200B-\u200F\uFE0E\uFE0F]/.test(icon)) { prefixes.add(icon); add(icon); }
-    for (const sign of SIGNS) if (name.includes(sign)) { prefixes.add(sign); add(sign); }
-    if (/[-–—]/.test(name)) { const dashes: string[] = name.match(LOOSE_DASH) ?? []; for (const sign of DASHES) if (dashes.includes(sign)) { prefixes.add(sign); add(sign); } }
     // Bij mappen: korte codes voorop of achteraan die vaker voorkomen
     if (!codes) {
       const list = name.split(/[\s|│┃:]+/).filter(Boolean);

@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.54.2', date: '2026-12-23', title: "Only useful suggestions",
+    intro: "The page where you hide pieces of text from names no longer suggests loose symbols and icons.",
+    improved: [
+      { title: "Loose symbols and icons removed from the list", text: "In Settings, Appearance, \"Zenderlabels en categorieën verbergen\" you no longer see separate dashes, lines, stars, smileys and other icons among the suggestions, for both channels and folders. That leaves the labels that matter, such as HD, 4K and \"NL |\". Want to hide a symbol anyway? Tap \"Eigen tekst toevoegen\" and type it. Symbols you already hid stay hidden." },
+    ],
+  },
+  {
     version: '1.54.1', date: '2026-12-23', title: "Labels found completely",
     intro: "The page where you hide pieces of text from channel names now finds more, such as HD, and is easier to read.",
     improved: [
