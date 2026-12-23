@@ -1,0 +1,197 @@
+name: Watchtivo voor FlareStore
+run-name: ${{ github.event.head_commit.message || 'Nieuwe versie voor FlareStore' }}
+
+# Bouwt de losse Watchtivo-app voor iPhone, met beide spelers en Chromecast erin. Zonder handtekening van Apple:
+# de app moet nog ondertekend worden voordat je hem kunt installeren.
+on:
+  workflow_dispatch: {}
+  # Alleen op verzoek van de gebruiker: een nieuw nummer in flarestore.txt start de bouw, een gewone push niet
+  push:
+    branches: [engines]
+    paths: [flarestore.txt]
+
+concurrency:
+  group: ios-engines-${{ github.run_id }}
+  cancel-in-progress: false
+
+env:
+  # Expo-onderdelen zelf bouwen: de kant-en-klare ExpoImage brengt een tweede libdav1d mee, en die botst met die van KSPlayer
+  EXPO_USE_PRECOMPILED_MODULES: "0"
+  # Posters en scores; staan in GitHub bij Settings → Secrets and variables → Actions
+  EXPO_PUBLIC_TMDB_KEY: ${{ secrets.TMDB_KEY }}
+  EXPO_PUBLIC_OMDB_KEY: ${{ secrets.OMDB_KEY }}
+  FILTER: "error:|warning: unre|BUILD|TEST|Resolved|@ [0-9]|MELDING|GELUKT|INFO|Test Case|XCTAssert|failed"
+
+jobs:
+  spelers:
+    name: Spelers controleren
+    # Allebei geslaagd op 22 december; alleen nog draaien als je de test zelf start
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [WatchtivoAether, WatchtivoKS]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_27*.app /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+      - name: Bouwen voor iPhone
+        working-directory: expo/native/${{ matrix.package }}
+        run: |
+          set -o pipefail
+          xcodebuild -resolvePackageDependencies -scheme ${{ matrix.package }} -derivedDataPath /tmp/dd > /tmp/resolve.log 2>&1 || { tail -20 /tmp/resolve.log; exit 1; }
+          [ ${{ matrix.package }} = WatchtivoAether ] && bash ../patch-aether.sh /tmp/dd || true
+          S=0; xcodebuild build -scheme ${{ matrix.package }} -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO > /tmp/build.log 2>&1 || S=$?
+          grep -E "$FILTER" /tmp/build.log | grep -vE '^ +export ' | cut -c1-400 > /tmp/kort.txt || true; tail -160 /tmp/kort.txt
+          exit $S
+      - name: Echt afspelen in de simulator
+        if: always()
+        working-directory: expo/native/${{ matrix.package }}
+        run: |
+          set -o pipefail
+          npm install --silent --prefix /tmp/hs http-server@14
+          (cd ../test-media && /tmp/hs/node_modules/.bin/http-server -p 8099 -a 127.0.0.1 -s) &
+          for i in $(seq 1 60); do curl -sfI -o /dev/null http://127.0.0.1:8099/film.mkv && break; sleep 1; done
+          curl -sfI http://127.0.0.1:8099/film.mkv | sed -n 1,3p
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcodebuild -resolvePackageDependencies -scheme ${{ matrix.package }} -derivedDataPath /tmp/ddt > /tmp/resolve.log 2>&1 || { tail -20 /tmp/resolve.log; exit 1; }
+          [ ${{ matrix.package }} = WatchtivoAether ] && bash ../patch-aether.sh /tmp/ddt || true
+          S=0; xcodebuild test -scheme ${{ matrix.package }} -destination "id=$ID" -derivedDataPath /tmp/ddt -skipPackagePluginValidation -skipMacroValidation > /tmp/test.log 2>&1 || S=$?
+          grep -E "$FILTER" /tmp/test.log | grep -vE '^ +export ' | cut -c1-400 > /tmp/kort.txt || true; tail -160 /tmp/kort.txt
+          exit $S
+      - name: Fouten
+        if: failure()
+        working-directory: expo/native/${{ matrix.package }}
+        run: |
+          grep -hnE "error:|Undefined|crash|Fatal|assert|Terminating|Restarting" /tmp/test.log | grep -vE "ExecutionPolicy|export " | cut -c1-400 > /tmp/fout.txt || true; sed -n 1,60p /tmp/fout.txt
+          grep -n -B25 "Restarting after" /tmp/test.log | cut -c1-300 > /tmp/crash.txt || true; sed -n 1,90p /tmp/crash.txt
+          sleep 20; ls -t ~/Library/Logs/DiagnosticReports | sed -n 1,10p
+          python3 ../crash.py
+
+  app:
+    name: App bouwen
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    # Nodig om de app als release klaar te zetten en flarestore.json bij te werken
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { sdk: iphoneos, runner: macos-26, nr: 1 }
+          - { sdk: iphoneos, runner: macos-26-intel, nr: 2 }
+          - { sdk: iphonesimulator, runner: macos-26, nr: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: expo/package-lock.json
+      - name: Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_27*.app /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+      - name: Metal ophalen als het ontbreekt
+        run: |
+          for i in 1 2 3; do
+            echo 'kernel void k() {}' > /tmp/k.metal
+            xcrun -sdk iphoneos metal -c /tmp/k.metal -o /tmp/k.air > /tmp/metal.log 2>&1 && { echo "Metal werkt"; exit 0; }
+            cat /tmp/metal.log; xcodebuild -downloadComponent MetalToolchain 2>&1 | tail -3 || true
+          done
+          echo "::error::Metal is niet beschikbaar"; exit 1
+      - name: Project maken
+        working-directory: expo
+        run: |
+          npm ci --silent
+          # Expo zoekt zijn onderdelen op met een limiet van 5 seconden; op een drukke bouwserver is dat te kort
+          sed -i '' 's/timeout: 5000/timeout: 180000/' node_modules/expo-modules-autolinking/build/platforms/apple/moduleScanner.js
+          grep -q 'timeout: 180000' node_modules/expo-modules-autolinking/build/platforms/apple/moduleScanner.js
+          CI=1 npx expo prebuild --platform ios --no-install
+          cd ios && pod install 2>&1 | grep -iE "google|watchtivo|error|installed|complete" | head -40
+      - name: App bouwen
+        working-directory: expo/ios
+        run: |
+          set -o pipefail
+          [ "${{ matrix.sdk }}" = iphoneos ] && DEST='generic/platform=iOS' || DEST='generic/platform=iOS Simulator'
+          [ "${{ matrix.sdk }}" = iphoneos ] && ARCH=arm64 || ARCH=$(uname -m)
+          xcodebuild -resolvePackageDependencies -workspace Watchtivo.xcworkspace -scheme Watchtivo -derivedDataPath /tmp/dd > /tmp/resolve.log 2>&1 || { tail -20 /tmp/resolve.log; exit 1; }
+          bash ../native/patch-aether.sh /tmp/dd
+          for i in 1 2 3; do
+            S=0; xcodebuild build -workspace Watchtivo.xcworkspace -scheme Watchtivo -configuration Release -destination "$DEST" -derivedDataPath /tmp/dd -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO ARCHS=$ARCH ONLY_ACTIVE_ARCH=NO COMPILER_INDEX_STORE_ENABLE=NO > /tmp/build.log 2>&1 || S=$?
+            [ $S = 0 ] && break
+            echo "== poging $i mislukt"; grep -nE "error:|Command .* failed|No space" /tmp/build.log | grep -v "export " | cut -c1-300 | tail -15
+          done
+          grep -E "$FILTER" /tmp/build.log | grep -vE '^ +export ' | cut -c1-400 > /tmp/kort.txt || true; tail -160 /tmp/kort.txt
+          exit $S
+      - name: Fouten
+        if: failure()
+        run: |
+          grep -nE " error: |^error: |Undefined symbols|^ld: |note: Target|Multiple commands|failed:|\*\* BUILD" /tmp/build.log | grep -vE "export " | cut -c1-500 > /tmp/fout.txt || true; sed -n 1,80p /tmp/fout.txt
+          echo "== einde"; tail -40 /tmp/build.log | cut -c1-300
+      - name: Inpakken
+        run: |
+          APP=/tmp/dd/Build/Products/Release-${{ matrix.sdk }}/Watchtivo.app
+          ls "$APP/Frameworks"; du -sh "$APP"
+          # Ontbreekt er een onderdeel, dan sluit iOS de app meteen bij het openen: hier al stoppen
+          for b in "$APP/Watchtivo" "$APP"/Frameworks/*.framework/*; do
+            file "$b" | grep -q Mach-O || continue
+            otool -L "$b" | grep -v 'weak' | grep -o '@rpath/[^ ]*' | sort -u | while read -r l; do [ -e "$APP/Frameworks/${l#@rpath/}" ] || echo "$(basename "$b") mist $l"; done
+          done | grep -v libswift | tee /tmp/mist.txt
+          [ ! -s /tmp/mist.txt ] || { echo "::error::Er ontbreken onderdelen in de app"; exit 1; }
+          mkdir -p /tmp/uit/Payload; cp -R "$APP" /tmp/uit/Payload/; cd /tmp/uit && zip -qry Watchtivo-${{ matrix.sdk }}.ipa Payload && ls -la *.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Watchtivo-${{ matrix.sdk }}-${{ matrix.nr }}
+          path: /tmp/uit/*.ipa
+          retention-days: 30
+      - name: Klaarzetten voor FlareStore
+        if: matrix.sdk == 'iphoneos'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/flarestore.py /tmp/uit/Watchtivo-iphoneos.ipa /tmp/dd/Build/Products/Release-iphoneos/Watchtivo.app/Info.plist > /tmp/flarestore.json
+          V=$(python3 -c "import json; print(json.load(open('/tmp/flarestore.json'))['apps'][0]['versions'][0]['version'])")
+          cp /tmp/uit/Watchtivo-iphoneos.ipa /tmp/Watchtivo.ipa
+          gh release view "v$V" > /dev/null 2>&1 || gh release create "v$V" --target "$GITHUB_SHA" --title "Watchtivo $V" --notes "Zelf te ondertekenen, bijvoorbeeld met FlareStore."
+          gh release upload "v$V" /tmp/Watchtivo.ipa --clobber
+          OLD=$(gh api "repos/$GITHUB_REPOSITORY/contents/flarestore.json?ref=main" -q .sha 2>/dev/null || true)
+          python3 - "$V" "$OLD" > /tmp/put.json <<'EOF'
+          import base64, json, sys
+          who = {"name": "Watchtivo", "email": "Watchtivo@users.noreply.github.com"}
+          body = {"message": f"FlareStore: Watchtivo {sys.argv[1]}", "branch": "main", "author": who, "committer": who, "content": base64.b64encode(open("/tmp/flarestore.json", "rb").read()).decode()}
+          if len(sys.argv[2]) == 40: body["sha"] = sys.argv[2]
+          print(json.dumps(body))
+          EOF
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/flarestore.json" --input /tmp/put.json -q .commit.sha
+      - name: Starten in de simulator
+        if: matrix.sdk == 'iphonesimulator'
+        working-directory: expo/ios
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1
+          xcrun simctl install "$ID" /tmp/dd/Build/Products/Release-iphonesimulator/Watchtivo.app
+          xcrun simctl launch "$ID" com.watchtivo.app; sleep 45
+          mkdir -p /tmp/beeld; xcrun simctl io "$ID" screenshot /tmp/beeld/start.png || true
+          if xcrun simctl spawn "$ID" launchctl list | grep -i watchtivo; then echo "GELUKT: de app loopt nog"; exit 0; fi
+          echo "== ontbrekende onderdelen"
+          APP=/tmp/dd/Build/Products/Release-iphonesimulator/Watchtivo.app
+          for b in "$APP/Watchtivo" "$APP"/Frameworks/*.framework/*; do
+            file "$b" | grep -q Mach-O || continue
+            otool -L "$b" | grep -o '@rpath/[^ ]*' | sort -u | while read -r l; do [ -e "$APP/Frameworks/${l#@rpath/}" ] || echo "$(basename "$b") -> $l"; done
+          done
+          echo "== logboek"
+          xcrun simctl spawn "$ID" log show --last 3m --style compact --predicate 'process == "Watchtivo" OR eventMessage CONTAINS "watchtivo"' 2>/dev/null | grep -iE "error|fault|fatal|exception|dyld|terminat|crash|exit" | cut -c1-350 | tail -40 || true
+          sleep 25
+          python3 ../native/crash.py
+          echo "::error::De app is gestopt"; exit 1
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.sdk == 'iphonesimulator'
+        with:
+          name: beeld
+          path: /tmp/beeld
