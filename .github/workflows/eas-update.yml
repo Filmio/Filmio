@@ -1,4 +1,4 @@
-name: Expo update publiceren
+name: Watchtivo voor Expo Go
 
 # Publiceert de Expo-app (map expo/) als update voor Expo Go, via GitHub Actions
 # in plaats van EAS Workflows (die gebruiken het beperkte CI-tegoed van Expo).
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   update:
-    name: Update publiceren
+    name: Publiceren
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

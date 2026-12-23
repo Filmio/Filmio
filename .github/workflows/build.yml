@@ -1,4 +1,4 @@
-name: Build
+name: Eerste versie in Swift
 
 # Swift-app (Xcode): alleen handmatig starten. macOS-runners zijn vaak niet
 # beschikbaar, waardoor deze build anders lang in de wachtrij blijft staan.
