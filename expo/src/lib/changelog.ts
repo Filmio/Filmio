@@ -26,6 +26,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.50.0', date: '2026-12-23', title: "Hold a channel, and watch it back",
+    intro: "Hold a channel on Live and a menu opens with its TV guide, other sources, your favorites and the option to change its name. If your provider keeps broadcasts, you can now watch them back.",
+    added: [
+      { title: "Menu when you hold a channel", text: "On Live, hold a channel in the list, the grid or the search results. The channel lights up and a menu appears. You can add it to your favorites or remove it, open its TV guide, pick another source of the same channel (for example in a different quality) or change its name. Holding a channel used to switch the favorite on or off right away; that is now the first choice in the menu." },
+      { title: "TV guide of one channel, without opening it", text: "Choose \"TV-gids\" in the menu to see everything that channel broadcasts, day by day. Tap the arrow next to a programme to read what it is about. For a programme that is still to come you can set a reminder, and you then get a notification before it starts." },
+      { title: "Watch back (catch-up)", text: "Many providers keep broadcasts for a few days. For such a channel you see a small clock next to programmes that have already been on. Open the TV guide of the channel, tap the programme and choose \"Terugkijken\". You can pause and skip through it like a film. It works with Xtream accounts and with M3U playlists that support catch-up, for as many days as your provider keeps them. Refresh your playlist once: only then does the app know which channels support it." },
+      { title: "Your own name for a channel", text: "Choose \"Bewerken\" in the menu and type the name you want. You see it everywhere: in the list, the grid, the TV guide, search and the player. Leave the field empty to get the name from your playlist back." },
+    ],
+    improved: [
+      { title: "Look back several days in the guide", text: "The TV guide of a channel now goes back up to seven days instead of one, as far as your provider supplies those days. You also find this in the player under \"Meer opties\". For today you find what has already been on under \"Eerder vandaag\"." },
+    ],
+  },
+  {
     version: '1.49.1', date: '2026-12-23', title: "A calmer folder panel",
     intro: "The chosen folder no longer has a block around it, and the title on Live no longer takes you away from the grid or the TV guide.",
     improved: [

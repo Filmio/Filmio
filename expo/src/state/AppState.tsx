@@ -10,7 +10,7 @@ import { setMdblistMetadataKey } from '@/lib/tmdb';
 import { deleteLayouts, setLayoutProfile, startLayouts } from '@/lib/layout';
 import { readGuide, saveGuide } from '@/lib/guideArchive';
 import { preloadHome, readEPG, saveEPG } from '@/lib/homeCache';
-import { deleteLiveProfile, setLiveProfile, stampNewChannels, useHiddenMedia } from '@/lib/live';
+import { deleteLiveProfile, setLiveProfile, stampNewChannels, useChannelNames, useHiddenMedia } from '@/lib/live';
 import { describeFailures, epgNotice, isOffline, type Notice, type PlaylistFailure, toFailure } from '@/lib/refreshErrors';
 import {
   type Channel, emptySnapshot, type Episode, isFinished, type LibrarySnapshot, type MediaCategory, type MediaKind,
@@ -263,11 +263,14 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     return out;
   }, [playlists, snapshots, hiddenMedia, hideAnime, hideAdult]);
   // Nette namen (Zenderlabels en categorieën verbergen) komen er als laatste overheen
+  const channelNames = useChannelNames();
   const channels = useMemo(() => {
-    if (!labels.length) return base.channels;
-    const clean = channelCleaner(labels);
-    return base.channels.map((c) => ({ ...c, name: clean(c.name) }));
-  }, [base, labels]);
+    const own = Object.keys(channelNames).length > 0;
+    if (!labels.length && !own) return base.channels;
+    const clean = labels.length ? channelCleaner(labels) : (name: string) => name;
+    // Een zelfgekozen naam gaat altijd voor
+    return base.channels.map((c) => { const name = (c.key && channelNames[c.key]) || clean(c.name); return name === c.name ? c : { ...c, name }; });
+  }, [base, labels, channelNames]);
   const categories = useMemo(() => {
     if (!folderLabels.length) return base.categories;
     const ids = [...new Set(base.categories.map((c) => c.playlistID))];
@@ -778,7 +781,7 @@ function UserDataProvider({ children }: { children: ReactNode }) {
     watched,
     continueWatching,
     record(req, position, duration) {
-      if (req.kind === 'live' || !Number.isFinite(position) || !Number.isFinite(duration) || duration <= 0) return;
+      if (req.kind === 'live' || req.archive || !Number.isFinite(position) || !Number.isFinite(duration) || duration <= 0) return;
       const entry: WatchProgress = {
         id: req.itemID, kind: req.kind, title: req.title, subtitle: req.subtitle, imageURL: req.imageURL,
         logoURL: req.logoURL, streamURL: req.url, seriesID: req.seriesID, position, duration, updatedAt: Date.now(),

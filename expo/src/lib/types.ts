@@ -95,6 +95,8 @@ export interface Channel {
   streamURL?: string;
   epgID?: string;
   added?: number; // unix ms
+  /** Terugkijken: zoveel dagen bewaart de aanbieder uitzendingen. Zonder mode volgens Xtream; zone = tijdzone van de server */
+  catchup?: { days: number; mode?: string; source?: string; zone?: string };
   playlistID?: string;
   /** Vaste sleutel (los van de volgorde van playlists) */
   key?: string;
@@ -209,6 +211,8 @@ export interface PlaybackRequest {
   startAt?: number;
   /** Live: de lijst waaruit je de zender koos ('favorites' of een map), voor vorige en volgende zender */
   listID?: string;
+  /** Teruggekeken uitzending: niet bij Verder kijken zetten */
+  archive?: boolean;
 }
 
 export const progressFraction = (p: WatchProgress) => (p.duration > 0 ? Math.min(Math.max(p.position / p.duration, 0), 1) : 0);

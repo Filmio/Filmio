@@ -1,6 +1,7 @@
 import { resolutionName } from './probeParse';
 import AsyncStorage from '@/lib/store';
 import type { AccountInfo, Channel, StreamTech, Episode, LibrarySnapshot, MediaCategory, MediaKind, Movie, PlaylistKind, Series } from './types';
+import { m3uCatchup } from './catchup';
 import type { FailureCode } from './refreshErrors';
 import { cleanTitle, fetchWithTimeout, J, type Json, normalize } from './utils';
 
@@ -143,6 +144,8 @@ export class XtreamClient {
 
   /** Lijsten die de server niet goed terugstuurde; daarvan blijft de vorige inhoud staan */
   private failed = new Set<string>();
+  /** Tijdzone van de server, nodig om terug te kijken */
+  private zone?: string;
 
   private async list(action: string, onProgress?: (f: number) => void): Promise<Json[]> {
     for (let attempt = 0; ; attempt++) {
@@ -159,6 +162,7 @@ export class XtreamClient {
   async authenticate() {
     const result = J.obj(await this.api());
     const info = J.obj(result?.user_info);
+    this.zone = J.str(J.obj(result?.server_info)?.timezone);
     const status = (J.str(info?.status) ?? '').toLowerCase();
     const exp = (J.int(info?.exp_date) ?? 0) * 1000;
     if (status === 'expired' || (exp > 0 && exp < Date.now() && status !== 'active')) {
@@ -311,6 +315,7 @@ export class XtreamClient {
       streamURL: this.liveURL(id),
       epgID: J.str(o.epg_channel_id),
       added: J.date(o.added),
+      ...(J.int(o.tv_archive) === 1 ? { catchup: { days: J.int(o.tv_archive_duration) || 1, zone: this.zone } } : {}),
     };
   }
 
@@ -402,6 +407,7 @@ function parseM3U(text: string): LibrarySnapshot {
   let pending: { name: string; attrs: Record<string, string> } | undefined;
   const entries: M3UEntry[] = [];
   let channelNumber = 0;
+  const head: Record<string, string> = {};
 
   const categoryID = (group: string | undefined, kind: MediaKind) => {
     if (!group) return undefined;
@@ -415,6 +421,7 @@ function parseM3U(text: string): LibrarySnapshot {
     const line = rawLine.trim();
     if (!line) continue;
     if (line.startsWith('#EXTM3U')) {
+      for (const m of line.matchAll(ATTR)) head[m[1].toLowerCase()] = m[2];
       const tvg = line.match(/(?:url-tvg|x-tvg-url)="([^"]+)"/i)?.[1];
       if (tvg) snapshot.epgURL = tvg.split(',')[0].trim();
       continue;
@@ -465,6 +472,7 @@ function parseM3U(text: string): LibrarySnapshot {
         categoryID: categoryID(group, 'live'),
         streamURL: line,
         epgID: attrs['tvg-id'],
+        catchup: m3uCatchup(attrs, head),
       });
       continue;
     }

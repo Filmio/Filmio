@@ -17,12 +17,12 @@ import { localFile, useDownloads } from '@/lib/downloads';
 import { findTrack, trackNames, usePrefs } from '@/lib/prefs';
 import { episodeSegments, type Segment, segmentAt } from '@/lib/segments';
 import * as TMDB from '@/lib/tmdb';
-import { episodeDisplayTitle, groupKey } from '@/lib/utils';
+import { episodeDisplayTitle, stash } from '@/lib/utils';
 import { SubtitleText } from '@/components/SubtitleText';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { AppleSurface } from './AppleSurface';
 import { useFreeRotation } from '@/lib/orientation';
-import { streamBadge } from '@/components/live/parts';
+import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
 import { ChannelGuide } from './ChannelGuide';
@@ -42,9 +42,6 @@ const REVIVE_WINDOW = 120_000;
 const BUFFERS = [0, 5, 10, 30, 60];
 const ASPECTS: [Aspect, string][] = [['contain', 'Origineel'], ['cover', 'Beeld vullen'], ['fill', 'Uitrekken']];
 const NO_TRACKS: TrackState = { audio: [], subtitles: [] };
-
-/** Naam zonder land en kwaliteit, om dezelfde zender in een andere kwaliteit te vinden. */
-const channelBase = (name: string) => groupKey(name.replace(/^\s*[A-Z]{2,3}\s*[|:\-–┃│]+\s*/, '').replace(/\b(4k|uhd|fhd|hd|sd|hevc|h\.?265|1080p?|720p?|50\s?fps|raw|low|backup)\b/gi, ' '));
 
 /** Speler voor films, series en live tv, met eigen bediening boven op Apple, KSPlayer of AetherEngine. */
 export function Player({ request: first }: { request: PlaybackRequest }) {
@@ -276,7 +273,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const begun = useRef<string>(undefined);
   useEffect(() => {
     // Opnieuw begonnen aan iets wat je al had gezien: het vinkje vervalt tot het weer uit is
-    if (live || !started || begun.current === request.itemID) return;
+    if (live || request.archive || !started || begun.current === request.itemID) return;
     begun.current = request.itemID;
     startAgain(request.seriesID ? [request.itemID, request.seriesID] : [request.itemID]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -350,12 +347,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const [sources, setSources] = useState<{ id: string; label: string; /** Verschil tussen bronnen met dezelfde naam */ note?: string; url: string; channel?: Channel }[]>([]);
   const loadSources = async () => {
     if (live) {
-      const base = channel ? channelBase(channel.raw ?? channel.name) : '';
-      const same = base ? library.snapshot.channels.filter((c) => c.streamURL && channelBase(c.raw ?? c.name) === base).slice(0, 30) : [];
-      setSources(same.map((c) => ({
-        // Dezelfde nette naam als in de lijst; de kwaliteit (of anders de map) staat er klein achter
-        id: c.id, label: c.name, note: streamBadge(c.raw ?? c.name) ?? library.categoryName(c.categoryID), url: c.streamURL!, channel: c,
-      })));
+      setSources(channel ? channelSources(channel, library) : []);
     } else if (request.seriesID) {
       if (!episode) return;
       const lists = await Promise.all(library.seriesVariants(request.seriesID).map(async (v) => ({ v, eps: await library.episodes(v).catch(() => [] as Episode[]) })));
@@ -574,6 +566,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       {panel === 'info' ? <StreamInfoSheet load={() => surface.current?.info() ?? Promise.resolve({})} quality={quality()} engine={casting ? 'Chromecast' : ENGINE_NAMES[engine]} onClose={() => setPanel(undefined)} /> : null}
       {panel === 'guide' && channel ? (
         <ChannelGuide channel={channel} name={channel.name} now={now} onClose={() => setPanel(undefined)}
+          onReplay={(r) => router.replace({ pathname: '/player', params: { key: stash(r) } })}
           // Terug naar het live-moment als je achterloopt of op pauze staat
           onWatch={() => { if (behind > 5) restart(); else if (!playing) toggle(); }} />
       ) : null}

@@ -5,6 +5,7 @@ import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FolderButton } from '@/components/FolderPanel';
+import { useHoldMenu } from '@/components/HoldMenu';
 import { BlurredBackdrop } from '@/components/MediaHome';
 import { useAmbientURL } from '@/components/settingsUI';
 import { Bouncy } from '@/components/motion';
@@ -14,8 +15,8 @@ import type { LiveView } from '@/lib/live';
 import { playChannel } from '@/lib/player';
 import { getPrefs, usePrefs } from '@/lib/prefs';
 import { useUserData } from '@/state/AppState';
-import * as Haptics from 'expo-haptics';
 import type { Channel, Programme } from '@/lib/types';
+import { ChannelMenu } from './ChannelMenu';
 
 /** Huidige tijd, elke 30 seconden bijgewerkt en meteen als je de app weer opent. */
 export function useNow() {
@@ -151,12 +152,6 @@ function ChannelName({ channel, size, line, dim, style }: { channel: Channel; si
     </View>
   );
 }
-/** Zender ingedrukt houden: favoriet aan of uit. */
-function useHoldFavorite(id: string) {
-  const { toggleFavorite } = useUserData();
-  return () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); toggleFavorite(id); };
-}
-
 function Bar({ value, height }: { value: number; height: number }) {
   return (
     <View style={{ height, borderRadius: height / 2, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' }}>
@@ -169,12 +164,13 @@ export const LIST_ROW = 90;
 
 /** Zender in de lijst: het programma van nu groot, met daaronder zender, tijd en hoever het is. */
 export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now }: { channel: Channel; programme?: Programme; now: number }) {
-  const hold = useHoldFavorite(channel.id);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const frame = useRef<any>(null);
+  const menu = useHoldMenu(frame);
   const { hideChannelNames } = usePrefs();
   const nameless = hideChannelNames && !!channel.logoURL;
-  return (
-    <Pressable onPress={() => playChannel(channel)} onLongPress={hold} accessibilityHint="Houd ingedrukt voor favoriet" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`}
-      style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: 'rgba(255,255,255,0.07)' }]}>
+  const content = (
+    <>
       <ChannelLogo url={channel.logoURL} name={channel.name} width={58} height={44} />
       <View style={styles.listText}>
         {programme ? (
@@ -193,23 +189,40 @@ export const ChannelListRow = memo(function ChannelListRow({ channel, programme,
           </>
         )}
       </View>
-    </Pressable>
+    </>
+  );
+  return (
+    <>
+      <Pressable ref={frame} onPress={() => playChannel(channel)} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`}
+        style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: 'rgba(255,255,255,0.07)' }, menu.anchor && { opacity: 0 }]}>
+        {content}
+      </Pressable>
+      {menu.anchor ? <ChannelMenu anchor={menu.anchor} channel={channel} now={now} shrink={0.96} preview={<View style={styles.listRow}>{content}</View>} onClose={menu.close} /> : null}
+    </>
   );
 });
 
 export const GRID_GAP = 13;
 
 export const ChannelGridCard = memo(function ChannelGridCard({ channel, programme, now, width }: { channel: Channel; programme?: Programme; now: number; width: number }) {
-  const hold = useHoldFavorite(channel.id);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const frame = useRef<any>(null);
+  const menu = useHoldMenu(frame);
   const { hideChannelNames } = usePrefs();
-  return (
-    <Bouncy onPress={() => playChannel(channel)} onLongPress={hold} accessibilityHint="Houd ingedrukt voor favoriet" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`} style={{ width, height: 188 }}>
+  const content = (
+    <>
       <View style={{ height: 123, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
         <ChannelLogo url={channel.logoURL} name={channel.name} width={104} height={62} />
         {programme ? <View style={{ position: 'absolute', left: 8, right: 8, bottom: 7 }}><Bar value={elapsed(programme, now)} height={4} /></View> : null}
       </View>
       {hideChannelNames && channel.logoURL ? <View style={{ height: 8 }} /> : <ChannelName channel={channel} size={18.5} line={24} style={{ marginTop: 8 }} />}
       <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.5)', fontSize: 15, lineHeight: 20 }}>{programme?.title ?? ' '}</Text>
+    </>
+  );
+  return (
+    <Bouncy onPress={() => playChannel(channel)} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`} style={{ width, height: 188 }}>
+      <View ref={frame} collapsable={false} style={{ height: 188, opacity: menu.anchor ? 0 : 1 }}>{content}</View>
+      {menu.anchor ? <ChannelMenu anchor={menu.anchor} channel={channel} now={now} preview={<View style={{ width }}>{content}</View>} onClose={menu.close} /> : null}
     </Bouncy>
   );
 });
