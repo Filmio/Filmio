@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { InfoRow, openSettingsPage, SettingsCard, SettingsRow } from '@/components/settingsUI';
-import { linkStatus, ServiceRow, useSyncButton } from '@/components/settings/ServiceRow';
+import { linkStatus, ServiceRow } from '@/components/settings/ServiceRow';
 import { useSyncStatus } from '@/lib/mdbSync';
 import { clearCache, megabytes, readStorage, type StorageInfo } from '@/lib/storageInfo';
 import { useSettings } from '@/state/AppState';
@@ -45,16 +45,14 @@ export function StoragePage() {
 export function WatchStatePage() {
   const { mdblistKey } = useSettings();
   const sync = useSyncStatus();
-  const { busy, button } = useSyncButton(sync);
   const open = () => openSettingsPage('mdblist');
   const soon = <><ServiceRow service="trakt" soon /><ServiceRow service="simkl" soon last /></>;
   if (!mdblistKey) return <SettingsCard title="Diensten"><ServiceRow service="mdblist" status="Niet gekoppeld" onPress={open} />{soon}</SettingsCard>;
-  const { text, dot } = linkStatus(sync, busy);
+  const { text, dot } = linkStatus(sync, sync.busy);
   return (
     <>
       <SettingsCard title="Gekoppeld">
-        <ServiceRow service="mdblist" status={text} dot={dot} onPress={open} />
-        {button}
+        <ServiceRow service="mdblist" status={text} dot={dot} onPress={open} last />
       </SettingsCard>
       <SettingsCard title="Meer diensten">{soon}</SettingsCard>
     </>

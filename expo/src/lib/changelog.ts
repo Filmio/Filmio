@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.57.1', date: '2026-12-23', title: "Simpler Kijkstatus",
+    intro: "The Kijkstatus page has one button less.",
+    improved: [
+      { title: "Update button only on the MDBList page", text: "\"Nu bijwerken\" is no longer on Settings, \"Kijkstatus\", because it was there twice. Tap MDBList to update from there. On Kijkstatus you still see whether the link works and when it was last updated." },
+    ],
+  },
+  {
     version: '1.57.0', date: '2026-12-23', title: "TV guide while watching back",
     intro: "When you watch back a programme from an earlier moment, the player now shows the TV guide of that day.",
     added: [
