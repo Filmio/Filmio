@@ -1,0 +1,40 @@
+name: Opnieuw proberen
+
+# GitHub heeft vaak geen Mac vrij en stopt de bouw dan na een kwartier, zonder iets te hebben gedaan.
+# Dan hier opnieuw starten. Ging er echt iets mis, dan niet: dat lost een nieuwe poging niet op.
+on:
+  workflow_run:
+    workflows: [Watchtivo voor FlareStore]
+    types: [completed]
+    branches: [engines]
+
+permissions:
+  actions: write
+
+jobs:
+  opnieuw:
+    name: Opnieuw starten
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.run_attempt < 24
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kijken wat er misging
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?filter=latest&per_page=50" > /tmp/jobs.json
+          python3 - <<'EOF' > /tmp/besluit
+          import json
+          jobs = json.load(open("/tmp/jobs.json"))["jobs"]
+          bad = [j for j in jobs if j["conclusion"] in ("failure", "cancelled", "timed_out")]
+          # Nooit begonnen: geen enkele stap uitgevoerd
+          waited = [j for j in bad if not j.get("runner_name") and not any(s.get("conclusion") in ("success", "failure") for s in j.get("steps") or [])]
+          broken = [j for j in bad if j not in waited and j["name"] != "Klaarzetten"]
+          ready = any(j["name"] == "Klaarzetten" and j["conclusion"] == "success" for j in jobs)
+          print("nee" if ready or broken or not waited else "ja")
+          EOF
+          cat /tmp/besluit
+          [ "$(cat /tmp/besluit)" = ja ] || exit 0
+          sleep 120
+          gh run rerun "$RUN" --failed
