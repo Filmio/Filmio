@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.53.2', date: '2026-12-23', title: "Larger TV guide",
+    intro: "Everything in the big TV guide on Live is a size larger, so it is easier to read and to tap.",
+    improved: [
+      { title: "Bigger text, logos and blocks", text: "The titles, times and channel logos in the TV guide are larger, the rows are higher and half an hour takes up more width. You see a few channels less at once, but titles are cut off less often." },
+    ],
+  },
+  {
     version: '1.53.1', date: '2026-12-23', title: "TV guide loads quickly again",
     intro: "Fixes for the TV guide: it loads fast again, responds to your taps and no longer shows programmes on top of each other.",
     improved: [

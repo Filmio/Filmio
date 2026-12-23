@@ -14,17 +14,17 @@ import { ChannelLogo, clock, timeRange } from './parts';
 import { ReplaySheet } from './ReplaySheet';
 
 const HALF_HOUR = 30 * 60_000;
-const SLOT = 116; // breedte van een half uur
+const SLOT = 138; // breedte van een half uur
 const PX = SLOT / HALF_HOUR;
 /** Na nu */
 const AHEAD = 18 * 3600_000;
-const ROW = 62;
-const CELL = 58;
+const ROW = 78;
+const CELL = 73;
 /** Hoogte van de tijdbalk */
 const BAR = 42;
 /** Links van deze lijn staat het logo; programma's schuiven eronder door. */
-const CLIP = 78;
-const FIRST = 82;
+const CLIP = 90;
+const FIRST = 94;
 /** Pas na zoveel schuiven worden er nieuwe blokken getekend, met ruim een half scherm marge aan beide kanten */
 const STEP = 400;
 const MARGIN = 250;
@@ -101,7 +101,7 @@ export function Guide({ channels, epg, now }: { channels: Channel[]; epg: EPG; n
         <ChannelMenu anchor={held.anchor} channel={held.channel} programme={held.programme} now={now} onClose={() => setHeld(undefined)}
           preview={(
             <View style={{ width: held.anchor.width, height: CELL, borderRadius: 9, overflow: 'hidden', backgroundColor: '#3a4143', justifyContent: 'center', alignItems: held.programme ? undefined : 'center', paddingHorizontal: 9 }}>
-              {held.programme ? <Info programme={held.programme} back={canReplay(held.channel, held.programme, now)} tight={held.anchor.width < 125} strong={held.programme.start <= now && held.programme.stop > now} /> : <ChannelLogo url={held.channel.logoURL} name={held.channel.name} width={60} height={36} />}
+              {held.programme ? <Info programme={held.programme} back={canReplay(held.channel, held.programme, now)} tight={held.anchor.width < 155} strong={held.programme.start <= now && held.programme.stop > now} /> : <ChannelLogo url={held.channel.logoURL} name={held.channel.name} width={70} height={44} />}
             </View>
           )} />
       ) : null}
@@ -144,10 +144,10 @@ const TimeBar = memo(function TimeBar({ origin, track, width, bucket, now, scrol
   const nowX = (now - origin) * PX;
   return (
     <Animated.View style={{ width, height: BAR, transform: [{ translateX: scrollX }] }}>
-      <Text style={[styles.hour, { position: 'absolute', left: 10, top: 5, fontSize: 13.5, color: 'rgba(255,255,255,0.7)' }]}>{day}</Text>
+      <Text style={[styles.hour, { position: 'absolute', left: 10, top: 5, fontSize: 15, color: 'rgba(255,255,255,0.7)' }]}>{day}</Text>
       <View style={{ position: 'absolute', left: FIRST - 4, right: 0, height: BAR, overflow: 'hidden' }}>
         <Animated.View style={{ width: track, height: BAR, marginLeft: 4, transform: [{ translateX: shift }] }}>
-          {Array.from({ length: Math.max(0, last - first) }, (_, i) => first + i).map((i) => <Text key={i} style={[styles.hour, { position: 'absolute', left: i * SLOT }, nowX + PILL / 2 > i * SLOT - 2 && nowX - PILL / 2 < i * SLOT + 46 && { opacity: 0.2 }]}>{clock(origin + i * HALF_HOUR)}</Text>)}
+          {Array.from({ length: Math.max(0, last - first) }, (_, i) => first + i).map((i) => <Text key={i} style={[styles.hour, { position: 'absolute', left: i * SLOT }, nowX + PILL / 2 > i * SLOT - 2 && nowX - PILL / 2 < i * SLOT + 48 && { opacity: 0.2 }]}>{clock(origin + i * HALF_HOUR)}</Text>)}
         </Animated.View>
       </View>
     </Animated.View>
@@ -158,10 +158,10 @@ const TimeBar = memo(function TimeBar({ origin, track, width, bucket, now, scrol
 function Info({ programme: p, strong, back, tight, short }: { /** Alleen de begintijd, als er te weinig ruimte is */ short?: boolean; programme: Programme; /** Wat er nu is, staat vet */ strong: boolean; back: boolean; tight: boolean }) {
   return (
     <>
-      <Text numberOfLines={1} style={{ color: '#fff', fontSize: 15.5, lineHeight: 20, fontWeight: strong ? '700' : '500' }}>{p.title}</Text>
+      <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17.5, lineHeight: 23, fontWeight: strong ? '700' : '500' }}>{p.title}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 3 : 4 }}>
-        {back ? <MaterialCommunityIcons name="history" size={tight ? 13 : 15} color="#fff" /> : null}
-        <Text numberOfLines={1} style={[styles.small, { flexShrink: 1 }, back && { color: 'rgba(255,255,255,0.85)' }, back && tight && { fontSize: 12.5, letterSpacing: -0.2 }]}>{short ? clock(p.start) : timeRange(p)}</Text>
+        {back ? <MaterialCommunityIcons name="history" size={tight ? 14 : 16.5} color="#fff" /> : null}
+        <Text numberOfLines={1} style={[styles.small, { flexShrink: 1 }, back && { color: 'rgba(255,255,255,0.85)' }, back && tight && { fontSize: 13.8, letterSpacing: -0.2 }]}>{short ? clock(p.start) : timeRange(p)}</Text>
       </View>
     </>
   );
@@ -212,12 +212,12 @@ const GuideRow = memo(function GuideRow({ channel, programmes, now, origin, widt
               const current = !past && p.start <= now;
               const back = past && canReplay(channel, p, now);
               // De tekst van lange programma's blijft in beeld als het begin al voorbij is; alleen nodig bij de linkerrand
-              const sticky = w > 130 && left < (bucket + 1) * STEP + MARGIN && left + w > bucket * STEP - MARGIN;
+              const sticky = w > 155 && left < (bucket + 1) * STEP + MARGIN && left + w > bucket * STEP - MARGIN;
               return (
                 <View key={`${p.start}-${left}`} style={[styles.block, { left, width: w, backgroundColor: current ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.08)', opacity: past ? (back ? 0.8 : 0.5) : 1 }]}>
                   {w > 30 ? (
-                    <Animated.View style={[styles.text, { width: w - 14 }, sticky ? { transform: [{ translateX: scrollX.interpolate({ inputRange: [left, left + w - 120], outputRange: [0, w - 120], extrapolate: 'clamp' }) }] } : null]}>
-                      <Info programme={p} strong={current} back={back} tight={w <= 130} short={w < (back ? 108 : 98)} />
+                    <Animated.View style={[styles.text, { width: w - 19 }, sticky ? { transform: [{ translateX: scrollX.interpolate({ inputRange: [left, left + w - 140], outputRange: [0, w - 140], extrapolate: 'clamp' }) }] } : null]}>
+                      <Info programme={p} strong={current} back={back} tight={w <= 155} short={w < (back ? 128 : 114)} />
                     </Animated.View>
                   ) : null}
                 </View>
@@ -225,7 +225,7 @@ const GuideRow = memo(function GuideRow({ channel, programmes, now, origin, widt
             }) : (
               <View style={[styles.block, { left: 0, width: track, backgroundColor: 'rgba(255,255,255,0.06)' }]}>
                 <Animated.View style={[styles.text, { width: width - FIRST - 24, transform: [{ translateX: scrollX }] }]}>
-                  <Text numberOfLines={1} style={{ color: '#fff', fontSize: 15.5, lineHeight: 20 }}>{channel.name}</Text>
+                  <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17.5, lineHeight: 23 }}>{channel.name}</Text>
                   <Text numberOfLines={1} style={styles.small}>Geen programma-informatie</Text>
                 </Animated.View>
               </View>
@@ -233,7 +233,7 @@ const GuideRow = memo(function GuideRow({ channel, programmes, now, origin, widt
           </Animated.View>
         </View>
         <View style={{ position: 'absolute', left: 4, width: CLIP - 8, height: CELL, alignItems: 'center', justifyContent: 'center' }}>
-          <ChannelLogo url={channel.logoURL} name={channel.name} width={58} height={36} />
+          <ChannelLogo url={channel.logoURL} name={channel.name} width={70} height={44} />
         </View>
       </Animated.View>
     </Pressable>
@@ -241,8 +241,8 @@ const GuideRow = memo(function GuideRow({ channel, programmes, now, origin, widt
 });
 
 const styles = StyleSheet.create({
-  hour: { top: 4, color: 'rgba(255,255,255,0.92)', fontSize: 15.5, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  block: { position: 'absolute', top: 0, height: CELL, borderRadius: 10, overflow: 'hidden' },
-  text: { position: 'absolute', left: 9, top: 0, bottom: 0, justifyContent: 'center' },
-  small: { color: 'rgba(255,255,255,0.6)', fontSize: 13, lineHeight: 17, fontVariant: ['tabular-nums'] },
+  hour: { top: 4, color: 'rgba(255,255,255,0.92)', fontSize: 16.5, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  block: { position: 'absolute', top: 0, height: CELL, borderRadius: 12, overflow: 'hidden' },
+  text: { position: 'absolute', left: 11, top: 0, bottom: 0, justifyContent: 'center' },
+  small: { color: 'rgba(255,255,255,0.6)', fontSize: 14.5, lineHeight: 19, fontVariant: ['tabular-nums'] },
 });
