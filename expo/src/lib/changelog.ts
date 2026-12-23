@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.51.0', date: '2026-12-23', title: "Watch back from the TV guide",
+    intro: "The big TV guide on Live now shows which programmes you can still watch, and lets you start them right there.",
+    added: [
+      { title: "Clock next to programmes you can watch back", text: "Scroll the TV guide to the left. Programmes that your provider has kept show a small clock next to the time. Tap one and a window slides up with a picture, the description and the button \"Terugkijken\". If no picture is known for the programme, you see the logo of the channel. You close the window by swiping it down, or by tapping the cross or next to it." },
+      { title: "Further back in the guide", text: "If a folder has channels you can watch back, the TV guide now goes back 24 hours instead of two. For earlier days, tap the calendar in the window: that opens the full guide of the channel. Refresh your playlist and TV guide once to see the earlier programmes." },
+    ],
+    improved: [
+      { title: "Seven days back for every channel", text: "Hold a channel, choose \"TV-gids\" and the bar with days now always goes back seven days. With an Xtream account the app asks your provider for the programmes of those days, because the normal TV guide often starts today. If your provider no longer has a day, the app says so." },
+      { title: "Clearer what is over", text: "Programmes that have ended and cannot be watched back are now dimmed a little more." },
+    ],
+  },
+  {
     version: '1.50.1', date: '2026-12-23', title: "Glass menu for channels",
     intro: "The menu that opens when you hold a channel is now narrower and made of clear glass.",
     improved: [

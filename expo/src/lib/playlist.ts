@@ -1,6 +1,6 @@
 import { resolutionName } from './probeParse';
 import AsyncStorage from '@/lib/store';
-import type { AccountInfo, Channel, StreamTech, Episode, LibrarySnapshot, MediaCategory, MediaKind, Movie, PlaylistKind, Series } from './types';
+import type { AccountInfo, Channel, StreamTech, Episode, LibrarySnapshot, MediaCategory, MediaKind, Movie, PlaylistKind, Programme, Series } from './types';
 import { m3uCatchup } from './catchup';
 import type { FailureCode } from './refreshErrors';
 import { cleanTitle, fetchWithTimeout, J, type Json, normalize } from './utils';
@@ -105,6 +105,18 @@ function techFromInfo(info: Json | undefined): StreamTech | undefined {
   return Object.values(t).some((v) => v !== undefined) ? t : undefined;
 }
 
+function fromBase64(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const bytes = atob(value.replace(/\s/g, ''));
+    let hex = '';
+    for (let i = 0; i < bytes.length; i++) hex += `%${bytes.charCodeAt(i).toString(16).padStart(2, '0')}`;
+    return decodeURIComponent(hex).trim() || undefined;
+  } catch {
+    return value.trim() || undefined;
+  }
+}
+
 export class XtreamClient {
   readonly base: string;
 
@@ -169,6 +181,21 @@ export class XtreamClient {
       throw new PlaylistError('Je abonnement is verlopen.', 'expired', undefined, exp || undefined);
     }
     if (J.int(info?.auth) !== 1) throw new PlaylistError(ERR.auth, 'auth');
+  }
+
+  /** Hele tv-gids van één zender, met de dagen die al geweest zijn. Namen en teksten staan in base64. */
+  async channelGuide(streamID: string): Promise<Programme[]> {
+    const obj = J.obj(await this.api('get_simple_data_table', { stream_id: streamID }));
+    const rows = Array.isArray(obj?.epg_listings) ? obj.epg_listings : [];
+    const out: Programme[] = [];
+    for (const row of rows) {
+      const o = J.obj(row);
+      const start = (J.int(o?.start_timestamp) ?? 0) * 1000;
+      const stop = (J.int(o?.stop_timestamp) ?? 0) * 1000;
+      const title = fromBase64(J.str(o?.title));
+      if (start && stop > start && title) out.push({ start, stop, title, desc: fromBase64(J.str(o?.description))?.replace(/\s+/g, ' ') });
+    }
+    return out.sort((a, b) => a.start - b.start).filter((p, i, all) => !i || p.start !== all[i - 1].start);
   }
 
   /** Technische gegevens van een film (get_vod_info). */

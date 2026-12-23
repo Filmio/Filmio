@@ -2,6 +2,8 @@ import { downloadText } from './playlist';
 import type { Programme } from './types';
 
 export type EPG = Record<string, Programme[]>;
+/** Zo ver terug blijven programma's in de grote tv-gids staan: van zenders die je kunt terugkijken een dag, anders alleen wat net geweest is */
+export const BACK = { replay: 24 * 3600_000, normal: 2 * 3600_000 };
 
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&#39;': "'" };
 export const decode = (s: string) => s.replace(/&(amp|lt|gt|quot|apos|#39);/g, (m) => ENTITIES[m] ?? m).trim();
@@ -29,14 +31,13 @@ function attr(tag: string, name: string): string | undefined {
 }
 
 /**
- * Haalt de tv-gids op en bewaart alleen programma's van 2 uur terug tot 18 uur vooruit voor zenders
+ * Haalt de tv-gids op en bewaart alleen programma's van 2 uur (terugkijken: een dag) terug tot 18 uur vooruit voor zenders
  * uit de playlist. Snelle verwerking met indexOf (geen zware regex) in kleine stukjes.
  */
-export async function loadEPG(url: string, channelIDs: Set<string>, onProgress: (fraction: number) => void, onText?: (text: string) => void): Promise<EPG> {
+export async function loadEPG(url: string, channelIDs: Set<string>, replayIDs: Set<string>, onProgress: (fraction: number) => void, onText?: (text: string) => void): Promise<EPG> {
   const text = await downloadText(url, (f) => onProgress(f * 0.8), 60000, 150 * 1024 * 1024);
   const now = Date.now();
   const horizon = now + 18 * 3600_000;
-  const past = now - 2 * 3600_000;
   const epg: EPG = {};
   let pos = 0;
   let count = 0;
@@ -53,7 +54,7 @@ export async function loadEPG(url: string, channelIDs: Set<string>, onProgress: 
     if (channel && channelIDs.has(channel)) {
       const stop = parseTime(attr(tag, 'stop') ?? '');
       const start = parseTime(attr(tag, 'start') ?? '');
-      if (stop > past && start < horizon) {
+      if (stop > now - (replayIDs.has(channel) ? BACK.replay : BACK.normal) && start < horizon) {
         const t = text.indexOf('<title', tagEnd);
         if (t >= 0 && t < close) {
           const tStart = text.indexOf('>', t) + 1;
@@ -62,7 +63,7 @@ export async function loadEPG(url: string, channelIDs: Set<string>, onProgress: 
             const title = decode(text.slice(tStart, tEnd));
             if (title) {
               const item: Programme = { start, stop, title };
-              const d = start < now + 6 * 3600_000 ? text.indexOf('<desc', tEnd) : -1;
+              const d = start < now + 6 * 3600_000 && stop > now - BACK.normal ? text.indexOf('<desc', tEnd) : -1;
               if (d >= 0 && d < close) {
                 const dStart = text.indexOf('>', d) + 1;
                 const dEnd = text.indexOf('</desc>', dStart);

@@ -120,6 +120,8 @@ export interface Programme {
   title: string;
   /** Korte omschrijving (alleen voor programma's van de komende uren) */
   desc?: string;
+  /** Beeld uit de tv-gids, als de aanbieder dat meestuurt */
+  image?: string;
 }
 
 export const emptySnapshot = (): LibrarySnapshot => ({ movies: [], series: [], channels: [], categories: [], loadedAt: 0 });

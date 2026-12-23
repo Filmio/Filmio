@@ -194,6 +194,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
   const [isLoading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const episodeCache = useRef(new Map<string, Episode[]>());
+  const guideCache = useRef(new Map<string, { at: number; list: Programme[] }>());
   const techCache = useRef(new Map<string, StreamTech | null>());
   const loadingRef = useRef(false);
   const queued = useRef<Playlist[]>([]);
@@ -299,14 +300,15 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     const result: EPG = {};
     let loaded = false;
     // Alle bronnen verzamelen: per playlist de provider-EPG (tenzij uit) en de aangepaste bronnen
-    const jobs: { url: string; ids: Set<string>; playlist: string }[] = [];
+    const jobs: { url: string; ids: Set<string>; replay: Set<string>; playlist: string }[] = [];
     const done = new Set<string>();
     for (const p of playlistsRef.current) {
       const s = snapshotsRef.current[p.id];
       if (p.enabled === false || p.showLive === false || !s || skip?.has(p.id)) continue;
       const ids = new Set(s.channels.map((c) => c.epgID).filter((x): x is string => !!x));
       if (!ids.size) continue;
-      for (const url of guideURLs(p, s)) jobs.push({ url, ids, playlist: p.id });
+      const replay = new Set(s.channels.filter((c) => c.catchup).map((c) => c.epgID).filter((x): x is string => !!x));
+      for (const url of guideURLs(p, s)) jobs.push({ url, ids, replay, playlist: p.id });
     }
     if (!jobs.length && !skip?.size) setEPG({});
     for (let i = 0; i < jobs.length; i++) {
@@ -315,7 +317,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       try {
         show(label, 0);
         const part = await Promise.race([
-          loadEPG(jobs[i].url, jobs[i].ids, (f) => { if (active) show(label, f); }, (text) => { saveGuide(jobs[i].url, text); }),
+          loadEPG(jobs[i].url, jobs[i].ids, jobs[i].replay, (f) => { if (active) show(label, f); }, (text) => { saveGuide(jobs[i].url, text); }),
           new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 90_000)),
         ]);
         // Eerdere bronnen gaan voor; latere vullen alleen ontbrekende zenders aan
@@ -654,9 +656,26 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     async channelGuide(channel) {
       const p = playlists.find((x) => x.id === channel.playlistID);
       const s = p && snapshots[p.id];
-      if (!p || !s || !channel.epgID) return [];
-      const list = await readGuide(guideURLs(p, s), channel.epgID);
-      return list;
+      if (!p || !s) return [];
+      const kept = guideCache.current.get(channel.id);
+      if (kept && Date.now() - kept.at < 10 * 60_000) return kept.list;
+      const file = channel.epgID ? await readGuide(guideURLs(p, s), channel.epgID) : [];
+      // Geen bestand (te groot of nog niet opgehaald): dan wat er al in de gids staat
+      const list = file.length ? file : (channel.epgID && epg[channel.epgID]) || [];
+      // Het gidsbestand begint meestal bij vandaag; de eerdere dagen geeft een Xtream-server per zender
+      const streamID = p.kind === 'xtream' ? channel.streamURL?.match(/\/(\d+)(?:\.\w+)?$/)?.[1] : undefined;
+      if (!streamID) return list;
+      try {
+        const own = await new XtreamClient(p.server, p.username, await loadPassword(p.id)).channelGuide(streamID);
+        const first = list[0]?.start ?? Infinity;
+        const last = list[list.length - 1]?.stop ?? Infinity;
+        const all = [...own.filter((x) => x.stop <= first), ...list, ...own.filter((x) => x.start >= last)];
+        if (guideCache.current.size > 40) guideCache.current.clear();
+        guideCache.current.set(channel.id, { at: Date.now(), list: all });
+        return all;
+      } catch {
+        return list;
+      }
     },
     async refreshEPG() {
       if (loadingRef.current) return;

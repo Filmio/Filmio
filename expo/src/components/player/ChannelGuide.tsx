@@ -35,7 +35,12 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
   const list = full?.length ? full : known ?? [];
 
   const today = dayStart(now);
-  const days = useMemo(() => [...new Set([...list.map((p) => dayStart(p.start)), ...(list.length ? [today] : [])])].filter((d) => d >= today - DAY * 7.5).sort((a, b) => a - b), [list, today]);
+  // Altijd zeven dagen terug; vooruit zover als de aanbieder meestuurt. Via de datum, want met zomertijd duurt niet elke dag 24 uur
+  const days = useMemo(() => {
+    if (!list.length) return [];
+    const back = Array.from({ length: 8 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() - i); return d.getTime(); });
+    return [...new Set([...back, ...list.map((p) => dayStart(p.start)).filter((d) => d > today)])].sort((a, b) => a - b);
+  }, [list, today]);
   const [day, setDay] = useState(today);
   const label = (d: number) => {
     if (d === today) return 'Vandaag';
@@ -124,7 +129,7 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
           ) : undefined}
           ListEmptyComponent={full === undefined && !known
             ? <ActivityIndicator color="#fff" style={{ marginTop: 70 }} />
-            : <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 16, textAlign: 'center', marginTop: 70 }}>{list.length ? 'Geen programma’s op deze dag' : 'Deze zender heeft geen tv-gids'}</Text>}
+            : <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 16, textAlign: 'center', marginTop: 70 }}>{list.length ? (full === undefined ? 'Programma’s ophalen…' : day < today ? 'Je aanbieder heeft voor deze dag geen programma’s meer' : 'Geen programma’s op deze dag') : 'Deze zender heeft geen tv-gids'}</Text>}
           renderItem={({ item: p }) => {
             const live = p.start <= now && p.stop > now;
             const expanded = open === p.start;
