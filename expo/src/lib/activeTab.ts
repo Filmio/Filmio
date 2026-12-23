@@ -21,5 +21,7 @@ export const getActiveTab = () => active;
 export const subscribeTab = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 /** Is dit tabblad gekozen? */
 export const useTabActive = (tab: string) => useSyncExternalStore(subscribeTab, () => active === tab);
+/** Zie je een tabblad, en niet een scherm dat eroverheen ligt? */
+export const useTabsOnTop = () => useSyncExternalStore(subscribeTab, () => !!active && !covered);
 /** Is dit tabblad gekozen én echt te zien? */
 export const useTabVisible = (tab: string) => useSyncExternalStore(subscribeTab, () => active === tab && !covered);

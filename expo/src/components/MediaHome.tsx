@@ -27,7 +27,7 @@ import { sortTitles } from '@/lib/sortTitles';
 import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt';
 import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
 import { PosterMenu, usePosterMenu } from './PosterMenu';
-import { useTabActive, useTabVisible } from '@/lib/activeTab';
+import { useTabActive, useTabsOnTop } from '@/lib/activeTab';
 import { Bouncy } from './motion';
 import { Rise, TabEnter } from './TabEnter';
 import { Theme } from './theme';
@@ -38,7 +38,8 @@ const MaskedView = MaskedViewBase as unknown as ComponentType<{ style?: StylePro
 
 export type HomeKind = 'all' | 'movie' | 'series';
 const TAB_OF = { all: 'index', movie: 'films', series: 'series' } as const;
-let leader: HomeKind | undefined;
+/** Van deze pagina loopt de slide door op de achtergrond van Live en Instellingen */
+let leader: HomeKind = 'movie';
 /** Zoveel rijen staan er meteen; de rest volgt zodra de pagina is binnengekomen */
 const FIRST_ROWS = 3;
 
@@ -49,7 +50,7 @@ export function MediaHome({ kind }: { kind: HomeKind }) {
 
 function MediaPage({ kind }: { kind: HomeKind }) {
   const active = useTabActive(TAB_OF[kind]);
-  const visible = useTabVisible(TAB_OF[kind]);
+  const onTop = useTabsOnTop();
   // Alle tabbladen bestaan meteen bij het openen. Wat je nog niet hebt bekeken, bouwt alleen het bovenste stuk op.
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -187,15 +188,16 @@ function MediaPage({ kind }: { kind: HomeKind }) {
 
   // Automatisch doorbladeren van de slide
   useEffect(() => {
-    // Alleen doorbladeren als je de pagina ook echt ziet
-    if (hero.length < 2 || !visible) return;
+    // Doorbladeren zolang je de pagina ziet, of de slide als achtergrond van Live of Instellingen
+    if (hero.length < 2 || !onTop || (!active && leader !== kind)) return;
     const t = setTimeout(() => {
+      if (!active && leader !== kind) return;
       const next = (heroIndex + 1) % hero.length;
       heroList.current?.scrollToIndex({ index: next, animated: true });
       setHeroIndex(next);
     }, 9000);
     return () => clearTimeout(t);
-  }, [heroIndex, hero.length, visible]);
+  }, [heroIndex, hero.length, onTop, active, kind]);
 
   const onHeroScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / width);
