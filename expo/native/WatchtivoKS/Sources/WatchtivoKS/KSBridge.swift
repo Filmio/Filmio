@@ -13,6 +13,32 @@ private final class SafeOptions: KSOptions {
         if deinterlace { super.process(assetTrack: assetTrack) }
     }
 
+    /// Live tv met de buffer op automatisch: snel beginnen, en na een hapering steeds wat meer voorraad opbouwen
+    var adaptive = false
+    private var running = false
+
+    override func playable(capacitys: [CapacityProtocol], isFirst: Bool, isSeek: Bool) -> LoadingState {
+        if adaptive, running, !isFirst, !isSeek, !capacitys.isEmpty,
+           !capacitys.allSatisfy({ $0.isEndOfFile }), capacitys.map({ $0.frameCount }).min() == 0, capacitys.map({ $0.packetCount }).min() == 0 {
+            // Voorraad op: het beeld staat stil. Elke keer iets meer, zodat het niet blijft haperen
+            running = false
+            preferredForwardBufferDuration = min(12, max(4, preferredForwardBufferDuration * 1.6))
+        }
+        let state = super.playable(capacitys: capacitys, isFirst: isFirst, isSeek: isSeek)
+        if state.isPlayable { running = true }
+        return state
+    }
+
+    /// Gewenste taal van het geluid. Meteen goed kiezen, want later wisselen laat KSPlayer springen, en dat kan een zender niet
+    var audioPattern = ""
+
+    override func wantedAudio(tracks: [MediaPlayerTrack]) -> Int? {
+        guard !audioPattern.isEmpty else { return nil }
+        return tracks.firstIndex { track in
+            [track.languageCode, track.name].compactMap { $0 }.contains { $0.range(of: audioPattern, options: [.regularExpression, .caseInsensitive]) != nil }
+        }
+    }
+
     private var counts = [VideoInterlacingType: Int]()
 
     override func filter(log: String) {
@@ -78,6 +104,19 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
         if let buffer = options["buffer"] as? Double, buffer > 0 {
             ks.preferredForwardBufferDuration = buffer
             ks.maxBufferDuration = max(buffer * 2, 30)
+        } else if isLive {
+            ks.adaptive = true
+            ks.preferredForwardBufferDuration = 1
+            ks.maxBufferDuration = 45
+        }
+        ks.audioPattern = options["audioPattern"] as? String ?? ""
+        if isLive {
+            // Geen gegevens meer? Na 10 seconden (in miljoensten) opnieuw verbinden in plaats van eindeloos wachten
+            ks.formatContextOptions["rw_timeout"] = 10_000_000
+            // Zelf snel opnieuw proberen; lukt dat niet, dan opent de app de zender opnieuw
+            ks.formatContextOptions["reconnect_delay_max"] = 4
+            // Mislukt een stukje van de uitzending, dan eerst datzelfde stukje nog eens in plaats van een gat
+            ks.formatContextOptions["seg_max_retry"] = 3
         }
         if startAt > 5 { ks.startPlayTime = startAt }
         // Live tv speelt vanzelf in een klein venster verder als je naar je beginscherm gaat; films en series niet

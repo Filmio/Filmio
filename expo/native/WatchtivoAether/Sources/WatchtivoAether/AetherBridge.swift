@@ -45,6 +45,10 @@ public final class AetherBridge: NSObject {
             let start = options["startAt"] as? Double ?? 0
             var load = LoadOptions()
             load.isLive = isLive
+            // Zelf gekozen netwerkbuffer: zoveel verder achter het live-moment blijven
+            if isLive, let buffer = options["buffer"] as? Double, buffer > 0 { load.liveEdgeCushionSeconds = buffer }
+            // Meteen het geluid in de gekozen taal: later wisselen laat de zender opnieuw laden
+            if let language = options["audioLang"] as? String, !language.isEmpty { load.preferredAudioLanguages = [language] }
             // Terugspoelen bij live tv, zo ver als ingesteld
             if isLive, let rewind = options["rewind"] as? Double, rewind > 0 { load.dvrWindowSeconds = rewind }
             send(["type": "status", "status": "loading"])
@@ -64,7 +68,26 @@ public final class AetherBridge: NSObject {
         }
     }
 
+    /// Wanneer de zender al eens is weggevallen
+    private var losses: [Date] = []
+
+    /// De engine geeft de verbinding op en meldt verder niets: zonder antwoord blijft het beeld voor altijd stilstaan.
+    /// Eerst op dezelfde plek verder proberen (terugspoelen blijft dan werken), anders opent de app de zender opnieuw.
+    private func sourceLost() {
+        guard isLive, Self.owner === self else { return }
+        send(["type": "status", "status": "loading"])
+        losses = losses.filter { Date().timeIntervalSince($0) < 120 }
+        let tries = losses.count
+        losses.append(Date())
+        DispatchQueue.main.asyncAfter(deadline: .now() + Double(1 + tries * 2)) { [weak self] in
+            guard let self, Self.owner === self, let engine = self.engine else { return }
+            if tries < 2, engine.retryLiveSourceRecovery() { return }
+            self.send(["type": "status", "status": "error", "message": "De verbinding met de zender is weggevallen."])
+        }
+    }
+
     private func observe(_ engine: AetherEngine) {
+        engine.liveSourceReset.receive(on: DispatchQueue.main).sink { [weak self] in self?.sourceLost() }.store(in: &subscriptions)
         // Waarden van de vorige zender overslaan: dropFirst waar de eerste waarde nog van de oude stream kan zijn
         engine.$playbackPhase.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] phase in
             guard let self, Self.owner === self else { return }
@@ -168,7 +191,7 @@ public final class AetherBridge: NSObject {
         case "pause": engine.pause()
         case "seek": let target = value.doubleValue; Task { await engine.seek(to: target) }
         case "rate": engine.setRate(value.floatValue)
-        case "audio": engine.selectAudioTrack(index: value.integerValue)
+        case "audio": if engine.activeAudioTrackIndex != value.integerValue { engine.selectAudioTrack(index: value.integerValue) }
         case "subtitle": if value.length == 0 { engine.clearSubtitle() } else { engine.selectSubtitleTrack(index: value.integerValue) }
         case "aspect": engine.videoGravity = value == "cover" ? .resizeAspectFill : value == "fill" ? .resize : .resizeAspect
         default: break

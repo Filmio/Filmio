@@ -20,11 +20,13 @@ struct EngineSource: Record, Equatable {
   @Field var deinterlace: Bool = true
   @Field var asyncDecode: Bool = true
   @Field var rewind: Double = 0
+  @Field var audioLang: String = ""
+  @Field var audioPattern: String = ""
 
   static func == (a: EngineSource, b: EngineSource) -> Bool { a.engine == b.engine && a.url == b.url }
 
   var options: NSDictionary {
-    ["url": url, "startAt": startAt, "title": title, "subtitle": subtitle, "live": live, "buffer": buffer, "hardware": hardware, "deinterlace": deinterlace, "asyncDecode": asyncDecode, "rewind": rewind]
+    ["url": url, "startAt": startAt, "title": title, "subtitle": subtitle, "live": live, "buffer": buffer, "hardware": hardware, "deinterlace": deinterlace, "asyncDecode": asyncDecode, "rewind": rewind, "audioLang": audioLang, "audioPattern": audioPattern]
   }
 }
 
@@ -53,6 +55,8 @@ final class EngineView: ExpoView {
   private var bridge: NSObject?
   private var source: EngineSource?
   private var observer: NSObjectProtocol?
+  /// Het beeld dat nu speelt. Veel aanbieders staan maar één verbinding toe: de vorige zender moet dicht zijn voor de nieuwe begint.
+  private static weak var active: EngineView?
   var aspect = "contain" { didSet { if aspect != oldValue { command("aspect", aspect) } } }
 
   required init(appContext: AppContext? = nil) {
@@ -64,6 +68,9 @@ final class EngineView: ExpoView {
   func load(_ next: EngineSource) {
     guard next != source else { return }
     close()
+    // AetherEngine wisselt zelf van zender binnen dezelfde speler, daar hoeft de oude niet apart te stoppen
+    if let old = Self.active, old !== self, !(old.source?.engine == "aether" && next.engine == "aether") { old.close() }
+    Self.active = self
     source = next
     guard let type = EngineKind(rawValue: next.engine)?.bridge else {
       onEngineEvent(["type": "status", "status": "error", "message": "Deze speler zit niet in de app."])
