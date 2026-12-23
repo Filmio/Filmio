@@ -26,6 +26,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.58.0', date: '2026-12-23', title: "Continue live TV where you paused",
+    intro: "Pause a channel and carry on from the same moment, instead of jumping back to the live broadcast.",
+    added: [
+      { title: "Continue from your pause", text: "If you pause live TV and press play later, you continue where you left off. The bar shows how far you are behind. Want to be live again? Skip forward until you have caught up. This works on channels that your provider lets you watch back, the ones with a clock in the TV guide." },
+      { title: "Skip back further", text: "Once you are watching behind live, you can also skip back to before the moment you paused." },
+    ],
+    improved: [
+      { title: "Clearer settings", text: "In Settings, Player, under \"Live tv\" the options are now called \"Pauzeren en terugspoelen\" and \"Hoelang maximaal\". There you choose how far you may fall behind, from 10 to 120 minutes. If you pause for longer, you continue at that maximum." },
+    ],
+    fixed: [
+      { title: "Jumping to live after a pause", text: "A channel only stays available for a short time, so after a longer pause the player had nothing left to show and jumped to live. It now fetches the missed part from your provider. If the provider does not keep the channel, you see a short message and continue live." },
+      { title: "Channel started by itself during a pause", text: "If the connection dropped while you had paused, the channel could start playing again on its own. It now stays paused until you press play." },
+    ],
+  },
+  {
     version: '1.57.2', date: '2026-12-23', title: "Dashes no longer listed",
     intro: "The list of hidden labels is easier to read.",
     improved: [

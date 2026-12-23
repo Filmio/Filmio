@@ -60,8 +60,8 @@ export function PlayerPage() {
         <StepperRow label="Vooruitspoelen films & series" text={`${prefs.forward} s`} onMinus={step(STEPS, prefs.forward, -1, set('forward'))} onPlus={step(STEPS, prefs.forward, 1, set('forward'))} last />
       </SettingsCard>
       <SettingsCard title="Live tv">
-        <SwitchRow label="Terugspoelen in live-tv" value={prefs.liveRewind} onChange={set('liveRewind')} />
-        <PickerRow label="Maximaal terug" value={String(prefs.liveWindow)} disabled={!prefs.liveRewind} onChange={(v) => setPrefs({ liveWindow: Number(v) })} options={[10, 30, 60, 90, 120].map((m) => ({ value: String(m), label: `${m} minuten` }))} />
+        <SwitchRow label="Pauzeren en terugspoelen" value={prefs.liveRewind} onChange={set('liveRewind')} />
+        <PickerRow label="Hoelang maximaal" value={String(prefs.liveWindow)} disabled={!prefs.liveRewind} onChange={(v) => setPrefs({ liveWindow: Number(v) })} options={[10, 30, 60, 90, 120].map((m) => ({ value: String(m), label: `${m} minuten` }))} />
         <PickerRow label="Spoelstap live-tv" value={String(prefs.liveStep)} disabled={!prefs.liveRewind} onChange={(v) => setPrefs({ liveStep: Number(v) })} options={[10, 15, 30, 60].map((m) => ({ value: String(m), label: `${m} seconden` }))} last />
       </SettingsCard>
     </>

@@ -86,3 +86,15 @@ export function keepRequest(channel: Channel, p: Programme, when: string, image?
   const url = archiveURL(channel, p, true);
   return request && url ? { ...request, url, imageURL: image } : undefined;
 }
+
+/**
+ * Een zender die nu bezig is openen vanaf een eerder moment, bijvoorbeeld waar je op pauze drukte.
+ * from = het moment waarop de opname begint: sommige aanbieders kennen alleen hele minuten.
+ */
+export function shiftedLive(channel: Channel, moment: number): { url: string; from: number } | undefined {
+  if (!channel.catchup || moment < Date.now() - channel.catchup.days * DAY) return undefined;
+  const whole = !channel.catchup.mode || channel.catchup.mode === 'xc';
+  const from = whole ? Math.floor(moment / 60_000) * 60_000 : Math.floor(moment / 1000) * 1000;
+  const url = archiveURL(channel, { start: from, stop: Date.now(), title: '' });
+  return url ? { url, from } : undefined;
+}

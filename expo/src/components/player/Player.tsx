@@ -13,6 +13,7 @@ import { nowAndNext } from '@/lib/epg';
 import { addRecentChannel, allChannels, favoriteChannels, useLiveGroups } from '@/lib/live';
 import { type Aspect, setPlayerPrefs, usePlayerPrefs } from '@/lib/playerSession';
 import { type Channel, type Episode, isFinished, type PlaybackRequest, type Programme } from '@/lib/types';
+import { shiftedLive } from '@/lib/catchup';
 import { localFile, useDownloads } from '@/lib/downloads';
 import { findTrack, trackNames, usePrefs } from '@/lib/prefs';
 import { episodeSegments, type Segment, segmentAt } from '@/lib/segments';
@@ -39,6 +40,8 @@ const HIDE_AFTER = 4000;
 /** Valt een zender weg, dan zo lang wachten voor elke nieuwe poging; daarna pas een foutmelding */
 const REVIVE = [400, 1500, 4000, 8000];
 const REVIVE_WINDOW = 120_000;
+/** Zo lang bewaart een speler zonder eigen geheugen een zender nog wel tijdens een pauze */
+const SHORT_PAUSE = 40;
 const BUFFERS = [0, 5, 10, 30, 60];
 const ASPECTS: [Aspect, string][] = [['contain', 'Origineel'], ['cover', 'Beeld vullen'], ['fill', 'Uitrekken']];
 const NO_TRACKS: TrackState = { audio: [], subtitles: [] };
@@ -163,7 +166,40 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const holding = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(holding.current), []);
 
+  // MARK: Live tv verder kijken vanaf je pauze
+  /** Zender die niet live speelt maar vanaf een eerder moment, uit de opname van de aanbieder. from = tijdstip bij 0 seconden */
+  const [shift, setShift] = useState<{ url: string; from: number; startAt: number; openedAt: number }>();
+  /** Net hervat: zoveel seconden liep je toen achter. Springt de speler naar live, dan zie je dat hieraan */
+  const resumed = useRef<{ behind: number; at: number }>(undefined);
+  /** Weggevallen tijdens een pauze: pas opnieuw openen als je verder kijkt */
+  const dropped = useRef(false);
+  const goLive = (message?: string) => {
+    reset(0);
+    setAttempt((n) => n + 1);
+    if (message) setHint(message);
+  };
+  /** Het moment dat nu in beeld is */
+  const moment = (late = behind) => Date.now() - late * 1000;
+  /** false = de aanbieder bewaart deze zender niet */
+  const openShift = (at: number, index = engineIndex) => {
+    const oldest = Date.now() - choices.liveWindow * 60_000;
+    const next = channel && choices.liveRewind && !casting ? shiftedLive(channel, Math.max(at, oldest)) : undefined;
+    if (!next) return false;
+    reset(0);
+    const startAt = Math.max(0, (Math.max(at, oldest) - next.from) / 1000);
+    setShift({ ...next, startAt, openedAt: Date.now() });
+    lag.current = next.from / 1000;
+    last.current = { position: startAt, duration: 0 };
+    setBehind(Math.max(0, Math.round((Date.now() - Math.max(at, oldest)) / 1000)));
+    setEngineIndex(index);
+    setAttempt((n) => n + 1);
+    return true;
+  };
+
   const reset = (startAt: number) => {
+    setShift(undefined);
+    resumed.current = undefined;
+    dropped.current = false;
     clearTimeout(reviving.current);
     reviving.current = undefined;
     wantsPlay.current = true;
@@ -177,6 +213,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   };
   /** Dezelfde stream opnieuw openen, vanaf waar je was. */
   const restart = (index = engineIndex) => {
+    if (shift && openShift(moment(), index)) return;
     const at = live ? 0 : last.current.position || request.startAt || 0;
     reset(at);
     setRequest({ ...request, startAt: at });
@@ -283,7 +320,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   }, [livePaused]);
   /** Sinds wanneer deze zender loopt: vanaf dan is er een buffer om in terug te spoelen */
   const openedAt = useRef<number>(undefined);
-  const canBack = live ? Math.min(choices.liveWindow * 60, openedAt.current ? (Date.now() - openedAt.current) / 1000 : 0) - behind : Infinity;
+  const canBack = live ? Math.min(choices.liveWindow * 60, shift ? Infinity : openedAt.current ? (Date.now() - openedAt.current) / 1000 : 0) - behind : Infinity;
 
   // MARK: Afleveringen
   const [episodes, setEpisodes] = useState<Episode[]>([]);
@@ -405,6 +442,15 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
 
   // MARK: Meldingen van de speler
   const onStatus = (next: 'loading' | 'ready' | 'error', message?: string) => {
+    if (next === 'error' && live && !casting && !wantsPlay.current && started) {
+      // Tijdens een pauze: laat staan wat er staat en open de zender pas weer als je verder kijkt
+      dropped.current = true;
+      return;
+    }
+    if (next === 'error' && shift && engineIndex + 1 >= engines.length) {
+      goLive('Pauze niet bewaard, je kijkt live');
+      return;
+    }
     if (next === 'error' && casting) {
       setErrorText(message);
     } else if (next === 'error') {
@@ -437,13 +483,26 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     if (!scrubbing) setTime((t) => (live && Math.floor(t.position) === Math.floor(position) ? t : { position, duration }));
     if (live) {
       const difference = Date.now() / 1000 - position;
-      lag.current = Math.min(lag.current ?? difference, difference);
-      setBehind(Math.round(difference - lag.current));
+      lag.current = shift ? shift.from / 1000 : Math.min(lag.current ?? difference, difference);
+      const late = Math.max(0, Math.round(difference - lag.current));
+      const from = resumed.current;
+      if (from && !shift) {
+        const since = (Date.now() - from.at) / 1000;
+        if (since > 10) resumed.current = undefined;
+        else if (late < from.behind - 6) {
+          // De speler sprong naar live, omdat de zender maar kort bewaard blijft
+          resumed.current = undefined;
+          if (openShift(from.at - from.behind * 1000)) return;
+          setHint('Pauze niet bewaard, je kijkt live');
+        }
+      }
+      setBehind(late);
     }
   };
   const seek = (seconds: number) => {
     const target = Math.max(0, !live && time.duration ? Math.min(time.duration - 1, seconds) : seconds);
     lastAction.current = Date.now();
+    resumed.current = undefined;
     surface.current?.seek(target);
     if (live) setBehind((b) => Math.max(0, Math.round(b - (target - last.current.position))));
     setTime((t) => ({ ...t, position: target }));
@@ -451,9 +510,25 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     touch();
   };
   /** Bij live tv niet verder terug dan de buffer (sinds je de zender opende, tot het ingestelde maximum), en niet verder vooruit dan nu. */
-  const skip = (seconds: number) => seek((live ? last.current.position : time.position) + (!live ? seconds : seconds > 0 ? Math.min(seconds, behind) : -Math.min(-seconds, Math.max(0, canBack))));
+  const skip = (seconds: number) => {
+    if (live && shift) {
+      // Bijna bij: dan gewoon weer live. Verder terug dan de opname begint: die eerder openen
+      if (seconds > 0 && behind - seconds < 20) { goLive(); return; }
+      if (seconds < 0 && last.current.position + seconds < 0) { openShift(moment() + seconds * 1000); return; }
+    }
+    seek((live ? last.current.position : time.position) + (!live ? seconds : seconds > 0 ? Math.min(seconds, behind) : -Math.min(-seconds, Math.max(0, canBack))));
+  };
+  /** Verder kijken na een pauze bij live tv, vanaf waar je stopte */
+  const resume = () => {
+    const holds = engine === 'aether' && choices.liveRewind;
+    if ((dropped.current || (!shift && !holds && behind > SHORT_PAUSE)) && openShift(moment())) return true;
+    if (dropped.current) { goLive('Pauze niet bewaard, je kijkt live'); return true; }
+    resumed.current = choices.liveRewind && !shift ? { behind, at: Date.now() } : undefined;
+    return false;
+  };
   const toggle = () => {
     lastAction.current = Date.now();
+    if (live && !casting && !playing && resume()) { touch(); return; }
     if (playing) surface.current?.pause();
     else if (!live && time.duration && time.position > time.duration - 2) { surface.current?.seek(0); surface.current?.play(); }
     else surface.current?.play();
@@ -462,16 +537,29 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     touch();
   };
   const surfaceProps = {
-    ref: surface, url, title: request.title, subtitle: live ? guide.now?.title : subtitle, artwork: request.imageURL, live, startAt: request.startAt ?? 0, aspect, prefs,
-    onStatus, onPlaying: setPlaying, onTracks, onCue: setCue, onTime,
+    ref: surface, url: shift?.url ?? url, title: request.title, subtitle: live ? guide.now?.title : subtitle, artwork: request.imageURL, live: live && (!shift || engine === 'apple'), startAt: shift?.startAt ?? request.startAt ?? 0, aspect, prefs,
+    onStatus, onTracks,
+    onPlaying: (on: boolean) => {
+      // Hervat vanaf het vergrendelscherm of je koptelefoon
+      if (on && live && !wantsPlay.current) { wantsPlay.current = true; if (choices.liveRewind && !shift) resumed.current = { behind, at: Date.now() }; }
+      setPlaying(on);
+    },
+    onCue: setCue, onTime,
     onEnd: () => {
       // Een zender houdt niet op: de verbinding is verbroken
+      if (live && !casting && !wantsPlay.current) { dropped.current = true; return; }
+      if (live && shift) {
+        // Aan het eind van wat er was opgenomen: ondertussen is er meer bij gekomen
+        if (Date.now() - shift.openedAt > 60_000 && behind > 60 && openShift(moment())) return;
+        goLive();
+        return;
+      }
       if (live && revive()) return;
       setPlaying(false); saveRef.current();
       if (sleepAtEnd) leave(); else if (following && choices.autoNext) pickEpisode(following); else setVisible(true);
     },
   };
-  const surfaceKey = `${casting ? 'cast' : engine}|${request.itemID}|${url}|${attempt}`;
+  const surfaceKey = `${casting ? 'cast' : engine}|${request.itemID}|${shift?.url ?? url}|${attempt}`;
   void downloads;
 
   // MARK: Menu's
@@ -602,7 +690,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
             if (airedChannel?.streamURL) {
               if (airedChannel.key) addRecentChannel(airedChannel.key);
               router.replace({ pathname: '/player', params: { key: stash({ itemID: airedChannel.id, kind: 'live', url: airedChannel.streamURL, title: airedChannel.name, imageURL: airedChannel.logoURL } satisfies PlaybackRequest) } });
-            } else if (behind > 5) restart(); else if (!playing) toggle(); }} />
+            } else if (behind > 5) goLive(); else if (!playing) toggle(); }} />
       ) : null}
     </View>
   );
