@@ -19,28 +19,19 @@
       "tintColor": "#1B2A6B",
       "category": "entertainment",
       "screenshotURLs": [],
-      "version": "1.46.0",
-      "versionDate": "2026-12-23T00:17:28Z",
-      "versionDescription": "- All folders right away\n- Tidied up inside\n- Panel stuttered while opening",
-      "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.46.0/Watchtivo.ipa",
-      "size": 47045719,
+      "version": "1.46.1",
+      "versionDate": "2026-12-23T08:26:53Z",
+      "versionDescription": "- Access codes stored safely",
+      "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.46.1/Watchtivo.ipa",
+      "size": 47046227,
       "versions": [
         {
-          "version": "1.46.0",
+          "version": "1.46.1",
           "buildVersion": "1",
-          "date": "2026-12-23T00:17:28Z",
-          "localizedDescription": "- All folders right away\n- Tidied up inside\n- Panel stuttered while opening",
-          "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.46.0/Watchtivo.ipa",
-          "size": 47045719,
-          "minOSVersion": "17.4"
-        },
-        {
-          "version": "1.40.3",
-          "buildVersion": "1",
-          "date": "2026-12-22T22:16:22Z",
-          "localizedDescription": "- The logo is text only again",
-          "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.40.3/Watchtivo.ipa",
-          "size": 46921970,
+          "date": "2026-12-23T08:26:53Z",
+          "localizedDescription": "- Access codes stored safely",
+          "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.46.1/Watchtivo.ipa",
+          "size": 47046227,
           "minOSVersion": "17.4"
         }
       ],
