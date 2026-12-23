@@ -36,7 +36,9 @@ export function AppleSurface({ ref, url, title, subtitle, artwork, live, startAt
   const ready = () => {
     if (!didSeek.current) {
       didSeek.current = true;
-      if (!live && startAt > 5 && Math.abs(player.currentTime - startAt) > 5) player.currentTime = startAt;
+      // Live met een beginpunt: verder kijken vanaf een pauze
+      const margin = live ? 0 : 5;
+      if (startAt > margin && Math.abs(player.currentTime - startAt) > margin) player.currentTime = startAt;
     }
     onStatus('ready');
     reportTracks();

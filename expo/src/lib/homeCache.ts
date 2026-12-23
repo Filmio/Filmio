@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system';
-import type { EPG } from './epg';
+import { BACK, type EPG, tidy } from './epg';
 import { APP_NAME, OLD_NAME } from './store';
 import type { HeroEntry, PosterItem } from './types';
 
@@ -64,11 +64,11 @@ export const saveEPG = (profileID: string, epg: EPG) => write(`epg-${profileID}`
 export async function readEPG(profileID: string): Promise<EPG | undefined> {
   const epg = await read<EPG>(`epg-${profileID}`);
   if (!epg) return undefined;
-  const past = Date.now() - 2 * 3600_000;
+  const past = Date.now() - BACK.replay;
   const out: EPG = {};
   for (const [id, list] of Object.entries(epg)) {
     const rest = list.filter((p) => p.stop > past);
-    if (rest.length) out[id] = rest;
+    if (rest.length) out[id] = tidy(rest);
   }
   return Object.keys(out).length ? out : undefined;
 }

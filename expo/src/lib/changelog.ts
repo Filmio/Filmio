@@ -26,6 +26,219 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.58.2', date: '2026-12-23', title: "One source plays right away",
+    intro: "No more window to choose a source when there is nothing to choose.",
+    fixed: [
+      { title: "\"Kies bron\" with only one source", text: "With the source choice set to \"Handmatig\", a film or episode with one source now always plays right away. Providers often put the same file in several folders, and the app counted those as different sources, so the window still appeared. Copies of the same file now count as one. The window only opens if there is a real choice." },
+    ],
+  },
+  {
+    version: '1.58.1', date: '2026-12-23', title: "More line symbols no longer listed",
+    intro: "A small follow-up for the list of hidden labels.",
+    improved: [
+      { title: "Symbols made of lines", text: "In Settings, Appearance, \"Zenderlabels en categorieën verbergen\" the symbol with three lines, and all other symbols that only consist of lines, no longer appear as buttons under \"Verborgen\". They still stay out of the names." },
+    ],
+  },
+  {
+    version: '1.58.0', date: '2026-12-23', title: "Continue live TV where you paused",
+    intro: "Pause a channel and carry on from the same moment, instead of jumping back to the live broadcast.",
+    added: [
+      { title: "Continue from your pause", text: "If you pause live TV and press play later, you continue where you left off. The bar shows how far you are behind. Want to be live again? Skip forward until you have caught up. This works on channels that your provider lets you watch back, the ones with a clock in the TV guide." },
+      { title: "Skip back further", text: "Once you are watching behind live, you can also skip back to before the moment you paused." },
+    ],
+    improved: [
+      { title: "Clearer settings", text: "In Settings, Player, under \"Live tv\" the options are now called \"Pauzeren en terugspoelen\" and \"Hoelang maximaal\". There you choose how far you may fall behind, from 10 to 120 minutes. If you pause for longer, you continue at that maximum." },
+    ],
+    fixed: [
+      { title: "Jumping to live after a pause", text: "A channel only stays available for a short time, so after a longer pause the player had nothing left to show and jumped to live. It now fetches the missed part from your provider. If the provider does not keep the channel, you see a short message and continue live." },
+      { title: "Channel started by itself during a pause", text: "If the connection dropped while you had paused, the channel could start playing again on its own. It now stays paused until you press play." },
+    ],
+  },
+  {
+    version: '1.57.2', date: '2026-12-23', title: "Dashes no longer listed",
+    intro: "The list of hidden labels is easier to read.",
+    improved: [
+      { title: "No dashes and lines under Verborgen", text: "In Settings, Appearance, \"Zenderlabels en categorieën verbergen\" dashes and vertical lines that you hid no longer appear as buttons under \"Verborgen\". They still stay out of the names. Want them back in the names? Tap \"Alles weer tonen\"; this also brings back your other hidden labels." },
+    ],
+  },
+  {
+    version: '1.57.1', date: '2026-12-23', title: "Simpler Kijkstatus",
+    intro: "The Kijkstatus page has one button less.",
+    improved: [
+      { title: "Update button only on the MDBList page", text: "\"Nu bijwerken\" is no longer on Settings, \"Kijkstatus\", because it was there twice. Tap MDBList to update from there. On Kijkstatus you still see whether the link works and when it was last updated." },
+    ],
+  },
+  {
+    version: '1.57.0', date: '2026-12-23', title: "TV guide while watching back",
+    intro: "When you watch back a programme from an earlier moment, the player now shows the TV guide of that day.",
+    added: [
+      { title: "Programme information while watching back", text: "The player now shows the same as with live TV: the channel with its logo, the day, the programme with its description, and the programme that came after it. The bar shows the times of that day, so you see for example that you are at 08:27 of yesterday. You can still drag the bar to skip." },
+      { title: "TV guide of that day in the player", text: "Tap the three dots while watching back and choose \"TV-gids\". The guide opens on the day you are watching, with \"Kijk je nu\" next to your programme. From there you start another programme, or go to the live channel." },
+    ],
+    improved: [
+      { title: "Old name is back", text: "\"Namen opschonen\" in Settings, Appearance is called \"Zenderlabels en categorieën verbergen\" again." },
+    ],
+  },
+  {
+    version: '1.56.1', date: '2026-12-23', title: "Calmer resolution label",
+    intro: "A small visual change in the window where you choose a source.",
+    improved: [
+      { title: "Resolution label without a white background", text: "In \"Kies bron\" the resolution, such as 1080p or 4K, is now a see-through label with a thin border, the same as the labels for HDR, sound and file size next to it." },
+    ],
+  },
+  {
+    version: '1.56.0', date: '2026-12-23', title: "See how long live TV is paused",
+    intro: "If you pause a channel, the bar at the bottom now shows how far you are behind the live broadcast.",
+    added: [
+      { title: "Pause counter on live TV", text: "Pause a channel and a pause icon appears under the bar, with the time that has passed, such as -0:34, and the clock time of the picture on your screen. The white part of the bar stays where you paused, and a lighter grey part shows how far the live broadcast has moved on." },
+      { title: "Still visible after you continue", text: "If you are more than a few seconds behind once you press play, the counter stays, with a dot instead of the pause icon. Use the button to skip forward to catch up. As soon as you are live again, you see the red dot with the current time as before." },
+    ],
+    improved: [
+      { title: "The right programme while you are behind", text: "If the next programme starts while you are paused, the title and the bar stay on the programme you are actually watching." },
+    ],
+  },
+  {
+    version: '1.55.0', date: '2026-12-23', title: "Kijkstatus redesigned",
+    intro: "The page for linking your watch history now looks like the rest of the app, and one setting has a clearer name.",
+    added: [
+      { title: "Update straight from Kijkstatus", text: "If MDBList is linked, Settings, \"Kijkstatus\" now has the button \"Nu bijwerken\". It fetches your favorites, progress and watched titles right away, so you no longer need to open the MDBList page first. You also see when it was last updated." },
+    ],
+    improved: [
+      { title: "Kijkstatus in the style of the app", text: "The large coloured cards are gone. What you have linked is at the top, and below it are the services that are still to come: Trakt and Simkl. If nothing is linked yet, all services are together in one card. The MDBList page has the same calm look." },
+      { title: "New name: Namen opschonen", text: "In Settings, Appearance, \"Zenderlabels en categorieën verbergen\" is now called \"Namen opschonen\", because it works for the names of both channels and folders. It works the same and your choices are kept." },
+    ],
+  },
+  {
+    version: '1.54.2', date: '2026-12-23', title: "Only useful suggestions",
+    intro: "The page where you hide pieces of text from names no longer suggests loose symbols and icons.",
+    improved: [
+      { title: "Loose symbols and icons removed from the list", text: "In Settings, Appearance, \"Zenderlabels en categorieën verbergen\" you no longer see separate dashes, lines, stars, smileys and other icons among the suggestions, for both channels and folders. That leaves the labels that matter, such as HD, 4K and \"NL |\". Want to hide a symbol anyway? Tap \"Eigen tekst toevoegen\" and type it. Symbols you already hid stay hidden." },
+    ],
+  },
+  {
+    version: '1.54.1', date: '2026-12-23', title: "Labels found completely",
+    intro: "The page where you hide pieces of text from channel names now finds more, such as HD, and is easier to read.",
+    improved: [
+      { title: "Symbols shown as they are", text: "In Settings, Appearance, \"Zenderlabels en categorieën verbergen\" a dash is now simply shown as a dash and a line as a line, a bit larger, without a description next to it. The same goes for all other symbols." },
+      { title: "Quality labels come first", text: "HD, FHD, 4K and similar labels are now at the front of the list, followed by the rest with the most common first." },
+      { title: "Stream info setting removed", text: "The switch \"Streaminfo bij zendernaam\" in Settings, Appearance is gone. It put a small HD or 4K label behind the channel name in the list. If you had it on, that label no longer appears." },
+    ],
+    fixed: [
+      { title: "HD and other labels were missing", text: "Not everything from your channel names appeared under \"Gevonden in je zenders\". The list stopped after 40 results, and HD was skipped when it was written in decorative letters, stuck to a number such as NPO1HD, or had a symbol right next to it. These are now found, and also removed from the name when you tap them. The list now goes up to 200 results." },
+    ],
+  },
+  {
+    version: '1.54.0', date: '2026-12-23', title: "Download a broadcast",
+    intro: "You can now save a programme from the TV guide on your iPhone, with the same download button as films and series.",
+    added: [
+      { title: "Download button in the watch-back window", text: "Tap a programme with a clock in the TV guide on Live and you see a download button next to \"Terugkijken\". It works and moves the same as on the page of a film or series: a ring shows how far it is and a check mark appears when it is ready. You find your saved broadcasts in Settings under Downloads. While downloading, some providers do not allow you to watch something else at the same time." },
+    ],
+    improved: [
+      { title: "Calendar button removed", text: "The calendar button in that window has made way for the download button. You still open the full guide of a channel by holding its logo in the TV guide, or by holding the channel in the list." },
+      { title: "Clear about what plays where", text: "Most providers supply broadcasts as a file that Expo Go cannot open, only the Watchtivo app itself. The app tells you this before you start downloading. Watching back without downloading keeps working as before." },
+    ],
+  },
+  {
+    version: '1.53.2', date: '2026-12-23', title: "Larger TV guide",
+    intro: "Everything in the big TV guide on Live is a size larger, so it is easier to read and to tap.",
+    improved: [
+      { title: "Bigger text, logos and blocks", text: "The titles, times and channel logos in the TV guide are larger, the rows are higher and half an hour takes up more width. You see a few channels less at once, but titles are cut off less often." },
+    ],
+  },
+  {
+    version: '1.53.1', date: '2026-12-23', title: "TV guide loads quickly again",
+    intro: "Fixes for the TV guide: it loads fast again, responds to your taps and no longer shows programmes on top of each other.",
+    improved: [
+      { title: "Short programmes are readable", text: "A block in the TV guide that is too small for the full time now shows only the start time, instead of a cut-off text." },
+      { title: "You see that your tap worked", text: "When you tap a channel in the TV guide, the row dims briefly and you feel a short tick." },
+    ],
+    fixed: [
+      { title: "TV guide took very long to load", text: "Since version 1.51.0 the app searched the entire TV guide again for every programme if your provider does not send pictures along. With a large guide that could take minutes, and the app hardly responded to taps in the meantime. It now only looks within the programme itself, and pauses often enough so you can keep using the app while the guide loads." },
+      { title: "Texts on top of each other", text: "Some providers send two guides for the same channel with slightly different times. Both were shown in the same place. The app now makes one tidy guide out of them, in the big TV guide and in the guide of a single channel." },
+    ],
+  },
+  {
+    version: '1.53.0', date: '2026-12-23', title: "A new look for the TV guide",
+    intro: "The big TV guide on Live is more compact and shows with a red line exactly where you are in time.",
+    added: [
+      { title: "Red line for now", text: "In the TV guide a red line runs through all channels at the current time, with the time in a red label above it. Everything left of the line has been on, everything right of it is still to come. The line moves along by itself." },
+    ],
+    improved: [
+      { title: "More channels on your screen", text: "The rows in the TV guide are lower, so you see several more channels at once without scrolling. What is on now stands out with a lighter block and bold letters; programmes that are over are dimmed. The coloured blocks have been replaced by calm, see-through ones, so the background shines through." },
+      { title: "The day in words", text: "At the top left of the TV guide you now read Yesterday, Today or Tomorrow (in Dutch) instead of only a date." },
+    ],
+  },
+  {
+    version: '1.52.0', date: '2026-12-23', title: "A faster TV guide with reminders",
+    intro: "Hold a programme in the TV guide to set a reminder, even one for every day. The guide scrolls more smoothly and the menus are see-through.",
+    added: [
+      { title: "Menu in the TV guide", text: "Hold a programme in the big TV guide on Live and the same menu opens as in the list. You can add the channel to your favorites, pick another source or change its name. If the programme can still be watched back, you can start it from here as well. Hold the logo on the left for the full guide of that channel." },
+      { title: "Reminder for one broadcast or for every day", text: "In that menu you choose \"Herinnering voor deze uitzending\" for a programme that is still to come, or \"Elke dag herinneren\" to get a notification every day five minutes before that time. That is useful for the news or a daily series. You find and remove your reminders in Settings under Notifications." },
+    ],
+    improved: [
+      { title: "Smoother TV guide", text: "The big TV guide opens faster and has much less to do while you scroll sideways." },
+      { title: "See-through menu", text: "The menu when you hold a channel is now made of the same clear glass as the other menus, and the page behind it is dimmed far less." },
+      { title: "Clear range of days", text: "The guide of a single channel now always shows seven days back and two days ahead. With an Xtream account it also opens faster, because the app only asks for that one channel." },
+    ],
+    fixed: [
+      { title: "Channel logo instead of a picture", text: "When you tapped a programme to watch it back, you often saw only the channel logo, and it took a long time to load. The app first searched the entire TV guide and gave up if the title was not exactly the same. It now looks for a picture right away and also understands titles with extra text, such as \"LIVE:\" or an episode number. If nothing is found, you still see the logo." },
+    ],
+  },
+  {
+    version: '1.51.2', date: '2026-12-23', title: "Channel name first",
+    intro: "In the list on Live the name of the channel is now at the top.",
+    improved: [
+      { title: "Channel on top, programme below", text: "Each row in the list on Live now starts with the name of the channel in large letters. Below it you see the programme that is on now, next to its time. It used to be the other way around. If you have hidden channel names in Settings, the programme stays at the top." },
+    ],
+  },
+  {
+    version: '1.51.1', date: '2026-12-23', title: "Smoother picture in the watch-back window",
+    intro: "A small correction to the window for watching back a programme.",
+    fixed: [
+      { title: "Thin line under the picture", text: "In the window that opens when you tap a programme with a clock in the TV guide, a thin line could be seen where the picture ends. The picture now fades out evenly." },
+    ],
+  },
+  {
+    version: '1.51.0', date: '2026-12-23', title: "Watch back from the TV guide",
+    intro: "The big TV guide on Live now shows which programmes you can still watch, and lets you start them right there.",
+    added: [
+      { title: "Clock next to programmes you can watch back", text: "Scroll the TV guide to the left. Programmes that your provider has kept show a small clock next to the time. Tap one and a window slides up with a picture, the description and the button \"Terugkijken\". If no picture is known for the programme, you see the logo of the channel. You close the window by swiping it down, or by tapping the cross or next to it." },
+      { title: "Further back in the guide", text: "If a folder has channels you can watch back, the TV guide now goes back 24 hours instead of two. For earlier days, tap the calendar in the window: that opens the full guide of the channel. Refresh your playlist and TV guide once to see the earlier programmes." },
+    ],
+    improved: [
+      { title: "Seven days back for every channel", text: "Hold a channel, choose \"TV-gids\" and the bar with days now always goes back seven days. With an Xtream account the app asks your provider for the programmes of those days, because the normal TV guide often starts today. If your provider no longer has a day, the app says so." },
+      { title: "Clearer what is over", text: "Programmes that have ended and cannot be watched back are now dimmed a little more." },
+    ],
+  },
+  {
+    version: '1.50.1', date: '2026-12-23', title: "Glass menu for channels",
+    intro: "The menu that opens when you hold a channel is now narrower and made of clear glass.",
+    improved: [
+      { title: "A lighter channel menu", text: "The menu when you hold a channel on Live was dark and wide. It is now slim, with more space between the choices, thin icons and see-through glass, so the page behind it stays visible. The choices themselves are the same." },
+    ],
+  },
+  {
+    version: '1.50.0', date: '2026-12-23', title: "Hold a channel, and watch it back",
+    intro: "Hold a channel on Live and a menu opens with its TV guide, other sources, your favorites and the option to change its name. If your provider keeps broadcasts, you can now watch them back.",
+    added: [
+      { title: "Menu when you hold a channel", text: "On Live, hold a channel in the list, the grid or the search results. The channel lights up and a menu appears. You can add it to your favorites or remove it, open its TV guide, pick another source of the same channel (for example in a different quality) or change its name. Holding a channel used to switch the favorite on or off right away; that is now the first choice in the menu." },
+      { title: "TV guide of one channel, without opening it", text: "Choose \"TV-gids\" in the menu to see everything that channel broadcasts, day by day. Tap the arrow next to a programme to read what it is about. For a programme that is still to come you can set a reminder, and you then get a notification before it starts." },
+      { title: "Watch back (catch-up)", text: "Many providers keep broadcasts for a few days. For such a channel you see a small clock next to programmes that have already been on. Open the TV guide of the channel, tap the programme and choose \"Terugkijken\". You can pause and skip through it like a film. It works with Xtream accounts and with M3U playlists that support catch-up, for as many days as your provider keeps them. Refresh your playlist once: only then does the app know which channels support it." },
+      { title: "Your own name for a channel", text: "Choose \"Bewerken\" in the menu and type the name you want. You see it everywhere: in the list, the grid, the TV guide, search and the player. Leave the field empty to get the name from your playlist back." },
+    ],
+    improved: [
+      { title: "Look back several days in the guide", text: "The TV guide of a channel now goes back up to seven days instead of one, as far as your provider supplies those days. You also find this in the player under \"Meer opties\". For today you find what has already been on under \"Eerder vandaag\"." },
+    ],
+  },
+  {
+    version: '1.49.1', date: '2026-12-23', title: "A calmer folder panel",
+    intro: "The chosen folder no longer has a block around it, and the title on Live no longer takes you away from the grid or the TV guide.",
+    improved: [
+      { title: "No block around the chosen folder", text: "In the panel on Live, Films and Series the glass block around the chosen folder is gone. You recognise the folder you have open by its bold white letters." },
+      { title: "The title in the grid and TV guide does nothing", text: "Tapping the folder name at the top of the grid or the TV guide on Live used to take you to another view. Now nothing happens. In the grid you choose a folder with the three lines at the top left, and in the TV guide you first go back with the arrow. The folder you choose applies to the list, the grid and the TV guide." },
+    ],
+  },
+  {
     version: '1.49.0', date: '2026-12-23', title: "Live TV recovers by itself",
     intro: "Channels open with less waiting, and a channel that drops out comes back without you doing anything.",
     added: [

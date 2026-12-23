@@ -12,8 +12,17 @@ export const ownChoice = (labels: readonly string[]) => !FILLED_IN.includes(labe
 const SEP = '\\-|:·•│┃｜¦❘‖–—';
 /** Icoontjes en versiering. Bewust met vaste reeksen: niet elke telefoon kent de verzamelnaam voor emoji. */
 const ICONS = /[\u2190-\u21FF\u2300-\u24FF\u2580-\u27BF\u2900-\u297F\u2B00-\u2BFF\u200B-\u200F\uFE0E\uFE0F\u20E3\u{1F000}-\u{1FAFF}]/gu;
-/** Kleine letters boven de regel, zoals ᴴᴰ en ⁴ᴷ */
-const RAISED = /[\u00B2\u00B3\u00B9\u2070-\u209C\u02B0-\u02B8\u02E0-\u02E4\u1D2C-\u1D6A]+/gu;
+/** Sierletters: boven de regel (ᴴᴰ, ⁴ᴷ), kleine hoofdletters (ʜᴅ), vet of breed (𝗛𝗗, ＨＤ) en in een blokje (🅷🅳) */
+const RAISED = /[\u00B2\u00B3\u00B9\u2070-\u209C\u0262\u026A\u0274\u0280\u028F\u0299\u029C\u029F\u02B0-\u02B8\u02E0-\u02E4\u1D00-\u1D6A\uA730\uA731\uFF0B\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A\u{1D400}-\u{1D7FF}\u{1F130}-\u{1F149}\u{1F150}-\u{1F169}\u{1F170}-\u{1F189}]+/gu;
+const SMALL_CAPS = new Map([...'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ'].map((c, i) => [c, 'ABCDEFGHIJKLMNOPRSTUVWYZ'[i]]));
+/** Sierletters als gewone letters: ʜᴅ wordt HD. */
+const plainLetters = (text: string) => [...text.normalize('NFKC')].map((c) => {
+  const code = c.codePointAt(0)!;
+  const block = [0x1f130, 0x1f150, 0x1f170].find((from) => code >= from && code < from + 26);
+  return block ? String.fromCharCode(65 + code - block) : SMALL_CAPS.get(c) ?? c;
+}).join('');
+/** Deze staan vaak vast aan een cijfer: NPO1HD */
+const GLUED = /^(?:[FU]?HD|SD)$/i;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Eén zoekpatroon voor alle labels; langste eerst, zodat HD+ niet als HD wordt gezien. */
@@ -24,7 +33,7 @@ function labelPattern(labels: readonly string[]): RegExp | undefined {
     // Een los teken: hele rijtjes (####) in één keer. Een streepje of schuine streep midden in een woord blijft (Spider-Man, 24/7)
     if (/^[-–—/]$/.test(l)) return `(?:(?<![\\p{L}\\p{N}])${escape(l)}+|${escape(l)}+(?![\\p{L}\\p{N}]))`;
     if (/^[^\p{L}\p{N}\s]$/u.test(l)) return `${escape(l)}+`;
-    return `${/^[\p{L}\p{N}]/u.test(l) ? '(?<![\\p{L}\\p{N}])' : ''}${escape(l).replace(/\s+/g, '\\s*')}${/[\p{L}\p{N}+]$/u.test(l) ? '(?![\\p{L}\\p{N}]|\\+(?![\\p{L}\\p{N}]))' : ''}`;
+    return `${GLUED.test(l) ? '(?<!\\p{L})' : /^[\p{L}\p{N}]/u.test(l) ? '(?<![\\p{L}\\p{N}])' : ''}${escape(l).replace(/\s+/g, '\\s*')}${/[\p{L}\p{N}+]$/u.test(l) ? '(?![\\p{L}\\p{N}]|\\+(?![\\p{L}\\p{N}]))' : ''}`;
   };
   if (!list.length) return undefined;
   const any = `(?:${list.map(one).join('|')})`;
@@ -35,6 +44,8 @@ function labelPattern(labels: readonly string[]): RegExp | undefined {
 /** Lege haakjes, dubbele streepjes en losse tekens die na het weghalen overblijven. */
 const tidy = (s: string) => s
   .replace(/[([{]\s*[)\]}]/g, ' ')
+  // *HD* laat twee sterretjes achter
+  .replace(/(?<=^|\s)([*#~=_]+)\s+\1(?=\s|$)/g, ' ')
   .replace(new RegExp(`(?:\\s+[${SEP}/]+)+(?=\\s)`, 'g'), (m) => ` ${m.trim().split(/\s+/)[0]}`)
   .replace(/\s\+(?=\s|$)/g, ' ')
   .replace(new RegExp(`^[\\s${SEP}/&,_]+|[\\s${SEP}/&,_]+$`, 'g'), '')
@@ -44,7 +55,7 @@ const tidy = (s: string) => s
 function dropLabels(name: string, pattern: RegExp | undefined): string {
   if (!pattern) return name;
   // ᴴᴰ alleen als gewone letters lezen als dat een label is; anders blijft het staan zoals het was
-  const plain = name.replace(RAISED, (m) => { const t = m.normalize('NFKC'); pattern.lastIndex = 0; return t.replace(pattern, '').trim() ? m : ' '; });
+  const plain = name.replace(RAISED, (m) => { const t = plainLetters(m); pattern.lastIndex = 0; return t.replace(pattern, '').trim() ? m : ' '; });
   return plain.replace(pattern, ' ');
 }
 
@@ -126,15 +137,11 @@ export function cleanCategories(list: MediaCategory[], labels: readonly string[]
 
 export interface LabelHint { label: string; count: number }
 /** Woorden die vrijwel altijd een toevoeging zijn en geen deel van de naam. */
-const KNOWN = /^(?:SD|HD\+?|FHD|UHD|QHD|[248]K\+?|\d{3,4}[PI]|HDR(?:10\+?)?|SDR|HLG|DV|DOVI|FULLHD|10BIT|HEVC|[HX]\.?26[45]|AVC|MPEG[24]|AV1|\d{2}FPS|RAW|VIP|BACKUP|BK|LOW|LQ|HQ|SQ|PPV|24\/7|MULTI|DUAL|SUBS?|ATMOS|DOLBY|TRUEHD|DTS|E?AC-?3|DDP?|AAC|[57]\.1|WEB-?DL|WEB-?RIP|WEB|BLU-?RAY|BDRIP|REMUX|HDCAM|HDTS|CAM|TEST|ULTRA|ALT|MAIN|GOLD|PREMIUM|NEW|NIEUW|OTT|SAT|IPTV|OD|VOD)$/i;
-/** Losse tekens die playlists als versiering gebruiken. */
-const SIGNS = ['|', '#', '_', '*', '~', '=', '•', '│', '┃'];
-const DASHES = ['-', '–', '—'];
-const LOOSE_DASH = /(?<![\p{L}\p{N}])[-–—]|[-–—](?![\p{L}\p{N}])/gu;
+const KNOWN = /^(?:SD|(?:HD|FHD|UHD)(?:\+|TV)?|QHD|[248]K\+?|\d{3,4}[PI]|HDR(?:10\+?)?|SDR|HLG|DV|DOVI|FULLHD|10BIT|HEVC|[HX]\.?26[45]|AVC|MPEG[24]|AV1|\d{2}FPS|RAW|VIP|BACKUP|BK|LOW|LQ|HQ|SQ|PPV|24\/7|MULTI|DUAL|SUBS?|ATMOS|DOLBY|TRUEHD|DTS|E?AC-?3|DDP?|AAC|[57]\.1|WEB-?DL|WEB-?RIP|WEB|BLU-?RAY|BDRIP|REMUX|HDCAM|HDTS|CAM|TEST|ULTRA|ALT|MAIN|GOLD|PREMIUM|NEW|NIEUW|OTT|SAT|IPTV|OD|VOD)$/i;
 const CODE = new RegExp(`^[\\s${SEP}]*([A-Z]{2,4})\\s*([|:·•│┃｜¦❘‖–—]|-(?=\\s))`, 'u');
 
 const SPECIAL = /[^\x20-\x7E]/;
-/** Teksten uit de namen van de playlist die je waarschijnlijk niet wilt zien, de meest voorkomende eerst. */
+/** Teksten uit de namen van de playlist die je waarschijnlijk niet wilt zien. Losse tekens en icoontjes niet: die voeg je zelf toe als eigen tekst. */
 function* labelSteps(names: string[], codes: boolean): Generator<void, LabelHint[]> {
   const counts = new Map<string, LabelHint>();
   const add = (label: string) => {
@@ -147,7 +154,7 @@ function* labelSteps(names: string[], codes: boolean): Generator<void, LabelHint
   const plain: string[] = [];
   const bare: string[] = [];
   for (let i = 0; i < names.length; i++) {
-    const n = SPECIAL.test(names[i]) ? names[i].replace(RAISED, (m) => ` ${m.normalize('NFKC')} `) : names[i];
+    const n = SPECIAL.test(names[i]) ? names[i].replace(RAISED, (m) => ` ${plainLetters(m)} `) : names[i];
     plain.push(n);
     bare.push(n.replace(CODE, '').trim().toUpperCase());
     if (i % 1500 === 1499) yield;
@@ -163,13 +170,13 @@ function* labelSteps(names: string[], codes: boolean): Generator<void, LabelHint
     for (const w of [...words]) {
       if (KNOWN.test(w)) continue;
       // Aan elkaar geplakt, zoals 4K/SDR, 4K-HDR of UHD_SDR: de delen die een toevoeging zijn los bekijken
-      const parts = w.split(/[-/+&,_]+/).filter((x) => KNOWN.test(x));
+      // Ook met een teken of icoontje ertegenaan (*HD*, HD★) of vast aan een cijfer (NPO1HD)
+      const parts = w.split(/[^\p{L}\p{N}]+/u).filter((x) => KNOWN.test(x));
+      const glued = w.match(/\d([FU]?HD|SD)$/i);
+      if (glued) parts.push(glued[1]);
       if (parts.length) { words.delete(w); parts.forEach((x) => words.add(x)); }
     }
     for (const w of new Map([...words].map((w) => [w.toUpperCase(), w])).values()) add(w);
-    if (SPECIAL.test(name)) for (const icon of new Set(name.match(ICONS) ?? [])) if (icon.trim() && !/[\u200B-\u200F\uFE0E\uFE0F]/.test(icon)) { prefixes.add(icon); add(icon); }
-    for (const sign of SIGNS) if (name.includes(sign)) { prefixes.add(sign); add(sign); }
-    if (/[-–—]/.test(name)) { const dashes: string[] = name.match(LOOSE_DASH) ?? []; for (const sign of DASHES) if (dashes.includes(sign)) { prefixes.add(sign); add(sign); } }
     // Bij mappen: korte codes voorop of achteraan die vaker voorkomen
     if (!codes) {
       const list = name.split(/[\s|│┃:]+/).filter(Boolean);
@@ -184,7 +191,9 @@ function* labelSteps(names: string[], codes: boolean): Generator<void, LabelHint
   }
   return [...counts.entries()]
     .filter(([key]) => prefixes.has(key) || KNOWN.test(key) || (extra.get(key) ?? 0) >= (codes ? 3 : 2))
-    .map(([, hint]) => hint).sort((a, b) => b.count - a.count);
+    .map(([, hint]) => hint)
+    // Beeldkwaliteit en dergelijke eerst, zodat HD niet onder tientallen landcodes verdwijnt
+    .sort((a, b) => Number(KNOWN.test(b.label)) - Number(KNOWN.test(a.label)) || b.count - a.count);
 }
 
 const answers = new Map<string, LabelHint[]>();

@@ -6,20 +6,15 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
 import { Bouncy, FadeIn, PopIn } from '@/components/motion';
-import { GREEN, RED, ServiceCard, SERVICES } from '@/components/settings/ServiceCard';
+import { linkStatus, ServiceRow, SERVICES, useSyncButton } from '@/components/settings/ServiceRow';
 import { SettingsCard, SettingsRow, SettingsSwitch } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
 import { type MdbAccount, mdbAccount } from '@/lib/mdblist';
-import { forgetSync, setSync, startSync, syncNow, type SyncPart, useSyncStatus } from '@/lib/mdbSync';
+import { forgetSync, setSync, startSync, type SyncPart, useSyncStatus } from '@/lib/mdbSync';
 import { forgetRatings } from '@/lib/tmdb';
 import { useSettings } from '@/state/AppState';
 
 const LOGO = SERVICES.mdblist.logo;
-
-const ago = (t: number) => {
-  const m = Math.round((Date.now() - t) / 60_000);
-  return m < 1 ? 'Zojuist' : m < 60 ? `${m} min geleden` : new Date(t).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-};
 
 function BigButton({ label, onPress, light, busy, disabled, icon }: { label: string; onPress(): void; light?: boolean; busy?: boolean; disabled?: boolean; icon?: keyof typeof Ionicons.glyphMap }) {
   const color = light ? '#111' : '#fff';
@@ -84,7 +79,7 @@ export function MdbListPage() {
   return (
     <FadeIn distance={10} style={{ gap: 18 }}>
       {typing ? null : <>
-      <ServiceCard service="mdblist" status="Niet gekoppeld" />
+      <SettingsCard><ServiceRow service="mdblist" status="Niet gekoppeld" last /></SettingsCard>
       <SettingsCard>
         <View style={{ padding: 18, gap: 16 }}>
           <Step n={1} title="Haal je sleutel op" />
@@ -111,27 +106,25 @@ function Linked({ apiKey, onUnlink }: { apiKey: string; onUnlink(): void }) {
   const [account, setAccount] = useState<Awaited<ReturnType<typeof mdbAccount>>>();
   useEffect(() => { let alive = true; mdbAccount(apiKey).then((a) => { if (alive) setAccount(a); }); return () => { alive = false; }; }, [apiKey]);
   const sync = useSyncStatus();
-  /** Na een tik blijft de animatie minstens een paar seconden staan, ook als het synchroniseren al eerder klaar is */
-  const [held, setHeld] = useState(false);
-  useEffect(() => { if (!held) return; const t = setTimeout(() => setHeld(false), 2800); return () => clearTimeout(t); }, [held]);
-  const busy = sync.busy || held;
+  const { busy, button } = useSyncButton(sync);
   const { activeProfileID } = useSettings();
   const info = typeof account === 'object' ? account : undefined;
   const problem = account === 'invalid' ? 'De sleutel werkt niet meer' : sync.error ?? (account === 'offline' ? 'Geen verbinding met MDBList' : undefined);
-  const text = busy ? 'Wordt bijgewerkt…' : problem ?? (sync.at ? `${ago(sync.at)} bijgewerkt` : 'Gekoppeld');
+  const { text, dot } = linkStatus(sync, busy, problem);
   const parts: [SyncPart, string, keyof typeof Ionicons.glyphMap][] = [['on', 'Favorieten', 'heart-outline'], ['progress', 'Kijkvoortgang', 'play-outline'], ['watched', 'Bekeken', 'checkmark-circle-outline']];
   return (
     <>
-      <ServiceCard service="mdblist" title={info?.name} status={text} dot={busy ? '#FFD60A' : problem ? RED : GREEN} statusColor={problem && !busy ? RED : undefined}>
-        <BigButton label="Nu bijwerken" icon="refresh" light busy={busy} onPress={() => { setHeld(true); syncNow(); }} />
-      </ServiceCard>
+      <SettingsCard title="Gekoppeld">
+        <ServiceRow service="mdblist" title={info?.name} status={text} dot={dot} />
+        {button}
+      </SettingsCard>
       <SettingsCard title="Bijwerken">
         {parts.map(([part, label, icon], i) => (
           <View key={part}>
             <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 66, paddingHorizontal: 18, gap: 14 }}>
-              <View style={{ width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: `${SERVICES.mdblist.color}66` }}><Ionicons name={icon} size={22} color="#fff" /></View>
+              <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}><Ionicons name={icon} size={22} color="#fff" /></View>
               <Text style={{ flex: 1, color: '#fff', fontSize: 18 }}>{label}</Text>
-              <SettingsSwitch trackColor={{ true: SERVICES.mdblist.color, false: 'rgba(255,255,255,0.2)' }} value={!!sync[part]} onValueChange={(on) => { setSync(activeProfileID, part, on); }} accessibilityLabel={`${label} synchroniseren`} />
+              <SettingsSwitch value={!!sync[part]} onValueChange={(on) => { setSync(activeProfileID, part, on); }} accessibilityLabel={`${label} synchroniseren`} />
             </View>
             {i < parts.length - 1 ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)', marginLeft: 74, marginRight: 18 }} /> : null}
           </View>

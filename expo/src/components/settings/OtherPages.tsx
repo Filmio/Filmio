@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import { View } from 'react-native';
 import { InfoRow, openSettingsPage, SettingsCard, SettingsRow } from '@/components/settingsUI';
-import { GREEN, Pill, RED, ServiceCard } from '@/components/settings/ServiceCard';
+import { linkStatus, ServiceRow } from '@/components/settings/ServiceRow';
 import { useSyncStatus } from '@/lib/mdbSync';
 import { clearCache, megabytes, readStorage, type StorageInfo } from '@/lib/storageInfo';
 import { useSettings } from '@/state/AppState';
@@ -46,18 +45,16 @@ export function StoragePage() {
 export function WatchStatePage() {
   const { mdblistKey } = useSettings();
   const sync = useSyncStatus();
-  const linked = !!mdblistKey;
+  const open = () => openSettingsPage('mdblist');
+  const soon = <><ServiceRow service="trakt" soon /><ServiceRow service="simkl" soon last /></>;
+  if (!mdblistKey) return <SettingsCard title="Diensten"><ServiceRow service="mdblist" status="Niet gekoppeld" onPress={open} />{soon}</SettingsCard>;
+  const { text, dot } = linkStatus(sync, sync.busy);
   return (
-    <View style={{ gap: 14 }}>
-      <ServiceCard service="mdblist" onPress={() => openSettingsPage('mdblist')} status={!linked ? 'Niet gekoppeld' : sync.busy ? 'Wordt bijgewerkt…' : sync.error ?? 'Gekoppeld'}
-        dot={!linked ? undefined : sync.busy ? '#FFD60A' : sync.error ? RED : GREEN}>
-        <View style={{ alignItems: 'flex-end' }}><Pill label={linked ? 'Beheren' : 'Koppelen'} /></View>
-      </ServiceCard>
-      {(['trakt', 'simkl'] as const).map((x) => (
-        <ServiceCard key={x} service={x} status="Niet gekoppeld" onPress={() => openSettingsPage(x)}>
-          <View style={{ alignItems: 'flex-end' }}><Pill label="Binnenkort" quiet /></View>
-        </ServiceCard>
-      ))}
-    </View>
+    <>
+      <SettingsCard title="Gekoppeld">
+        <ServiceRow service="mdblist" status={text} dot={dot} onPress={open} last />
+      </SettingsCard>
+      <SettingsCard title="Meer diensten">{soon}</SettingsCard>
+    </>
   );
 }

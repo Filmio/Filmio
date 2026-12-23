@@ -16,6 +16,8 @@ export interface LiveState {
   order: Record<string, string[]>;
   /** Laatst bekeken zenders, nieuwste eerst */
   recent: string[];
+  /** Eigen naam van een zender, per vaste zendersleutel */
+  channelNames: Record<string, string>;
   /** Map (of vast onderdeel) die je het laatst open had */
   folder?: string;
 }
@@ -30,7 +32,7 @@ interface LiveFolder {
 }
 export interface LiveGroup { playlistID: string; name: string; folders: LiveFolder[] }
 
-const EMPTY: LiveState = { view: 'list', folders: {}, order: {}, recent: [] };
+const EMPTY: LiveState = { view: 'list', folders: {}, order: {}, recent: [], channelNames: {} };
 const MAX_RECENT = 50;
 const MAX_ADDED = 100;
 
@@ -114,6 +116,14 @@ export const setFoldersHidden = (changes: Record<string, boolean>) => update((s)
 });
 /** Sleutel voor de volgorde: live gebruikt alleen de playlist, films en series krijgen hun soort erbij. */
 export const orderKey = (playlistID: string, kind: MediaKind) => (kind === 'live' ? playlistID : `${playlistID}:${kind}`);
+/** Zonder naam komt de naam uit de playlist terug. */
+export const renameChannel = (key: string, name?: string) => update((s) => {
+  const channelNames = { ...s.channelNames };
+  if (name) channelNames[key] = name; else delete channelNames[key];
+  return { ...s, channelNames };
+});
+export const useChannelNames = () => useLiveState().channelNames;
+
 export const addRecentChannel = (key: string) => update((s) => ({ ...s, recent: [key, ...s.recent.filter((k) => k !== key)].slice(0, MAX_RECENT) }));
 export const deleteLiveProfile = (id: string) => { AsyncStorage.removeItem(storageKey(id)).catch(() => {}); };
 

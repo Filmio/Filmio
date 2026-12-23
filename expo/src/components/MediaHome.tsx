@@ -27,7 +27,8 @@ import { sortTitles } from '@/lib/sortTitles';
 import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt';
 import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
 import { panelWidth } from './FolderPanel';
-import { PosterMenu, usePosterMenu } from './PosterMenu';
+import { useHoldMenu } from './HoldMenu';
+import { PosterMenu } from './PosterMenu';
 import { useTabActive, useTabsOnTop } from '@/lib/activeTab';
 import { Bouncy } from './motion';
 import { Rise, TabEnter } from './TabEnter';
@@ -517,7 +518,7 @@ function HeroText({ entry, width, height }: { entry: HeroEntry; width: number; h
 
 function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
   const frame = useRef<any>(null);
-  const menu = usePosterMenu(frame);
+  const menu = useHoldMenu(frame);
   const library = useLibrary();
   // Instellingen → Bronnen → "Verder kijken direct afspelen": anders eerst de infopagina
   const find = () => ({

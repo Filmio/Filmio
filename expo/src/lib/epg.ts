@@ -2,6 +2,8 @@ import { downloadText } from './playlist';
 import type { Programme } from './types';
 
 export type EPG = Record<string, Programme[]>;
+/** Zo ver terug blijven programma's in de grote tv-gids staan: van zenders die je kunt terugkijken een dag, anders alleen wat net geweest is */
+export const BACK = { replay: 24 * 3600_000, normal: 2 * 3600_000 };
 
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&#39;': "'" };
 export const decode = (s: string) => s.replace(/&(amp|lt|gt|quot|apos|#39);/g, (m) => ENTITIES[m] ?? m).trim();
@@ -28,18 +30,61 @@ function attr(tag: string, name: string): string | undefined {
   return end > start ? tag.slice(start, end) : undefined;
 }
 
+/** Tekst tussen <naam …> en </naam>. */
+function inner(body: string, name: string): string | undefined {
+  const open = body.indexOf(`<${name}`);
+  if (open < 0) return undefined;
+  const start = body.indexOf('>', open) + 1;
+  const end = body.indexOf(`</${name}>`, start);
+  return start > 0 && end > start ? body.slice(start, end) : undefined;
+}
+
 /**
- * Haalt de tv-gids op en bewaart alleen programma's van 2 uur terug tot 18 uur vooruit voor zenders
+ * Op volgorde en zonder overlap. Sommige aanbieders sturen voor één zender twee gidsen door elkaar, met net andere tijden;
+ * dan staan programma's over elkaar heen.
+ */
+export function tidy(programmes: Programme[]): Programme[] {
+  const MINUTE = 60_000;
+  const out: Programme[] = [];
+  let spare: Programme | undefined;
+  // Valt er een gat waar een overgeslagen programma grotendeels in past, dan komt dat er alsnog in
+  const fill = (until: number) => {
+    const last = out[out.length - 1];
+    if (spare && last && spare.stop > last.stop) {
+      const start = Math.max(spare.start, last.stop), stop = Math.min(spare.stop, until);
+      if (stop - start > 0.6 * (spare.stop - spare.start)) out.push({ ...spare, start, stop });
+    }
+    spare = undefined;
+  };
+  for (const p of [...programmes].sort((a, b) => a.start - b.start || a.stop - b.stop)) {
+    if (!(p.stop > p.start)) continue;
+    const last = out[out.length - 1];
+    const over = last ? last.stop - p.start : 0;
+    if (over > 0) {
+      const lasts = last.stop - last.start;
+      // Een paar minuten uitloop, of een blok dat de hele dag beslaat: dat houdt op waar het volgende begint
+      if (p.start > last.start && ((over <= 3 * MINUTE && p.stop - last.stop > 3 * MINUTE) || (lasts > 5 * 3600_000 && p.stop - p.start < lasts / 2))) out[out.length - 1] = { ...last, stop: p.start };
+      else { if (!spare || p.stop > spare.stop) spare = p; continue; }
+    }
+    fill(p.start);
+    out.push(p);
+  }
+  fill(Infinity);
+  return out;
+}
+
+/**
+ * Haalt de tv-gids op en bewaart alleen programma's van 2 uur (terugkijken: een dag) terug tot 18 uur vooruit voor zenders
  * uit de playlist. Snelle verwerking met indexOf (geen zware regex) in kleine stukjes.
  */
-export async function loadEPG(url: string, channelIDs: Set<string>, onProgress: (fraction: number) => void, onText?: (text: string) => void): Promise<EPG> {
+export async function loadEPG(url: string, channelIDs: Set<string>, replayIDs: Set<string>, onProgress: (fraction: number) => void, onText?: (text: string) => void, /** false = niet meer nodig, bijvoorbeeld na een time-out */ isActive: () => boolean = () => true): Promise<EPG> {
   const text = await downloadText(url, (f) => onProgress(f * 0.8), 60000, 150 * 1024 * 1024);
   const now = Date.now();
   const horizon = now + 18 * 3600_000;
-  const past = now - 2 * 3600_000;
   const epg: EPG = {};
   let pos = 0;
   let count = 0;
+  let since = Date.now();
   const length = text.length;
   while (true) {
     const open = text.indexOf('<programme', pos);
@@ -53,33 +98,30 @@ export async function loadEPG(url: string, channelIDs: Set<string>, onProgress: 
     if (channel && channelIDs.has(channel)) {
       const stop = parseTime(attr(tag, 'stop') ?? '');
       const start = parseTime(attr(tag, 'start') ?? '');
-      if (stop > past && start < horizon) {
-        const t = text.indexOf('<title', tagEnd);
-        if (t >= 0 && t < close) {
-          const tStart = text.indexOf('>', t) + 1;
-          const tEnd = text.indexOf('</title>', tStart);
-          if (tEnd > tStart) {
-            const title = decode(text.slice(tStart, tEnd));
-            if (title) {
-              const item: Programme = { start, stop, title };
-              const d = start < now + 6 * 3600_000 ? text.indexOf('<desc', tEnd) : -1;
-              if (d >= 0 && d < close) {
-                const dStart = text.indexOf('>', d) + 1;
-                const dEnd = text.indexOf('</desc>', dStart);
-                if (dEnd > dStart && dEnd < close) item.desc = decode(text.slice(dStart, Math.min(dEnd, dStart + 240))).replace(/\s+/g, ' ') || undefined;
-              }
-              (epg[channel] ??= []).push(item);
-            }
-          }
+      if (stop > now - (replayIDs.has(channel) ? BACK.replay : BACK.normal) && start < horizon) {
+        // Alleen binnen dit programma zoeken: ontbreekt er iets, dan zou anders steeds het hele bestand worden doorlopen
+        const body = text.slice(tagEnd + 1, close);
+        const title = decode(inner(body, 'title') ?? '');
+        if (title) {
+          const item: Programme = { start, stop, title };
+          const past = stop < now;
+          if (start < now + 6 * 3600_000) item.desc = decode((inner(body, 'desc') ?? '').slice(0, past ? 500 : 240)).replace(/\s+/g, ' ') || undefined;
+          // Beeld bij wat je kunt terugkijken, zodat het venster in de tv-gids meteen klaar is
+          const icon = past && replayIDs.has(channel) ? body.indexOf('<icon') : -1;
+          if (icon >= 0) { const image = attr(body.slice(icon), 'src'); if (image?.startsWith('http')) item.image = decode(image); }
+          (epg[channel] ??= []).push(item);
         }
       }
     }
-    if (++count % 4000 === 0) {
+    // Steeds even pauze, zodat je de app gewoon kunt blijven gebruiken
+    if (++count % 100 === 0 && Date.now() - since > 12) {
+      if (!isActive()) return {};
       onProgress(0.8 + 0.2 * (pos / length));
-      await new Promise((r) => setTimeout(r, 0));
+      await new Promise((r) => setTimeout(r, 4));
+      since = Date.now();
     }
   }
-  for (const list of Object.values(epg)) list.sort((a, b) => a.start - b.start);
+  for (const id of Object.keys(epg)) epg[id] = tidy(epg[id]);
   onText?.(text);
   onProgress(1);
   return epg;

@@ -16,7 +16,8 @@ import { usePrefs } from '@/lib/prefs';
 import { avatarSource } from '@/lib/avatars';
 import { type Profile, profileColor, useMarks, useSettings } from '@/state/AppState';
 import { Bouncy, Dot, FadeIn, Pop, PopIn } from './motion';
-import { PosterMenu, usePosterMenu } from './PosterMenu';
+import { useHoldMenu } from './HoldMenu';
+import { PosterMenu } from './PosterMenu';
 import { Theme } from './theme';
 
 type GlassModule = typeof import('expo-glass-effect');
@@ -258,7 +259,7 @@ export const PosterCard = memo(function PosterCard({ item, width = Theme.posterW
   const isWatched = watched.has(item.id);
   const frame = useRef<any>(null);
   const score = useScore(item, posterScore, frame);
-  const menu = usePosterMenu(frame);
+  const menu = useHoldMenu(frame);
   const box = { width, aspectRatio: 2 / 3, borderRadius: Theme.posterRadius, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.07)' } as const;
   const face = (
     <>

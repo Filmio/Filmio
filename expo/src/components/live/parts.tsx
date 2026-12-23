@@ -5,6 +5,7 @@ import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FolderButton } from '@/components/FolderPanel';
+import { useHoldMenu } from '@/components/HoldMenu';
 import { BlurredBackdrop } from '@/components/MediaHome';
 import { useAmbientURL } from '@/components/settingsUI';
 import { Bouncy } from '@/components/motion';
@@ -14,8 +15,8 @@ import type { LiveView } from '@/lib/live';
 import { playChannel } from '@/lib/player';
 import { getPrefs, usePrefs } from '@/lib/prefs';
 import { useUserData } from '@/state/AppState';
-import * as Haptics from 'expo-haptics';
 import type { Channel, Programme } from '@/lib/types';
+import { ChannelMenu } from './ChannelMenu';
 
 /** Huidige tijd, elke 30 seconden bijgewerkt en meteen als je de app weer opent. */
 export function useNow() {
@@ -58,8 +59,8 @@ export function RoundButton({ onPress, label, children }: { onPress(anchor: Menu
 }
 
 /** Kop: links de drie streepjes voor de mappen, in het midden de map, rechts zoeken en de weergave. */
-export function LiveHeader({ title, chevron, open, view, right, onMenu, onBack, onTitle, onSearch, onView }: {
-  title: string; /** Pijltje achter de titel: tikken gaat naar de lijst met mappen */ chevron?: boolean; open?: boolean; view?: LiveView; right?: ReactNode;
+export function LiveHeader({ title, open, view, right, onMenu, onBack, onTitle, onSearch, onView }: {
+  title: string; open?: boolean; view?: LiveView; right?: ReactNode;
   onMenu?(): void; /** In plaats van de drie streepjes: terug */ onBack?(): void; onTitle?(): void; onSearch?(): void; onView?(anchor: MenuAnchor): void;
 }) {
   const insets = useSafeAreaInsets();
@@ -82,7 +83,6 @@ export function LiveHeader({ title, chevron, open, view, right, onMenu, onBack, 
           <Pressable disabled={!onTitle} hitSlop={12} accessibilityRole={onTitle ? 'button' : 'header'} accessibilityLabel={onTitle ? `${title}, ${onBack ? 'terug' : 'mappen'}` : title} onPress={onTitle}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.6 : 1, maxWidth: '100%' })}>
             <Text numberOfLines={1} style={{ color: '#fff', fontSize: 20, fontWeight: '600', flexShrink: 1 }}>{title}</Text>
-            {chevron ? <Ionicons name="chevron-down" size={16} color="rgba(255,255,255,0.65)" /> : null}
           </Pressable>
         </View>
         <View style={{ width: 90, alignItems: 'flex-end' }}>
@@ -132,7 +132,7 @@ export const ChannelLogo = memo(function ChannelLogo({ url, name, width, height 
   );
 });
 
-/** Beeldkwaliteit die in de naam van de zender staat. */
+/** Beeldkwaliteit die in de naam van de zender staat, om bronnen uit elkaar te houden. */
 export function streamBadge(name: string): string | undefined {
   const n = name.toUpperCase();
   const quality = /\b(8K|4320P)\b/.test(n) ? '8K' : /\b(4K|UHD|2160P)\b/.test(n) ? '4K' : /\b(FHD|1080P?)\b/.test(n) ? 'FHD' : /\b(HD|720P)\b/.test(n) ? 'HD' : /\bSD\b/.test(n) ? 'SD' : undefined;
@@ -140,24 +140,15 @@ export function streamBadge(name: string): string | undefined {
   return [quality, codec].filter(Boolean).join(' · ') || undefined;
 }
 
-function ChannelName({ channel, size, line, dim, style }: { channel: Channel; size: number; line: number; /** Rustig, als tweede regel */ dim?: boolean; style?: object }) {
-  const { streamBadge: badge } = usePrefs();
+function ChannelName({ channel, size, line, style }: { channel: Channel; size: number; line: number; style?: object }) {
   const { favorites } = useUserData();
-  const info = badge ? streamBadge(channel.raw ?? channel.name) : undefined;
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 7 }, style]}>
-      <Text numberOfLines={1} style={{ color: dim ? 'rgba(255,255,255,0.6)' : '#fff', fontSize: size, lineHeight: line, fontWeight: dim ? '500' : '600', flexShrink: 1 }}>{channel.name}</Text>
+      <Text numberOfLines={1} style={{ color: '#fff', fontSize: size, lineHeight: line, fontWeight: '600', flexShrink: 1 }}>{channel.name}</Text>
       {favorites.has(channel.id) ? <Ionicons name="heart" size={size * 0.68} color="#F0524C" /> : null}
-      {info ? <View style={{ borderRadius: 5, paddingHorizontal: 5, height: 17, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' }}><Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '700' }}>{info}</Text></View> : null}
     </View>
   );
 }
-/** Zender ingedrukt houden: favoriet aan of uit. */
-function useHoldFavorite(id: string) {
-  const { toggleFavorite } = useUserData();
-  return () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); toggleFavorite(id); };
-}
-
 function Bar({ value, height }: { value: number; height: number }) {
   return (
     <View style={{ height, borderRadius: height / 2, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' }}>
@@ -168,21 +159,22 @@ function Bar({ value, height }: { value: number; height: number }) {
 
 export const LIST_ROW = 90;
 
-/** Zender in de lijst: het programma van nu groot, met daaronder zender, tijd en hoever het is. */
+/** Zender in de lijst: de naam groot, met daaronder het programma van nu, de tijd en hoever het is. */
 export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now }: { channel: Channel; programme?: Programme; now: number }) {
-  const hold = useHoldFavorite(channel.id);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const frame = useRef<any>(null);
+  const menu = useHoldMenu(frame);
   const { hideChannelNames } = usePrefs();
   const nameless = hideChannelNames && !!channel.logoURL;
-  return (
-    <Pressable onPress={() => playChannel(channel)} onLongPress={hold} accessibilityHint="Houd ingedrukt voor favoriet" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`}
-      style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: 'rgba(255,255,255,0.07)' }]}>
+  const content = (
+    <>
       <ChannelLogo url={channel.logoURL} name={channel.name} width={58} height={44} />
       <View style={styles.listText}>
         {programme ? (
           <>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18.5, lineHeight: 24, fontWeight: '600' }}>{programme.title}</Text>
+            {nameless ? <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18.5, lineHeight: 24, fontWeight: '600' }}>{programme.title}</Text> : <ChannelName channel={channel} size={18.5} line={24} />}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {nameless ? null : <ChannelName channel={channel} size={15} line={20} dim style={{ flexShrink: 1 }} />}
+              {nameless ? null : <Text numberOfLines={1} style={{ flexShrink: 1, color: 'rgba(255,255,255,0.72)', fontSize: 15, lineHeight: 20 }}>{programme.title}</Text>}
               <Text numberOfLines={1} style={styles.time}>{timeRange(programme)}</Text>
             </View>
             <View style={{ marginTop: 6 }}><Bar value={elapsed(programme, now)} height={3} /></View>
@@ -194,23 +186,40 @@ export const ChannelListRow = memo(function ChannelListRow({ channel, programme,
           </>
         )}
       </View>
-    </Pressable>
+    </>
+  );
+  return (
+    <>
+      <Pressable ref={frame} onPress={() => playChannel(channel)} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`}
+        style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: 'rgba(255,255,255,0.07)' }, menu.anchor && { opacity: 0 }]}>
+        {content}
+      </Pressable>
+      {menu.anchor ? <ChannelMenu anchor={menu.anchor} channel={channel} now={now} shrink={0.96} preview={<View style={styles.listRow}>{content}</View>} onClose={menu.close} /> : null}
+    </>
   );
 });
 
 export const GRID_GAP = 13;
 
 export const ChannelGridCard = memo(function ChannelGridCard({ channel, programme, now, width }: { channel: Channel; programme?: Programme; now: number; width: number }) {
-  const hold = useHoldFavorite(channel.id);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const frame = useRef<any>(null);
+  const menu = useHoldMenu(frame);
   const { hideChannelNames } = usePrefs();
-  return (
-    <Bouncy onPress={() => playChannel(channel)} onLongPress={hold} accessibilityHint="Houd ingedrukt voor favoriet" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`} style={{ width, height: 188 }}>
+  const content = (
+    <>
       <View style={{ height: 123, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
         <ChannelLogo url={channel.logoURL} name={channel.name} width={104} height={62} />
         {programme ? <View style={{ position: 'absolute', left: 8, right: 8, bottom: 7 }}><Bar value={elapsed(programme, now)} height={4} /></View> : null}
       </View>
       {hideChannelNames && channel.logoURL ? <View style={{ height: 8 }} /> : <ChannelName channel={channel} size={18.5} line={24} style={{ marginTop: 8 }} />}
       <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.5)', fontSize: 15, lineHeight: 20 }}>{programme?.title ?? ' '}</Text>
+    </>
+  );
+  return (
+    <Bouncy onPress={() => playChannel(channel)} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`} style={{ width, height: 188 }}>
+      <View ref={frame} collapsable={false} style={{ height: 188, opacity: menu.anchor ? 0 : 1 }}>{content}</View>
+      {menu.anchor ? <ChannelMenu anchor={menu.anchor} channel={channel} now={now} preview={<View style={{ width }}>{content}</View>} onClose={menu.close} /> : null}
     </Bouncy>
   );
 });

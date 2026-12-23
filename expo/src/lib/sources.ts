@@ -158,14 +158,26 @@ export function rememberSource(key: string, id: string) {
 const KNOW_WITHIN = 2500;
 let choosing = false;
 
-/** Afspelen volgens Instellingen → Speler → Bronnen: direct, of eerst het scherm "Kies bron". */
+/** Aanbieders zetten dezelfde film vaak in meer mappen. Dat is één bron: hetzelfde bestand, of precies even groot en lang. */
+function distinct(options: SourceOption[]): SourceOption[] {
+  const seen = new Set<string>();
+  return options.filter((o) => {
+    const file = o.tech?.sizeBytes && o.tech.duration ? `${o.tech.sizeBytes}|${o.tech.duration}` : undefined;
+    const keys = [o.url?.split(/[?#]/)[0], file].filter((k): k is string => !!k);
+    if (keys.some((k) => seen.has(k))) return false;
+    keys.forEach((k) => seen.add(k));
+    return true;
+  });
+}
+
+/** Afspelen volgens Instellingen → Speler → Bronnen: direct, of eerst het scherm "Kies bron". Is er maar één bron, dan altijd direct. */
 export function chooseAndPlay(req: SourceRequest) {
-  const { options } = req;
-  if (!options.length) return;
+  if (!req.options.length) return;
+  const options = distinct(req.options);
   const playOption = (o: SourceOption) => { rememberSource(req.key, o.id); o.play(); };
   if (options.length === 1) { playOption(options[0]); return; }
   if (prefs.resumeLast && req.resuming) {
-    const prev = options.find((o) => o.id === last[req.key]);
+    const prev = req.options.find((o) => o.id === last[req.key]);
     if (prev) { playOption(prev); return; }
   }
   if (prefs.mode === 'auto') {
@@ -179,7 +191,7 @@ export function chooseAndPlay(req: SourceRequest) {
       .finally(() => { choosing = false; });
     return;
   }
-  router.push({ pathname: '/source-picker', params: { key: stash(req) } });
+  router.push({ pathname: '/source-picker', params: { key: stash({ ...req, options }) } });
 }
 
 export const formatSize = (bytes?: number) =>

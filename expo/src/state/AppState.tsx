@@ -4,13 +4,13 @@ import { setPlayerProfile } from '@/lib/playerSession';
 import { setSourceProfile } from '@/lib/sources';
 import { channelCleaner, cleanCategories } from '@/lib/cleanNames';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { type EPG, loadEPG } from '@/lib/epg';
+import { type EPG, loadEPG, tidy } from '@/lib/epg';
 import { loadM3U, XtreamClient } from '@/lib/playlist';
 import { setMdblistMetadataKey } from '@/lib/tmdb';
 import { deleteLayouts, setLayoutProfile, startLayouts } from '@/lib/layout';
 import { readGuide, saveGuide } from '@/lib/guideArchive';
 import { preloadHome, readEPG, saveEPG } from '@/lib/homeCache';
-import { deleteLiveProfile, setLiveProfile, stampNewChannels, useHiddenMedia } from '@/lib/live';
+import { deleteLiveProfile, setLiveProfile, stampNewChannels, useChannelNames, useHiddenMedia } from '@/lib/live';
 import { describeFailures, epgNotice, isOffline, type Notice, type PlaylistFailure, toFailure } from '@/lib/refreshErrors';
 import {
   type Channel, emptySnapshot, type Episode, isFinished, type LibrarySnapshot, type MediaCategory, type MediaKind,
@@ -194,6 +194,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
   const [isLoading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const episodeCache = useRef(new Map<string, Episode[]>());
+  const guideCache = useRef(new Map<string, { at: number; list: Programme[] }>());
   const techCache = useRef(new Map<string, StreamTech | null>());
   const loadingRef = useRef(false);
   const queued = useRef<Playlist[]>([]);
@@ -263,11 +264,14 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     return out;
   }, [playlists, snapshots, hiddenMedia, hideAnime, hideAdult]);
   // Nette namen (Zenderlabels en categorieën verbergen) komen er als laatste overheen
+  const channelNames = useChannelNames();
   const channels = useMemo(() => {
-    if (!labels.length) return base.channels;
-    const clean = channelCleaner(labels);
-    return base.channels.map((c) => ({ ...c, name: clean(c.name) }));
-  }, [base, labels]);
+    const own = Object.keys(channelNames).length > 0;
+    if (!labels.length && !own) return base.channels;
+    const clean = labels.length ? channelCleaner(labels) : (name: string) => name;
+    // Een zelfgekozen naam gaat altijd voor
+    return base.channels.map((c) => { const name = (c.key && channelNames[c.key]) || clean(c.name); return name === c.name ? c : { ...c, name }; });
+  }, [base, labels, channelNames]);
   const categories = useMemo(() => {
     if (!folderLabels.length) return base.categories;
     const ids = [...new Set(base.categories.map((c) => c.playlistID))];
@@ -296,14 +300,15 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     const result: EPG = {};
     let loaded = false;
     // Alle bronnen verzamelen: per playlist de provider-EPG (tenzij uit) en de aangepaste bronnen
-    const jobs: { url: string; ids: Set<string>; playlist: string }[] = [];
+    const jobs: { url: string; ids: Set<string>; replay: Set<string>; playlist: string }[] = [];
     const done = new Set<string>();
     for (const p of playlistsRef.current) {
       const s = snapshotsRef.current[p.id];
       if (p.enabled === false || p.showLive === false || !s || skip?.has(p.id)) continue;
       const ids = new Set(s.channels.map((c) => c.epgID).filter((x): x is string => !!x));
       if (!ids.size) continue;
-      for (const url of guideURLs(p, s)) jobs.push({ url, ids, playlist: p.id });
+      const replay = new Set(s.channels.filter((c) => c.catchup).map((c) => c.epgID).filter((x): x is string => !!x));
+      for (const url of guideURLs(p, s)) jobs.push({ url, ids, replay, playlist: p.id });
     }
     if (!jobs.length && !skip?.size) setEPG({});
     for (let i = 0; i < jobs.length; i++) {
@@ -312,7 +317,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       try {
         show(label, 0);
         const part = await Promise.race([
-          loadEPG(jobs[i].url, jobs[i].ids, (f) => { if (active) show(label, f); }, (text) => { saveGuide(jobs[i].url, text); }),
+          loadEPG(jobs[i].url, jobs[i].ids, jobs[i].replay, (f) => { if (active) show(label, f); }, (text) => { if (active) saveGuide(jobs[i].url, text); }, () => active),
           new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 90_000)),
         ]);
         // Eerdere bronnen gaan voor; latere vullen alleen ontbrekende zenders aan
@@ -651,9 +656,29 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     async channelGuide(channel) {
       const p = playlists.find((x) => x.id === channel.playlistID);
       const s = p && snapshots[p.id];
-      if (!p || !s || !channel.epgID) return [];
-      const list = await readGuide(guideURLs(p, s), channel.epgID);
-      return list;
+      if (!p || !s) return [];
+      const kept = guideCache.current.get(channel.id);
+      if (kept && Date.now() - kept.at < 10 * 60_000) return kept.list;
+      const known = (channel.epgID && epg[channel.epgID]) || [];
+      const keep = (list: Programme[]) => {
+        if (guideCache.current.size > 40) guideCache.current.clear();
+        if (list.length) guideCache.current.set(channel.id, { at: Date.now(), list });
+        return list;
+      };
+      const merge = (main: Programme[], extra: Programme[]) => {
+        const first = main[0]?.start ?? Infinity;
+        const last = main[main.length - 1]?.stop ?? Infinity;
+        return tidy([...extra.filter((x) => x.stop <= first), ...main, ...extra.filter((x) => x.start >= last)]);
+      };
+      // Een Xtream-server geeft de gids per zender, ook van eerdere dagen. Dat is veel sneller dan het hele gidsbestand doorzoeken
+      const streamID = p.kind === 'xtream' ? channel.streamURL?.match(/\/(\d+)(?:\.\w+)?$/)?.[1] : undefined;
+      let own: Programme[] = [];
+      if (streamID) {
+        try { own = await new XtreamClient(p.server, p.username, await loadPassword(p.id)).channelGuide(streamID); } catch { /* dan het bestand */ }
+        if (own.some((x) => x.start > Date.now() + 864e5)) return keep(own);
+      }
+      const file = channel.epgID ? await readGuide(guideURLs(p, s), channel.epgID) : [];
+      return keep(merge(file.length ? file : known, own));
     },
     async refreshEPG() {
       if (loadingRef.current) return;
@@ -778,7 +803,7 @@ function UserDataProvider({ children }: { children: ReactNode }) {
     watched,
     continueWatching,
     record(req, position, duration) {
-      if (req.kind === 'live' || !Number.isFinite(position) || !Number.isFinite(duration) || duration <= 0) return;
+      if (req.kind === 'live' || req.archive || !Number.isFinite(position) || !Number.isFinite(duration) || duration <= 0) return;
       const entry: WatchProgress = {
         id: req.itemID, kind: req.kind, title: req.title, subtitle: req.subtitle, imageURL: req.imageURL,
         logoURL: req.logoURL, streamURL: req.url, seriesID: req.seriesID, position, duration, updatedAt: Date.now(),

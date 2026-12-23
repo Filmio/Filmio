@@ -73,7 +73,10 @@ async function run({ id, request, file }: Download) {
     if (!items.some((d) => d.id === id)) return; // intussen verwijderd
     if (!result || result.status >= 400) throw new Error('mislukt');
     const info = await Files.getInfoAsync(result.uri);
-    patch(id, { state: 'done', progress: 1, bytes: info.exists ? info.size : 0 });
+    const bytes = info.exists ? info.size : 0;
+    // Een uitzending die er niet meer is, komt soms als leeg bestand binnen
+    if (request.archive && bytes < 200_000) throw new Error('leeg');
+    patch(id, { state: 'done', progress: 1, bytes });
   } catch {
     if (items.some((d) => d.id === id)) patch(id, { state: 'failed' });
     Files.deleteAsync(folder() + file, { idempotent: true }).catch(() => {});

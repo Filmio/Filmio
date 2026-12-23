@@ -1,6 +1,8 @@
 import { resolutionName } from './probeParse';
 import AsyncStorage from '@/lib/store';
-import type { AccountInfo, Channel, StreamTech, Episode, LibrarySnapshot, MediaCategory, MediaKind, Movie, PlaylistKind, Series } from './types';
+import type { AccountInfo, Channel, StreamTech, Episode, LibrarySnapshot, MediaCategory, MediaKind, Movie, PlaylistKind, Programme, Series } from './types';
+import { m3uCatchup } from './catchup';
+import { tidy } from './epg';
 import type { FailureCode } from './refreshErrors';
 import { cleanTitle, fetchWithTimeout, J, type Json, normalize } from './utils';
 
@@ -104,6 +106,18 @@ function techFromInfo(info: Json | undefined): StreamTech | undefined {
   return Object.values(t).some((v) => v !== undefined) ? t : undefined;
 }
 
+function fromBase64(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const bytes = atob(value.replace(/\s/g, ''));
+    let hex = '';
+    for (let i = 0; i < bytes.length; i++) hex += `%${bytes.charCodeAt(i).toString(16).padStart(2, '0')}`;
+    return decodeURIComponent(hex).trim() || undefined;
+  } catch {
+    return value.trim() || undefined;
+  }
+}
+
 export class XtreamClient {
   readonly base: string;
 
@@ -143,6 +157,8 @@ export class XtreamClient {
 
   /** Lijsten die de server niet goed terugstuurde; daarvan blijft de vorige inhoud staan */
   private failed = new Set<string>();
+  /** Tijdzone van de server, nodig om terug te kijken */
+  private zone?: string;
 
   private async list(action: string, onProgress?: (f: number) => void): Promise<Json[]> {
     for (let attempt = 0; ; attempt++) {
@@ -159,12 +175,28 @@ export class XtreamClient {
   async authenticate() {
     const result = J.obj(await this.api());
     const info = J.obj(result?.user_info);
+    this.zone = J.str(J.obj(result?.server_info)?.timezone);
     const status = (J.str(info?.status) ?? '').toLowerCase();
     const exp = (J.int(info?.exp_date) ?? 0) * 1000;
     if (status === 'expired' || (exp > 0 && exp < Date.now() && status !== 'active')) {
       throw new PlaylistError('Je abonnement is verlopen.', 'expired', undefined, exp || undefined);
     }
     if (J.int(info?.auth) !== 1) throw new PlaylistError(ERR.auth, 'auth');
+  }
+
+  /** Hele tv-gids van één zender, met de dagen die al geweest zijn. Namen en teksten staan in base64. */
+  async channelGuide(streamID: string): Promise<Programme[]> {
+    const obj = J.obj(await this.api('get_simple_data_table', { stream_id: streamID }));
+    const rows = Array.isArray(obj?.epg_listings) ? obj.epg_listings : [];
+    const out: Programme[] = [];
+    for (const row of rows) {
+      const o = J.obj(row);
+      const start = (J.int(o?.start_timestamp) ?? 0) * 1000;
+      const stop = (J.int(o?.stop_timestamp) ?? 0) * 1000;
+      const title = fromBase64(J.str(o?.title));
+      if (start && stop > start && title) out.push({ start, stop, title, desc: fromBase64(J.str(o?.description))?.replace(/\s+/g, ' ') });
+    }
+    return tidy(out);
   }
 
   /** Technische gegevens van een film (get_vod_info). */
@@ -311,6 +343,7 @@ export class XtreamClient {
       streamURL: this.liveURL(id),
       epgID: J.str(o.epg_channel_id),
       added: J.date(o.added),
+      ...(J.int(o.tv_archive) === 1 ? { catchup: { days: J.int(o.tv_archive_duration) || 1, zone: this.zone } } : {}),
     };
   }
 
@@ -402,6 +435,7 @@ function parseM3U(text: string): LibrarySnapshot {
   let pending: { name: string; attrs: Record<string, string> } | undefined;
   const entries: M3UEntry[] = [];
   let channelNumber = 0;
+  const head: Record<string, string> = {};
 
   const categoryID = (group: string | undefined, kind: MediaKind) => {
     if (!group) return undefined;
@@ -415,6 +449,7 @@ function parseM3U(text: string): LibrarySnapshot {
     const line = rawLine.trim();
     if (!line) continue;
     if (line.startsWith('#EXTM3U')) {
+      for (const m of line.matchAll(ATTR)) head[m[1].toLowerCase()] = m[2];
       const tvg = line.match(/(?:url-tvg|x-tvg-url)="([^"]+)"/i)?.[1];
       if (tvg) snapshot.epgURL = tvg.split(',')[0].trim();
       continue;
@@ -465,6 +500,7 @@ function parseM3U(text: string): LibrarySnapshot {
         categoryID: categoryID(group, 'live'),
         streamURL: line,
         epgID: attrs['tvg-id'],
+        catchup: m3uCatchup(attrs, head),
       });
       continue;
     }

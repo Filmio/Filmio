@@ -9,7 +9,6 @@ import { LabelsPage, LookPage, TabsPage, ThemePage } from '@/components/settings
 import { DownloadsPage } from '@/components/settings/DownloadsPage';
 import { MdbListPage } from '@/components/settings/MdbListPage';
 import { NotificationsPage } from '@/components/settings/NotificationsPage';
-import { ServiceSoon } from '@/components/settings/ServiceCard';
 import { StoragePage, WatchStatePage } from '@/components/settings/OtherPages';
 import { ButtonsPage, LanguagePage, PicturePage, PlayerPage, SubtitlesPage } from '@/components/settings/PlayerPages';
 import type { AccountInfo, Playlist } from '@/lib/types';
@@ -22,7 +21,7 @@ const PAGES: Record<string, [title: string, page: ComponentType]> = {
   verbindingen: ['Verbindingen', Connections], inhoud: ['Inhoud', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
   downloads: ['Downloads', DownloadsPage], opslag: ['Opslag', StoragePage],
   speler: ['Speler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], ondertitels: ['Ondertitels', SubtitlesPage],
-  kijkstatus: ['Kijkstatus', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', () => <ServiceSoon service="trakt" />], simkl: ['Simkl', () => <ServiceSoon service="simkl" />], profielen: ['Profielen', Profiles],
+  kijkstatus: ['Kijkstatus', WatchStatePage], mdblist: ['MDBList', MdbListPage], profielen: ['Profielen', Profiles],
   uiterlijk: ['Uiterlijk', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk indelen', TabsPage], labels: ['Zenderlabels en categorieën verbergen', LabelsPage], meldingen: ['Meldingen', NotificationsPage],
   taal: ['Taal', LanguagePage], groepen: ['Groepen', ComingSoon], premium: ['Watchtivo Premium', ComingSoon], over: ['', AboutPage], privacy: ['Privacy', PrivacyPage], bronnen: ['Bronnen en licenties', SourcesPage],
 };

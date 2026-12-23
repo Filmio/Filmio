@@ -16,5 +16,5 @@ export default function PlayerScreen() {
       </View>
     );
   }
-  return <Player request={request} />;
+  return <Player key={key} request={request} />;
 }

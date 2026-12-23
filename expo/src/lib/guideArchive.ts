@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system';
-import { decode, parseTime } from './epg';
+import { decode, parseTime, tidy } from './epg';
 import { APP_NAME, OLD_NAME } from './store';
 import type { Programme } from './types';
 
@@ -58,9 +58,7 @@ function parseChannel(text: string, epgID: string): Programme[] {
     }
     pos = close;
   }
-  out.sort((a, b) => a.start - b.start);
-  // Sommige gidsen noemen een programma dubbel
-  return out.filter((p, i) => !i || p.start !== out[i - 1].start);
+  return tidy(out);
 }
 
 /** Alle programma's van één zender; de eerste bron die de zender kent, telt. */

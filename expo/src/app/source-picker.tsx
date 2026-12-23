@@ -215,17 +215,16 @@ function Badges({ items, small }: { items: (string | undefined)[]; small?: boole
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: small ? 5 : 7 }}>{list.map((x) => <Badge key={x} label={x} small={small} />)}</View>;
 }
 
-/** Label met icoon: resolutie in het wit, daarna Dolby, HDR, geluid en grootte met een rand. */
+/** Label met een rand en doorzichtige achtergrond: resolutie, HDR, Dolby, geluid en grootte. */
 function Badge({ label, small }: { label: string; small?: boolean }) {
   const size = small ? 12 : 13.5;
-  const solid = /^(8K|\d+p|4K)$/.test(label);
   const dolby = /^Dolby /.test(label);
   const layout = label === '7.1' || label === '5.1' ? 'surround-sound' as const : undefined;
   const sound = !dolby && /^(DTS|AAC|MP3|Opus|FLAC|[A-Z]{2,5} ?\d)/.test(label) && !/^HDR/.test(label);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: small ? 24 : 28, borderRadius: 8, paddingHorizontal: small ? 7 : 9, borderWidth: 1.2, borderColor: solid ? '#fff' : 'rgba(255,255,255,0.45)', backgroundColor: solid ? '#fff' : 'transparent' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: small ? 24 : 28, borderRadius: 8, paddingHorizontal: small ? 7 : 9, borderWidth: 1.2, borderColor: 'rgba(255,255,255,0.45)' }}>
       {layout ? <MaterialCommunityIcons name={layout} size={small ? 17 : 20} color="#fff" /> : dolby ? <MaterialCommunityIcons name="dolby" size={small ? 14 : 16} color="#fff" /> : sound ? <Ionicons name="volume-high" size={small ? 12 : 14} color="#fff" /> : null}
-      <Text style={{ color: solid ? '#000' : '#fff', fontSize: size, fontWeight: solid ? '800' : '600' }}>{label.replace(/^Dolby /, '')}</Text>
+      <Text style={{ color: '#fff', fontSize: size, fontWeight: '600' }}>{label.replace(/^Dolby /, '')}</Text>
     </View>
   );
 }
