@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.54.1', date: '2026-12-23', title: "Labels found completely",
+    intro: "The page where you hide pieces of text from channel names now finds more, such as HD, and is easier to read.",
+    improved: [
+      { title: "Symbols shown as they are", text: "In Settings, Appearance, \"Zenderlabels en categorieën verbergen\" a dash is now simply shown as a dash and a line as a line, a bit larger, without a description next to it. The same goes for all other symbols." },
+      { title: "Quality labels come first", text: "HD, FHD, 4K and similar labels are now at the front of the list, followed by the rest with the most common first." },
+      { title: "Stream info setting removed", text: "The switch \"Streaminfo bij zendernaam\" in Settings, Appearance is gone. It put a small HD or 4K label behind the channel name in the list. If you had it on, that label no longer appears." },
+    ],
+    fixed: [
+      { title: "HD and other labels were missing", text: "Not everything from your channel names appeared under \"Gevonden in je zenders\". The list stopped after 40 results, and HD was skipped when it was written in decorative letters, stuck to a number such as NPO1HD, or had a symbol right next to it. These are now found, and also removed from the name when you tap them. The list now goes up to 200 results." },
+    ],
+  },
+  {
     version: '1.54.0', date: '2026-12-23', title: "Download a broadcast",
     intro: "You can now save a programme from the TV guide on your iPhone, with the same download button as films and series.",
     added: [

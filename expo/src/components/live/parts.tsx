@@ -132,7 +132,7 @@ export const ChannelLogo = memo(function ChannelLogo({ url, name, width, height 
   );
 });
 
-/** Beeldkwaliteit die in de naam van de zender staat. */
+/** Beeldkwaliteit die in de naam van de zender staat, om bronnen uit elkaar te houden. */
 export function streamBadge(name: string): string | undefined {
   const n = name.toUpperCase();
   const quality = /\b(8K|4320P)\b/.test(n) ? '8K' : /\b(4K|UHD|2160P)\b/.test(n) ? '4K' : /\b(FHD|1080P?)\b/.test(n) ? 'FHD' : /\b(HD|720P)\b/.test(n) ? 'HD' : /\bSD\b/.test(n) ? 'SD' : undefined;
@@ -141,14 +141,11 @@ export function streamBadge(name: string): string | undefined {
 }
 
 function ChannelName({ channel, size, line, style }: { channel: Channel; size: number; line: number; style?: object }) {
-  const { streamBadge: badge } = usePrefs();
   const { favorites } = useUserData();
-  const info = badge ? streamBadge(channel.raw ?? channel.name) : undefined;
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 7 }, style]}>
       <Text numberOfLines={1} style={{ color: '#fff', fontSize: size, lineHeight: line, fontWeight: '600', flexShrink: 1 }}>{channel.name}</Text>
       {favorites.has(channel.id) ? <Ionicons name="heart" size={size * 0.68} color="#F0524C" /> : null}
-      {info ? <View style={{ borderRadius: 5, paddingHorizontal: 5, height: 17, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' }}><Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '700' }}>{info}</Text></View> : null}
     </View>
   );
 }

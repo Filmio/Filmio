@@ -37,8 +37,7 @@ export function LookPage() {
       <SettingsCard title="Live tv">
         <PickerRow label="Live TV startweergave" value={view} onChange={(v) => { setLiveView(v); }} options={[{ value: 'list', label: 'Lijst' }, { value: 'grid', label: 'Grid' }, { value: 'guide', label: 'TV-gids' }]} />
         <SwitchRow label="Kanaalnamen verbergen" value={prefs.hideChannelNames} onChange={set('hideChannelNames')} />
-        <SwitchRow label="Logo's tonen zoals aangeleverd" value={prefs.rawLogos} onChange={set('rawLogos')} />
-        <SwitchRow label="Streaminfo bij zendernaam" value={prefs.streamBadge} onChange={set('streamBadge')} last />
+        <SwitchRow label="Logo's tonen zoals aangeleverd" value={prefs.rawLogos} onChange={set('rawLogos')} last />
       </SettingsCard>
       <SettingsCard title="Posterweergave" footer="Geldt voor alle film- en serieposters.">
         <SwitchRow label="Titel tonen" value={settings.showPosterTitles} onChange={settings.setShowPosterTitles} />
@@ -51,14 +50,14 @@ export function LookPage() {
   );
 }
 
-/** Een los streepje is als knop niet te lezen; daarom de naam erachter. */
-const SIGN_NAMES: Record<string, string> = { '-': 'streepje', '–': 'streepje', '—': 'lang streepje', '|': 'streep', '│': 'streep', '┃': 'dikke streep', '#': 'hashtag', '_': 'laag streepje', '*': 'sterretje', '~': 'golfje', '=': 'is-teken', '•': 'punt' };
+/** Eén los teken, zoals | of -: iets groter, anders valt het weg. */
+const isSign = (label: string) => /^[^\p{L}\p{N}\s]$/u.test(label);
 
 const Pill = ({ label, count, on, onPress }: { label: string; count?: number; on: boolean; onPress(): void }) => (
   <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={on ? `${label} weer tonen` : `${label} verbergen${count ? `, ${count} keer gevonden` : ''}`}
     style={({ pressed }) => ({ height: 38, borderRadius: 19, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: on ? '#fff' : 'rgba(255,255,255,0.13)', opacity: pressed ? 0.6 : 1 })}>
     {on ? null : <Ionicons name="add" size={17} color="#fff" style={{ marginLeft: -3 }} />}
-    <Text style={{ color: on ? '#111' : '#fff', fontSize: 15.5, fontWeight: '600' }}>{label}{SIGN_NAMES[label] ? <Text style={{ fontWeight: '400', fontSize: 14 }}>{`  ${SIGN_NAMES[label]}`}</Text> : null}</Text>
+    <Text style={{ color: on ? '#111' : '#fff', fontSize: isSign(label) ? 20 : 15.5, lineHeight: 24, fontWeight: isSign(label) ? '700' : '600' }}>{label}</Text>
     {on ? <Ionicons name="close" size={16} color="#111" style={{ marginRight: -3 }} /> : <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13 }}>{count}</Text>}
   </Pressable>
 );
@@ -139,7 +138,7 @@ export function LabelsPage() {
     return () => { alive = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintKey]);
-  const free = (hints ?? []).filter((h) => !labels.some((l) => l.toLowerCase() === h.label.toLowerCase())).slice(0, 40);
+  const free = (hints ?? []).filter((h) => !labels.some((l) => l.toLowerCase() === h.label.toLowerCase())).slice(0, 200);
   const addOwn = () => Alert.prompt('Eigen tekst toevoegen', `Deze tekst verdwijnt uit de namen van ${folders ? 'mappen' : 'zenders'}.`, [
     { text: 'Annuleren', style: 'cancel' },
     { text: 'Toevoegen', onPress: (text?: string) => {

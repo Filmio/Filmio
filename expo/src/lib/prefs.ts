@@ -64,7 +64,6 @@ export interface Prefs {
   tabs: TabID[];
   hideChannelNames: boolean;
   rawLogos: boolean;
-  streamBadge: boolean;
   posterScore: 'none' | 'tmdb' | 'imdb' | 'rt';
   /** Teksten die uit de namen van zenders verdwijnen */
   hiddenLabels: string[];
@@ -84,7 +83,7 @@ const DEFAULTS: Prefs = {
   tools: TOOLS_DEFAULT, autoNext: true, nextButton: true, nextBefore: 0, skipIntro: true, autoSkipIntro: false, back: 10, forward: 10,
   liveRewind: true, liveWindow: 60, liveStep: 15, subtitleStyle: SUBTITLE_DEFAULT,
   metaLang: 'nl-NL', posterSource: 'tmdb', startPage: 'films', clock: '24', tabs: TABS_DEFAULT,
-  hideChannelNames: false, rawLogos: true, streamBadge: false,
+  hideChannelNames: false, rawLogos: true,
   posterScore: 'none',
   hiddenLabels: [], hiddenFolderLabels: [], engineOnce: true,
   notifyReminders: true, notifyEpisodes: false,
