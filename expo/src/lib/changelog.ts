@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.53.0', date: '2026-12-23', title: "A new look for the TV guide",
+    intro: "The big TV guide on Live is more compact and shows with a red line exactly where you are in time.",
+    added: [
+      { title: "Red line for now", text: "In the TV guide a red line runs through all channels at the current time, with the time in a red label above it. Everything left of the line has been on, everything right of it is still to come. The line moves along by itself." },
+    ],
+    improved: [
+      { title: "More channels on your screen", text: "The rows in the TV guide are lower, so you see several more channels at once without scrolling. What is on now stands out with a lighter block and bold letters; programmes that are over are dimmed. The coloured blocks have been replaced by calm, see-through ones, so the background shines through." },
+      { title: "The day in words", text: "At the top left of the TV guide you now read Yesterday, Today or Tomorrow (in Dutch) instead of only a date." },
+    ],
+  },
+  {
     version: '1.52.0', date: '2026-12-23', title: "A faster TV guide with reminders",
     intro: "Hold a programme in the TV guide to set a reminder, even one for every day. The guide scrolls more smoothly and the menus are see-through.",
     added: [
