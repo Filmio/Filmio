@@ -140,13 +140,13 @@ export function streamBadge(name: string): string | undefined {
   return [quality, codec].filter(Boolean).join(' · ') || undefined;
 }
 
-function ChannelName({ channel, size, line, dim, style }: { channel: Channel; size: number; line: number; /** Rustig, als tweede regel */ dim?: boolean; style?: object }) {
+function ChannelName({ channel, size, line, style }: { channel: Channel; size: number; line: number; style?: object }) {
   const { streamBadge: badge } = usePrefs();
   const { favorites } = useUserData();
   const info = badge ? streamBadge(channel.raw ?? channel.name) : undefined;
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 7 }, style]}>
-      <Text numberOfLines={1} style={{ color: dim ? 'rgba(255,255,255,0.6)' : '#fff', fontSize: size, lineHeight: line, fontWeight: dim ? '500' : '600', flexShrink: 1 }}>{channel.name}</Text>
+      <Text numberOfLines={1} style={{ color: '#fff', fontSize: size, lineHeight: line, fontWeight: '600', flexShrink: 1 }}>{channel.name}</Text>
       {favorites.has(channel.id) ? <Ionicons name="heart" size={size * 0.68} color="#F0524C" /> : null}
       {info ? <View style={{ borderRadius: 5, paddingHorizontal: 5, height: 17, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' }}><Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '700' }}>{info}</Text></View> : null}
     </View>
@@ -162,7 +162,7 @@ function Bar({ value, height }: { value: number; height: number }) {
 
 export const LIST_ROW = 90;
 
-/** Zender in de lijst: het programma van nu groot, met daaronder zender, tijd en hoever het is. */
+/** Zender in de lijst: de naam groot, met daaronder het programma van nu, de tijd en hoever het is. */
 export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now }: { channel: Channel; programme?: Programme; now: number }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const frame = useRef<any>(null);
@@ -175,9 +175,9 @@ export const ChannelListRow = memo(function ChannelListRow({ channel, programme,
       <View style={styles.listText}>
         {programme ? (
           <>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18.5, lineHeight: 24, fontWeight: '600' }}>{programme.title}</Text>
+            {nameless ? <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18.5, lineHeight: 24, fontWeight: '600' }}>{programme.title}</Text> : <ChannelName channel={channel} size={18.5} line={24} />}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {nameless ? null : <ChannelName channel={channel} size={15} line={20} dim style={{ flexShrink: 1 }} />}
+              {nameless ? null : <Text numberOfLines={1} style={{ flexShrink: 1, color: 'rgba(255,255,255,0.72)', fontSize: 15, lineHeight: 20 }}>{programme.title}</Text>}
               <Text numberOfLines={1} style={styles.time}>{timeRange(programme)}</Text>
             </View>
             <View style={{ marginTop: 6 }}><Bar value={elapsed(programme, now)} height={3} /></View>

@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.51.2', date: '2026-12-23', title: "Channel name first",
+    intro: "In the list on Live the name of the channel is now at the top.",
+    improved: [
+      { title: "Channel on top, programme below", text: "Each row in the list on Live now starts with the name of the channel in large letters. Below it you see the programme that is on now, next to its time. It used to be the other way around. If you have hidden channel names in Settings, the programme stays at the top." },
+    ],
+  },
+  {
     version: '1.51.1', date: '2026-12-23', title: "Smoother picture in the watch-back window",
     intro: "A small correction to the window for watching back a programme.",
     fixed: [
