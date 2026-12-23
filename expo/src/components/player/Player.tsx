@@ -233,7 +233,8 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const groups = useLiveGroups(library.snapshot, live ? library.playlists : []);
   const channel = useMemo(() => (live ? library.snapshot.channels.find((c) => c.id === request.itemID) : undefined), [live, library.snapshot, request.itemID]);
   const folder = useMemo(() => (channel ? groups.flatMap((g) => g.folders).find((f) => f.channels.some((c) => c.id === channel.id)) : undefined), [groups, channel]);
-  const guide = channel?.epgID ? nowAndNext(library.epg[channel.epgID], now) : {};
+  const programmes = channel?.epgID ? library.epg[channel.epgID] : undefined;
+  const guide = nowAndNext(programmes, now);
   const openChannel = (c: Channel) => {
     setPanel(undefined);
     if (!c.streamURL || c.id === request.itemID) return;
@@ -255,6 +256,19 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   /** Achterstand op live: kloktijd min speeltijd, vergeleken met het kleinste verschil tot nu toe */
   const lag = useRef<number>(undefined);
   const [behind, setBehind] = useState(0);
+  const livePaused = live && started && !playing && status === 'ready';
+  // Tijdens een pauze loopt de achterstand door, ook als de speler zelf niets meer laat weten
+  useEffect(() => {
+    if (!livePaused) return;
+    let from = Date.now();
+    const t = setInterval(() => {
+      const passed = Math.floor((Date.now() - from) / 1000);
+      if (passed < 1) return;
+      from += passed * 1000;
+      setBehind((b) => b + passed);
+    }, 250);
+    return () => clearInterval(t);
+  }, [livePaused]);
   /** Sinds wanneer deze zender loopt: vanaf dan is er een buffer om in terug te spoelen */
   const openedAt = useRef<number>(undefined);
   const canBack = live ? Math.min(choices.liveWindow * 60, openedAt.current ? (Date.now() - openedAt.current) / 1000 : 0) - behind : Infinity;
@@ -419,6 +433,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     const target = Math.max(0, !live && time.duration ? Math.min(time.duration - 1, seconds) : seconds);
     lastAction.current = Date.now();
     surface.current?.seek(target);
+    if (live) setBehind((b) => Math.max(0, Math.round(b - (target - last.current.position))));
     setTime((t) => ({ ...t, position: target }));
     last.current = { ...last.current, position: target };
     touch();
@@ -536,7 +551,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
                 onToggle={toggle} onSkip={skip} onPrevious={live ? zap(-1) : undefined} onNext={live ? zap(1) : undefined} />
             ) : null}
             {live
-              ? <LiveBottom name={request.title} logo={request.imageURL} now={now} current={guide.now} next={guide.next} {...tools} />
+              ? <LiveBottom name={request.title} logo={request.imageURL} now={now} behind={livePaused || behind > 5 ? behind : undefined} paused={livePaused} programmes={programmes} {...tools} />
               : <VodBottom title={request.title} subtitle={subtitle} position={time.position} duration={time.duration} onSeek={seek} onScrub={setScrubbing} {...tools} />}
           </>
         )}

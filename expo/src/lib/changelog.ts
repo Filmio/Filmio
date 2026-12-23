@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.56.0', date: '2026-12-23', title: "See how long live TV is paused",
+    intro: "If you pause a channel, the bar at the bottom now shows how far you are behind the live broadcast.",
+    added: [
+      { title: "Pause counter on live TV", text: "Pause a channel and a pause icon appears under the bar, with the time that has passed, such as -0:34, and the clock time of the picture on your screen. The white part of the bar stays where you paused, and a lighter grey part shows how far the live broadcast has moved on." },
+      { title: "Still visible after you continue", text: "If you are more than a few seconds behind once you press play, the counter stays, with a dot instead of the pause icon. Use the button to skip forward to catch up. As soon as you are live again, you see the red dot with the current time as before." },
+    ],
+    improved: [
+      { title: "The right programme while you are behind", text: "If the next programme starts while you are paused, the title and the bar stay on the programme you are actually watching." },
+    ],
+  },
+  {
     version: '1.55.0', date: '2026-12-23', title: "Kijkstatus redesigned",
     intro: "The page for linking your watch history now looks like the rest of the app, and one setting has a clearer name.",
     added: [

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChannelLogo, clock, elapsed } from '@/components/live/parts';
 import { Glass, type MenuAnchor } from '@/components/ui';
 import { type ToolID, usePref } from '@/lib/prefs';
+import { nowAndNext } from '@/lib/epg';
 import type { Programme } from '@/lib/types';
 import { ToolIcon } from './icons';
 import type { MCI } from './Menu';
@@ -216,13 +217,23 @@ export function VodBottom({ title, subtitle, position, duration, onSeek, onScrub
   );
 }
 
+/** Ruimte voor "❚❚ -0:34 20:15" onder de balk */
+const LATE = 150;
 const MAIN = 0.79; // breedte van het huidige programma in de balk
 
 /** Onderkant voor live tv: zender, programma met omschrijving, en de balk met het volgende programma erachter. */
-export function LiveBottom({ name, logo, now, current, next, ...tools }: ToolProps & { name: string; logo?: string; now: number; current?: Programme; next?: Programme }) {
+export function LiveBottom({ name, logo, now, behind, paused, programmes, ...tools }: ToolProps & {
+  name: string; logo?: string; now: number; /** Zoveel seconden loop je achter; leeg als je live kijkt */ behind?: number; paused?: boolean; programmes?: Programme[];
+}) {
+  const late = behind !== undefined;
+  /** Het moment dat je op het scherm ziet: bij een pauze blijft dat staan terwijl live doorloopt */
+  const live = late ? Date.now() : now;
+  const seen = live - (behind ?? 0) * 1000;
+  const { now: current, next } = nowAndNext(programmes, seen);
   const [width, setWidth] = useState(0);
   const main = width * MAIN - 8;
-  const x = current ? elapsed(current, now) * main : 0;
+  const x = current ? elapsed(current, seen) * main : 0;
+  const edge = current && late ? elapsed(current, live) * main : 0;
   const wide = tools.landscape;
   // De huidige tijd alleen tonen als hij niet over de tijden ernaast valt
   const showNow = !!current && x > 90 && x < main - 34;
@@ -253,12 +264,22 @@ export function LiveBottom({ name, logo, now, current, next, ...tools }: ToolPro
       )}
       <View pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: 12 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ width: Math.max(0, main), height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)', overflow: 'hidden' }}><View style={{ width: x, height: 5, borderRadius: 3, backgroundColor: '#fff' }} /></View>
+          <View style={{ width: Math.max(0, main), height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)', overflow: 'hidden' }}>
+            {/* Lichter grijs: wat er live al is geweest maar jij nog niet hebt gezien */}
+            <View style={{ position: 'absolute', width: edge, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.38)' }} />
+            <View style={{ width: x, height: 5, borderRadius: 3, backgroundColor: '#fff' }} />
+          </View>
           <View style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)' }} />
         </View>
         <View style={{ height: 18, marginTop: 7 }}>
           {current ? <Text style={[styles.time, { position: 'absolute', left: 0 }]}>{clock(current.start)}</Text> : null}
-          {showNow ? (
+          {late && width ? (
+            <View accessibilityLabel={`${paused ? 'Gepauzeerd, ' : ''}${formatTime(behind)} achter op live`} style={{ position: 'absolute', left: current ? Math.max(48, Math.min(main - LATE, x - LATE / 2)) : 0, width: LATE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+              {paused ? <Ionicons name="pause" size={14} color="#fff" /> : <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.5)' }} />}
+              <Text style={[styles.time, { color: '#fff' }]}>-{formatTime(behind)}</Text>
+              <Text style={[styles.time, { color: 'rgba(255,255,255,0.5)' }]}>{clock(seen)}</Text>
+            </View>
+          ) : showNow ? (
             <View style={{ position: 'absolute', left: x - 26, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#E5484D' }} />
               <Text style={styles.time}>{clock(now)}</Text>
