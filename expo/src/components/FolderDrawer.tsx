@@ -1,10 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { type Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FolderButton, FolderPanel, type PanelButton } from '@/components/FolderPanel';
-import { reduceMotion } from '@/components/motion';
+import { FolderButton, FolderPanel, type PanelButton, PICK_DELAY, slidePanel, SlidingPanel } from '@/components/FolderPanel';
 import { Theme } from '@/components/theme';
 import { useMediaGroups } from '@/lib/live';
 import { useLibrary } from '@/state/AppState';
@@ -27,18 +26,15 @@ export const FolderDrawerHost = memo(function FolderDrawerHost({ kind, width, pr
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const toggle = useCallback((next: boolean) => {
-    // De telefoon beweegt de balk zelf; de app hoeft ondertussen niets uit te rekenen
-    Animated.timing(progress, { toValue: next ? 1 : 0, duration: reduceMotion() ? 0 : next ? 340 : 300, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start();
+    slidePanel(progress, next);
     setOpen(next);
   }, [progress]);
   const close = useCallback(() => toggle(false), [toggle]);
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      {open ? <Pressable style={[StyleSheet.absoluteFill, { left: width }]} onPress={close} accessibilityLabel="Mappen sluiten" /> : null}
-      <Animated.View pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-        style={{ position: 'absolute', top: insets.top + 58, bottom: 0, left: 0, width, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }] }}>
+      <SlidingPanel open={open} width={width} progress={progress} onClose={close}>
         <DrawerFolders kind={kind} onFixed={onFixed} onClose={close} />
-      </Animated.View>
+      </SlidingPanel>
       <View style={{ position: 'absolute', top: insets.top + 5, left: Theme.pad }}>
         <FolderButton open={open} onPress={() => { Haptics.selectionAsync().catch(() => {}); toggle(!open); }} />
       </View>
@@ -63,7 +59,7 @@ const DrawerFolders = memo(function DrawerFolders({ kind, onFixed, onClose }: { 
         onClose();
         if (KINDS[kind].fixed.some((b) => b.key === id)) onFixed(id as FixedFolder);
         else router.push({ pathname: '/browse', params: { kind, folder: id } });
-      }, 150),
+      }, PICK_DELAY),
       setTimeout(() => setPicked(''), 800),
     ];
   }, [kind, onFixed, onClose]);

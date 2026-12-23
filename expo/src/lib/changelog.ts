@@ -26,6 +26,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.47.2', date: '2026-12-23', title: "Live has the same panel as Films",
+    intro: "The panel with folders on Live now looks and moves exactly like the one on Films and Series.",
+    improved: [
+      { title: "One panel for Films, Series and Live", text: "Tap the three lines at the top left of Live and the same wide panel slides in, with your live TV folders in it. The channels move aside in one piece and are no longer squeezed next to the folders. Your choice pops up in white, after which the panel closes by itself. You can also close it by tapping next to it." },
+      { title: "Live opens with your channels", text: "Live now starts with the channels of the folder you used last, across the full width of the screen. The folders appear when you ask for them." },
+    ],
+  },
+  {
     version: '1.47.1', date: '2026-12-23', title: "The same folder panel everywhere",
     intro: "Films and Series now have the same folder panel as Live. On Live the folders close by themselves and all text is larger.",
     improved: [

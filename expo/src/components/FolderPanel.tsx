@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, type GestureResponderEvent, Pressable, StyleSheet, View } from 'react-native';
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, FlatList, type GestureResponderEvent, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { askFolderName, FOLDER_MENU } from '@/components/folderMenu';
 import { reduceMotion } from '@/components/motion';
 import { Text } from '@/components/Text';
@@ -29,6 +30,31 @@ export function FolderButton({ open, onPress }: { open: boolean; onPress(): void
         </View>
       </Glass>
     </Pressable>
+  );
+}
+
+/** Breedte van de balk; ernaast blijft een strook van de pagina te zien */
+export const panelWidth = (screen: number) => Math.min(300, screen - 90);
+/** Zo lang is je keuze wit te zien voordat de balk dichtschuift */
+export const PICK_DELAY = 150;
+
+/** De telefoon beweegt de balk zelf; de app hoeft ondertussen niets uit te rekenen. */
+export function slidePanel(progress: Animated.Value, open: boolean) {
+  Animated.timing(progress, { toValue: open ? 1 : 0, duration: reduceMotion() ? 0 : open ? 340 : 300, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start();
+}
+
+/** Schuift de balk van links in beeld; tikken naast de balk sluit hem. Films, Series en Live gebruiken allemaal deze. */
+export function SlidingPanel({ open, width, progress, onClose, children }: { open: boolean; width: number; progress: Animated.Value; onClose(): void; children: ReactNode }) {
+  const top = useSafeAreaInsets().top + 58;
+  const translateX = useMemo(() => progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }), [progress, width]);
+  return (
+    <>
+      {open ? <Pressable style={[StyleSheet.absoluteFill, { left: width }]} onPress={onClose} accessibilityLabel="Mappen sluiten" /> : null}
+      <Animated.View pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+        style={{ position: 'absolute', top, bottom: 0, left: 0, width, transform: [{ translateX }] }}>
+        {children}
+      </Animated.View>
+    </>
   );
 }
 

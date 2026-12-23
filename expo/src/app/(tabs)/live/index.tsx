@@ -1,12 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, FlatList, Pressable, useWindowDimensions, View } from 'react-native';
-import { FolderPanel, type PanelButton } from '@/components/FolderPanel';
+import { Animated, FlatList, Pressable, useWindowDimensions, View } from 'react-native';
+import { FolderPanel, type PanelButton, panelWidth, PICK_DELAY, slidePanel, SlidingPanel } from '@/components/FolderPanel';
 import { Guide } from '@/components/live/Guide';
 import { ChannelGridCard, ChannelListRow, GRID_GAP, LIST_ROW, LiveEmpty, LiveHeader, LiveScreen, useNow, ViewIcon } from '@/components/live/parts';
 import { ReorderFolders } from '@/components/live/ReorderFolders';
-import { FadeIn, reduceMotion } from '@/components/motion';
+import { FadeIn } from '@/components/motion';
 import { Rise } from '@/components/TabEnter';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
@@ -25,7 +25,7 @@ const BUTTONS: PanelButton[] = [{ key: 'recent', name: 'Recent bekeken', icon: '
 const WITH_FAVORITES: PanelButton[] = [{ key: 'favorites', name: 'Favorieten', icon: 'heart' }, ...BUTTONS];
 const UNIT = ['zender', 'zenders'] as const;
 
-/** Live: links de mappen, rechts de zenders. Grid en tv-gids gebruiken de hele breedte. */
+/** Live: de zenders van de geopende map als lijst, grid of tv-gids, met links dezelfde balk met mappen als bij Films en Series. */
 export default function LiveHome() {
   const library = useLibrary();
   const { width } = useWindowDimensions();
@@ -59,29 +59,19 @@ export default function LiveHome() {
   const onTop = useTabVisible('live');
   useFreeRotation(focused && onTop && view === 'guide' && channels.length > 0);
 
-  // MARK: Mappen open en dicht
-  const panel = Math.round(Math.max(158, Math.min(270, width * 0.44)));
-  const slide = useRef(new Animated.Value(view === 'list' ? 1 : 0)).current;
-  const [open, setOpen] = useState(view === 'list');
-  /** De lijst wordt bij openen pas aan het eind smaller, zodat de rijen tijdens het schuiven niet verspringen */
-  const [narrow, setNarrow] = useState(view === 'list');
-  const show = useCallback((next: boolean) => {
-    setOpen(next);
-    if (!next) setNarrow(false);
-    Animated.timing(slide, { toValue: next ? 1 : 0, duration: reduceMotion() ? 0 : next ? 340 : 300, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start(({ finished }) => { if (finished && next) setNarrow(true); });
-  }, [slide]);
-  const place = useCallback((next: boolean) => {
-    slide.stopAnimation();
-    slide.setValue(next ? 1 : 0);
-    setOpen(next);
-    setNarrow(next);
-  }, [slide]);
+  // MARK: Mappen open en dicht, net als bij Films en Series
+  const panel = panelWidth(width);
+  const slide = useRef(new Animated.Value(0)).current;
+  const shift = useMemo(() => Animated.multiply(slide, panel), [slide, panel]);
+  const [open, setOpen] = useState(false);
+  const show = useCallback((next: boolean) => { slidePanel(slide, next); setOpen(next); }, [slide]);
+  const close = useCallback(() => show(false), [show]);
   /** De tv-gids gaat terug naar de weergave waar je vandaan kwam */
   const before = useRef<LiveView>('list');
   useEffect(() => { if (view !== 'guide') before.current = view; }, [view]);
   const change = (next: LiveView, folders = false) => {
     if (next === view) return;
-    place(folders);
+    show(folders);
     setLiveView(next);
   };
   const tap = () => { Haptics.selectionAsync().catch(() => {}); };
@@ -89,8 +79,15 @@ export default function LiveHome() {
   // Titel: vanuit grid naar de lijst met mappen, vanuit de tv-gids terug
   const back = () => { tap(); change(before.current, true); };
   const onTitle = () => (view === 'guide' ? back() : view === 'grid' ? (tap(), change('list', true)) : menu());
-  // Map gekozen: de balk schuift vanzelf dicht
-  const select = useCallback((next: string) => { Haptics.selectionAsync().catch(() => {}); setLiveFolder(next); show(false); }, [show]);
+  // Eerst komt je keuze wit op, dan schuift de balk vanzelf dicht
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(closing.current), []);
+  const select = useCallback((next: string) => {
+    Haptics.selectionAsync().catch(() => {});
+    setLiveFolder(next);
+    clearTimeout(closing.current);
+    closing.current = setTimeout(close, PICK_DELAY);
+  }, [close]);
   const move = useCallback(() => setMoving(true), []);
 
   const current = (epgID?: string) => (epgID ? nowAndNext(library.epg[epgID], now).now : undefined);
@@ -125,23 +122,18 @@ export default function LiveHome() {
       <Rise style={{ flex: 1 }}>
         {view === 'guide' ? empty ?? <Guide key={id} channels={channels} epg={library.epg} now={now} /> : (
           <View style={{ flex: 1, overflow: 'hidden' }}>
-            <Animated.View pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open}
-              style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: panel, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [-panel, 0] }) }] }}>
-              <FolderPanel groups={panelGroups} fixed={hasFavorites ? WITH_FAVORITES : BUTTONS} unit={UNIT} selected={id} onSelect={select} onMove={move} />
-            </Animated.View>
-            <Animated.View style={{ flex: 1, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, panel] }) }] }}>
-              <FadeIn key={`${view}-${id}`} distance={12} style={{ flex: 1, marginRight: narrow && (list || !!empty) ? panel : 0 }}>
+            <Animated.View style={{ flex: 1, transform: [{ translateX: shift }] }}>
+              <FadeIn key={`${view}-${id}`} distance={12} style={{ flex: 1 }}>
                 {empty ?? (list ? (
                   <FlatList
                     key="list"
                     data={channels}
-                    extraData={narrow}
                     keyExtractor={(c, i) => `${c.id}-${i}`}
                     getItemLayout={(_, index) => ({ length: LIST_ROW, offset: LIST_ROW * index, index })}
                     contentContainerStyle={{ paddingBottom: Theme.tabBarSpace }}
                     initialNumToRender={10}
                     windowSize={7}
-                    renderItem={({ item }) => <ChannelListRow channel={item} programme={current(item.epgID)} now={now} compact={narrow} />}
+                    renderItem={({ item }) => <ChannelListRow channel={item} programme={current(item.epgID)} now={now} />}
                   />
                 ) : (
                   <FlatList
@@ -161,6 +153,11 @@ export default function LiveHome() {
           </View>
         )}
       </Rise>
+      {view === 'guide' ? null : (
+        <SlidingPanel open={open} width={panel} progress={slide} onClose={close}>
+          <FolderPanel groups={panelGroups} fixed={hasFavorites ? WITH_FAVORITES : BUTTONS} unit={UNIT} selected={id} onSelect={select} onMove={move} />
+        </SlidingPanel>
+      )}
       <GlassMenu anchor={viewMenu} cover align="right" width={150} selected={view} onClose={() => setViewMenu(undefined)} onSelect={(v) => change(v as LiveView)} options={[
         { value: 'list', label: 'Lijst', icon: <ViewIcon view="list" size={16} /> },
         { value: 'grid', label: 'Grid', icon: <ViewIcon view="grid" size={16} /> },

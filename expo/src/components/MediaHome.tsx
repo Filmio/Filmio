@@ -26,6 +26,7 @@ import { cachedHome, saveHome } from '@/lib/homeCache';
 import { sortTitles } from '@/lib/sortTitles';
 import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt';
 import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
+import { panelWidth } from './FolderPanel';
 import { PosterMenu, usePosterMenu } from './PosterMenu';
 import { useTabActive, useTabsOnTop } from '@/lib/activeTab';
 import { Bouncy } from './motion';
@@ -324,7 +325,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
 
   // Paneel met alle mappen uit de playlist (de drie streepjes linksboven)
   const drawer = useRef(new Animated.Value(0)).current;
-  const drawerWidth = Math.min(300, width - 90);
+  const drawerWidth = panelWidth(width);
   const drawerShift = useMemo(() => Animated.multiply(drawer, drawerWidth), [drawer, drawerWidth]);
   const openFixedRef = useRef((_: FixedFolder) => {});
   openFixedRef.current = (id: FixedFolder) => {
