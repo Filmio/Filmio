@@ -16,7 +16,7 @@ on:
       runner:
         description: Soort bouwcomputer voor de controle (niet elke soort is altijd vrij)
         type: choice
-        options: [macos-26-intel, macos-26]
+        options: [macos-26-intel, macos-26, macos-15]
         default: macos-26-intel
   # Alleen op verzoek van de gebruiker: een nieuw nummer in flarestore.txt start de bouw, een gewone push niet
   push:
