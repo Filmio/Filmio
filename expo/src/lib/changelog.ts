@@ -26,6 +26,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.49.1', date: '2026-12-23', title: "A calmer folder panel",
+    intro: "The chosen folder no longer has a block around it, and the title on Live no longer takes you away from the grid or the TV guide.",
+    improved: [
+      { title: "No block around the chosen folder", text: "In the panel on Live, Films and Series the glass block around the chosen folder is gone. You recognise the folder you have open by its bold white letters." },
+      { title: "The title in the grid and TV guide does nothing", text: "Tapping the folder name at the top of the grid or the TV guide on Live used to take you to another view. Now nothing happens. In the grid you choose a folder with the three lines at the top left, and in the TV guide you first go back with the arrow. The folder you choose applies to the list, the grid and the TV guide." },
+    ],
+  },
+  {
     version: '1.49.0', date: '2026-12-23', title: "Live TV recovers by itself",
     intro: "Channels open with less waiting, and a channel that drops out comes back without you doing anything.",
     added: [

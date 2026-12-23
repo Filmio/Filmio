@@ -58,8 +58,8 @@ export function RoundButton({ onPress, label, children }: { onPress(anchor: Menu
 }
 
 /** Kop: links de drie streepjes voor de mappen, in het midden de map, rechts zoeken en de weergave. */
-export function LiveHeader({ title, chevron, open, view, right, onMenu, onBack, onTitle, onSearch, onView }: {
-  title: string; /** Pijltje achter de titel: tikken gaat naar de lijst met mappen */ chevron?: boolean; open?: boolean; view?: LiveView; right?: ReactNode;
+export function LiveHeader({ title, open, view, right, onMenu, onBack, onTitle, onSearch, onView }: {
+  title: string; open?: boolean; view?: LiveView; right?: ReactNode;
   onMenu?(): void; /** In plaats van de drie streepjes: terug */ onBack?(): void; onTitle?(): void; onSearch?(): void; onView?(anchor: MenuAnchor): void;
 }) {
   const insets = useSafeAreaInsets();
@@ -82,7 +82,6 @@ export function LiveHeader({ title, chevron, open, view, right, onMenu, onBack, 
           <Pressable disabled={!onTitle} hitSlop={12} accessibilityRole={onTitle ? 'button' : 'header'} accessibilityLabel={onTitle ? `${title}, ${onBack ? 'terug' : 'mappen'}` : title} onPress={onTitle}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.6 : 1, maxWidth: '100%' })}>
             <Text numberOfLines={1} style={{ color: '#fff', fontSize: 20, fontWeight: '600', flexShrink: 1 }}>{title}</Text>
-            {chevron ? <Ionicons name="chevron-down" size={16} color="rgba(255,255,255,0.65)" /> : null}
           </Pressable>
         </View>
         <View style={{ width: 90, alignItems: 'flex-end' }}>

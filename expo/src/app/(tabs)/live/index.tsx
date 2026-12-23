@@ -81,9 +81,8 @@ export default function LiveHome() {
   };
   const tap = () => { Haptics.selectionAsync().catch(() => {}); };
   const menu = () => { tap(); show(!open); };
-  // Titel: vanuit grid naar de lijst met mappen, vanuit de tv-gids terug
+  // De terugknop van de tv-gids
   const back = () => { tap(); change(before.current, true); };
-  const onTitle = () => (view === 'guide' ? back() : view === 'grid' ? (tap(), change('list', true)) : menu());
   // Eerst licht je keuze op, dan schuift de balk vanzelf dicht
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(closing.current), []);
@@ -122,7 +121,7 @@ export default function LiveHome() {
 
   return (
     <LiveScreen>
-      <LiveHeader title={title} chevron={view === 'grid'} open={open} onMenu={view === 'guide' ? undefined : menu} onBack={view === 'guide' ? back : undefined} onTitle={onTitle}
+      <LiveHeader title={title} open={open} onMenu={view === 'guide' ? undefined : menu} onBack={view === 'guide' ? back : undefined} onTitle={view === 'list' ? menu : undefined}
         view={view} onSearch={() => router.push('/live/search')} onView={setViewMenu} />
       <Rise style={{ flex: 1 }}>
         {view === 'guide' ? empty ?? <Guide key={id} channels={channels} epg={library.epg} now={now} /> : (

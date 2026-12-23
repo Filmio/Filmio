@@ -21,7 +21,7 @@ type Item =
 /** Vaste hoogtes, zodat de lijst meteen bij de geopende map kan beginnen */
 const HEIGHT = { fixed: 52, folder: 68, line: 17, title: 50 } as const;
 
-/** Doorzichtig glas voor de gekozen map en de geopende knop */
+/** Doorzichtig glas voor de knop zolang de mappen open zijn */
 const PLATE = { backgroundColor: 'rgba(255,255,255,0.17)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.32)' } as const;
 
 /** De drie streepjes linksboven; met een glazen vlak zolang de mappen open zijn. */
@@ -151,20 +151,12 @@ const PanelRow = memo(function PanelRow({ id, name, icon, count, height, selecte
   id: string; name: string; icon?: IconName; count?: string; height: number; selected: boolean; onSelect(id: string): void;
   folder?: MediaFolder; onHold?(folder: MediaFolder, e: GestureResponderEvent): void;
 }) {
-  // De geopende map komt als glazen vlak op
-  const pop = useRef(new Animated.Value(selected ? 1 : 0)).current;
-  useEffect(() => {
-    if (selected) Animated.spring(pop, { toValue: 1, speed: 20, bounciness: reduceMotion() ? 0 : 9, useNativeDriver: true }).start();
-    else Animated.timing(pop, { toValue: 0, duration: 130, useNativeDriver: true }).start();
-  }, [selected, pop]);
-  const scale = useMemo(() => pop.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] }), [pop]);
-  const opacity = useMemo(() => pop.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), [pop]);
-  const color = selected ? '#fff' : 'rgba(255,255,255,0.78)';
+  // De geopende map: alleen wit en vet, zonder vlak eromheen
+  const color = selected ? '#fff' : 'rgba(255,255,255,0.7)';
   return (
     <Pressable onPress={() => onSelect(id)} onLongPress={folder && onHold ? (e) => onHold(folder, e) : undefined} delayLongPress={350}
       accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={count === undefined ? name : `${name}, ${count}`} accessibilityHint={folder ? 'Houd ingedrukt om te bewerken' : undefined}
       style={({ pressed }) => ({ height, paddingVertical: 3, paddingHorizontal: 7, opacity: pressed && !selected ? 0.55 : 1 })}>
-      <Animated.View pointerEvents="none" style={[PLATE, { position: 'absolute', top: 3, bottom: 3, left: 7, right: 7, borderRadius: 16, opacity, transform: [{ scale }] }]} />
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 9 }}>
         {icon ? <Ionicons name={icon} size={19} color={color} /> : null}
         <View style={{ flex: 1 }}>
