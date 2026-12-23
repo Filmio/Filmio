@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { type SFSymbol, SymbolView } from 'expo-symbols';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { type HoldLevels, HoldMenu } from '@/components/HoldMenu';
@@ -11,7 +11,8 @@ import type { Channel } from '@/lib/types';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { channelSources } from './sources';
 
-const icon = (name: keyof typeof MaterialCommunityIcons.glyphMap) => <MaterialCommunityIcons name={name} size={21} color="#fff" />;
+/** De dunne pictogrammen van iOS zelf; buiten iOS een vergelijkbare */
+const icon = (name: SFSymbol, other: keyof typeof Ionicons.glyphMap) => <SymbolView name={name} size={20} weight="regular" tintColor="#fff" resizeMode="scaleAspectFit" fallback={<Ionicons name={other} size={19} color="#fff" />} />;
 /** iOS opent niets boven een venster dat nog sluit */
 const CLOSING = 400;
 
@@ -43,17 +44,17 @@ export function ChannelMenu({ anchor, channel, now, preview, shrink, onClose }: 
 
   const levels: HoldLevels = {
     main: { options: [
-      { id: 'favorite', label: favorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten', icon: <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={21} color="#fff" />, onPress: () => { onClose(); toggleFavorite(channel.id); } },
-      { id: 'guide', label: 'TV-gids', icon: icon('calendar-month-outline'), onPress: () => setGuide(true) },
-      { id: 'sources', label: 'Andere bronnen', icon: icon('access-point'), disabled: !!sources && sources.length < 2, to: 'sources' },
-      { id: 'edit', label: 'Bewerken', icon: icon('tune-variant'), onPress: () => after(() => askName(channel)) },
+      { id: 'favorite', label: favorite ? 'Verwijderen\nuit favorieten' : 'Toevoegen\naan favorieten', tall: true, icon: icon(favorite ? 'heart.fill' : 'heart', favorite ? 'heart' : 'heart-outline'), onPress: () => { onClose(); toggleFavorite(channel.id); } },
+      { id: 'guide', label: 'TV-gids', icon: icon('calendar', 'calendar-outline'), onPress: () => setGuide(true) },
+      { id: 'sources', label: 'Andere bronnen', icon: icon('antenna.radiowaves.left.and.right', 'radio-outline'), disabled: !!sources && sources.length < 2, to: 'sources' },
+      { id: 'edit', label: 'Bewerken', icon: icon('slider.horizontal.3', 'options-outline'), onPress: () => after(() => askName(channel)) },
     ] },
-    sources: { title: 'Andere bronnen', icon: icon('access-point'), options: (sources ?? []).map((s) => ({
-      id: s.id, label: s.label, note: s.note, icon: icon('television'), checked: s.id === channel.id, onPress: () => after(() => playChannel(s.channel)),
+    sources: { title: 'Andere bronnen', icon: icon('antenna.radiowaves.left.and.right', 'radio-outline'), options: (sources ?? []).map((s) => ({
+      id: s.id, label: s.label, note: s.note, icon: icon('tv', 'tv-outline'), checked: s.id === channel.id, onPress: () => after(() => playChannel(s.channel)),
     })) },
   };
   return (
-    <HoldMenu anchor={anchor} preview={preview} shrink={shrink} levels={levels} onClose={onClose}
+    <HoldMenu anchor={anchor} preview={preview} look="glass" shrink={shrink} levels={levels} onClose={onClose}
       cover={guide ? <ChannelGuide channel={channel} name={channel.name} now={now} onClose={onClose} onWatch={() => setTimeout(() => playChannel(channel), CLOSING + 250)} onReplay={(r) => setTimeout(() => play(r), CLOSING + 250)} /> : undefined} />
   );
 }

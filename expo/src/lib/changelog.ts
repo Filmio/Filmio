@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.50.1', date: '2026-12-23', title: "Glass menu for channels",
+    intro: "The menu that opens when you hold a channel is now narrower and made of clear glass.",
+    improved: [
+      { title: "A lighter channel menu", text: "The menu when you hold a channel on Live was dark and wide. It is now slim, with more space between the choices, thin icons and see-through glass, so the page behind it stays visible. The choices themselves are the same." },
+    ],
+  },
+  {
     version: '1.50.0', date: '2026-12-23', title: "Hold a channel, and watch it back",
     intro: "Hold a channel on Live and a menu opens with its TV guide, other sources, your favorites and the option to change its name. If your provider keeps broadcasts, you can now watch them back.",
     added: [
