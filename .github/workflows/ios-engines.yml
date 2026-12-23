@@ -16,8 +16,8 @@ on:
       runner:
         description: Soort bouwcomputer voor de controle (niet elke soort is altijd vrij)
         type: choice
-        options: [macos-26-intel, macos-26, macos-15]
-        default: macos-26-intel
+        options: ['', macos-26-intel, macos-26, macos-15]
+        default: ''
   # Alleen op verzoek van de gebruiker: een nieuw nummer in flarestore.txt start de bouw, een gewone push niet
   push:
     branches: [engines]
@@ -38,9 +38,10 @@ env:
 jobs:
   spelers:
     name: Spelers controleren
-    # Allebei geslaagd op 22 december; alleen nog draaien als je de test zelf start
-    if: github.event_name == 'workflow_dispatch' && !inputs.run
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    # Gaat altijd voor het bouwen: werkt een speler niet, dan komt er geen app
+    if: ${{ !inputs.run }}
+    # Elke soort is schaars: bij elke nieuwe poging de andere proberen (zie opnieuw.yml)
+    runs-on: ${{ inputs.runner || (contains(fromJSON('["2","4","6","8","10","12","14","16","18","20","22","24"]'), format('{0}', github.run_attempt)) && 'macos-26' || 'macos-26-intel') }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -89,6 +90,7 @@ jobs:
     name: App bouwen
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    needs: [spelers]
     if: ${{ !inputs.run && !inputs.test }}
     strategy:
       fail-fast: false
@@ -192,7 +194,7 @@ jobs:
   klaarzetten:
     name: Klaarzetten
     needs: [app]
-    if: ${{ !cancelled() && !inputs.test }}
+    if: ${{ !cancelled() && !inputs.test && (inputs.run || needs.app.result != 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -209,6 +211,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Stopte de app in de simulator, dan niet klaarzetten. Was er alleen geen Mac vrij, dan telt dat niet
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/${{ inputs.run || github.run_id }}/jobs?filter=latest&per_page=50" -q '.jobs[] | select(.name | startswith("App bouwen")) | .steps[]? | select(.name == "Starten in de simulator") | .conclusion' | tee /tmp/start.txt
+          ! grep -q failure /tmp/start.txt || { echo "::error::De app stopte in de simulator"; exit 1; }
           # Eén geslaagde bouw is genoeg
           IPA=$(find /tmp/uit -name '*.ipa' | sort | tail -1)
           [ -n "$IPA" ] || { echo "::error::Er is geen gebouwde app"; exit 1; }

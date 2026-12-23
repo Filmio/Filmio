@@ -26,6 +26,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.59.0', date: '2026-12-23', title: "Better live TV in the Watchtivo app",
+    intro: "Both players in the Watchtivo app itself, the one you install through FlareStore, handle live TV better. In Expo Go nothing changes.",
+    improved: [
+      { title: "Channels start faster", text: "A channel starts as soon as there is a second of picture, instead of waiting for a large reserve. That reserve then grows while you watch, so short dips in your connection are less noticeable." },
+      { title: "Switching channels", text: "The previous channel is closed completely before the next one opens. That prevents errors with providers that allow only one connection at a time." },
+      { title: "The right audio language at once", text: "The players choose your preferred audio language when opening, so the picture no longer has to reload for it." },
+      { title: "Network buffer in AetherEngine", text: "The choice \"Netwerkbuffer\" in the player now also works with AetherEngine." },
+    ],
+    fixed: [
+      { title: "Channels that froze", text: "If the connection to a channel dropped, the picture could stay frozen without a message. The players now notice this and reconnect by themselves." },
+    ],
+  },
+  {
     version: '1.58.2', date: '2026-12-23', title: "One source plays right away",
     intro: "No more window to choose a source when there is nothing to choose.",
     fixed: [

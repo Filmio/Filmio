@@ -15,3 +15,4 @@
 - **De eigen app voor FlareStore alleen bouwen als de gebruiker erom vraagt.** Een gewone wijziging gaat alleen naar `main` (Expo).
   Bouwen: `main` samenvoegen in de branch `engines`, daar het versienummer in `flarestore.txt` zetten en pushen; alleen een wijziging
   van dat bestand start de bouw. Daarna zet GitHub zelf de release klaar en werkt hij `flarestore.json` op `main` bij (de repository in FlareStore).
+  Eerst worden de spelers gecontroleerd; pas daarna wordt de app gebouwd. Is er geen Mac vrij, dan start `opnieuw.yml` (op `main`) de bouw vanzelf opnieuw.
