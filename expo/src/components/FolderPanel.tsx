@@ -6,34 +6,46 @@ import { askFolderName, FOLDER_MENU } from '@/components/folderMenu';
 import { reduceMotion } from '@/components/motion';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
-import { GlassMenu, type MenuAnchor } from '@/components/ui';
-import { type LiveFolder, type LiveGroup, renameFolder, setFolderHidden } from '@/lib/live';
+import { Glass, GlassMenu, type MenuAnchor } from '@/components/ui';
+import { type MediaFolder, type MediaGroup, renameFolder, setFolderHidden } from '@/lib/live';
 
 type IconName = keyof typeof Ionicons.glyphMap;
+export interface PanelButton { key: string; name: string; icon: IconName }
 type Item =
-  | { type: 'fixed'; key: string; name: string; icon: IconName }
-  | { type: 'folder'; key: string; folder: LiveFolder }
+  | ({ type: 'fixed' } & PanelButton)
+  | { type: 'folder'; key: string; folder: MediaFolder }
   | { type: 'line'; key: string }
   | { type: 'title'; key: string; name: string };
 /** Vaste hoogtes, zodat de lijst meteen bij de geopende map kan beginnen */
-const HEIGHT = { fixed: 48, folder: 60, line: 17, title: 46 } as const;
+const HEIGHT = { fixed: 52, folder: 68, line: 17, title: 50 } as const;
 
-/** Mappen links van de zenders. De achtergrond van de pagina loopt eronder door. */
-export const FolderPanel = memo(function FolderPanel({ groups, favorites, selected, onSelect, onMove }: {
-  groups: LiveGroup[]; favorites: boolean; selected: string; onSelect(id: string): void; onMove(): void;
+/** De drie streepjes linksboven; wit zolang de mappen open zijn. */
+export function FolderButton({ open, onPress }: { open: boolean; onPress(): void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={open ? 'Mappen sluiten' : 'Mappen openen'} accessibilityState={{ expanded: open }} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+      <Glass style={{ width: 46, height: 44, padding: open ? 4 : 0 }}>
+        <View style={{ flex: 1, alignSelf: 'stretch', borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: open ? '#fff' : 'transparent' }}>
+          <Ionicons name="menu" size={26} color={open ? '#111' : '#fff'} />
+        </View>
+      </Glass>
+    </Pressable>
+  );
+}
+
+/** Balk met mappen aan de linkerkant, voor Films, Series en Live. De achtergrond van de pagina loopt eronder door. */
+export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, selected, onSelect, onMove }: {
+  groups: MediaGroup[]; /** Vaste knoppen boven de mappen */ fixed: PanelButton[]; /** Wat er in de mappen zit: enkelvoud en meervoud */ unit: readonly [string, string]; selected: string; onSelect(id: string): void; onMove(): void;
 }) {
-  const [menu, setMenu] = useState<{ anchor: MenuAnchor; folder: LiveFolder }>();
+  const [menu, setMenu] = useState<{ anchor: MenuAnchor; folder: MediaFolder }>();
   const list = useRef<FlatList<Item>>(null);
   const items = useMemo<Item[]>(() => [
-    ...(favorites ? [{ type: 'fixed' as const, key: 'favorites', name: 'Favorieten', icon: 'heart' as const }] : []),
-    { type: 'fixed', key: 'recent', name: 'Recent bekeken', icon: 'time' },
-    { type: 'fixed', key: 'added', name: 'Toegevoegd', icon: 'sparkles' },
+    ...fixed.map((b) => ({ type: 'fixed' as const, ...b })),
     { type: 'line', key: 'line' },
     ...groups.flatMap((g, i) => [
       ...(i ? [{ type: 'title' as const, key: `title-${g.playlistID}`, name: g.name }] : []),
       ...g.folders.filter((f) => !f.hidden).map((folder) => ({ type: 'folder' as const, key: folder.key, folder })),
     ]),
-  ], [groups, favorites]);
+  ], [groups, fixed]);
   const offsets = useMemo(() => { let y = 6; return items.map((i) => { const at = y; y += HEIGHT[i.type]; return at; }); }, [items]);
   const hiddenOnly = !items.some((i) => i.type === 'folder') && groups.some((g) => g.folders.length);
 
@@ -47,7 +59,7 @@ export const FolderPanel = memo(function FolderPanel({ groups, favorites, select
   }, [items, offsets, selected]);
   const pick = useCallback((id: string) => { shown.current = id; onSelect(id); }, [onSelect]);
 
-  const hold = useCallback((folder: LiveFolder, e: GestureResponderEvent) => {
+  const hold = useCallback((folder: MediaFolder, e: GestureResponderEvent) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     setMenu({ folder, anchor: { x: 24, y: e.nativeEvent.pageY, width: 0, height: 8 } });
   }, []);
@@ -75,15 +87,15 @@ export const FolderPanel = memo(function FolderPanel({ groups, favorites, select
         contentContainerStyle={{ paddingTop: 6, paddingBottom: Theme.tabBarSpace }}
         ListFooterComponent={hiddenOnly ? (
           <Pressable onPress={onMove} style={{ padding: 16 }}>
-            <Text style={{ color: Theme.secondaryText, fontSize: 13 }}>Alle mappen zijn verborgen.</Text>
-            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600', marginTop: 6 }}>Mappen tonen</Text>
+            <Text style={{ color: Theme.secondaryText, fontSize: 15 }}>Alle mappen zijn verborgen.</Text>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600', marginTop: 6 }}>Mappen tonen</Text>
           </Pressable>
         ) : undefined}
         renderItem={({ item }) => {
           if (item.type === 'line') return <View style={{ height: HEIGHT.line, justifyContent: 'center', paddingHorizontal: 16 }}><View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.2)' }} /></View>;
-          if (item.type === 'title') return <Text numberOfLines={1} style={{ height: HEIGHT.title, paddingTop: 20, paddingHorizontal: 16, color: '#fff', fontSize: 15, fontWeight: '700' }}>{item.name}</Text>;
+          if (item.type === 'title') return <Text numberOfLines={1} style={{ height: HEIGHT.title, paddingTop: 20, paddingHorizontal: 16, color: '#fff', fontSize: 17, fontWeight: '700' }}>{item.name}</Text>;
           if (item.type === 'fixed') return <PanelRow id={item.key} name={item.name} icon={item.icon} height={HEIGHT.fixed} selected={selected === item.key} onSelect={pick} />;
-          return <PanelRow id={item.key} name={item.folder.name} count={item.folder.channels.length} height={HEIGHT.folder} selected={selected === item.key} onSelect={pick} folder={item.folder} onHold={hold} />;
+          return <PanelRow id={item.key} name={item.folder.name} count={`${item.folder.count} ${unit[item.folder.count === 1 ? 0 : 1]}`} height={HEIGHT.folder} selected={selected === item.key} onSelect={pick} folder={item.folder} onHold={hold} />;
         }}
       />
       <GlassMenu anchor={menu?.anchor} title="Bewerken" onClose={() => setMenu(undefined)} onSelect={choose} options={FOLDER_MENU} />
@@ -92,8 +104,8 @@ export const FolderPanel = memo(function FolderPanel({ groups, favorites, select
 });
 
 const PanelRow = memo(function PanelRow({ id, name, icon, count, height, selected, onSelect, folder, onHold }: {
-  id: string; name: string; icon?: IconName; count?: number; height: number; selected: boolean; onSelect(id: string): void;
-  folder?: LiveFolder; onHold?(folder: LiveFolder, e: GestureResponderEvent): void;
+  id: string; name: string; icon?: IconName; count?: string; height: number; selected: boolean; onSelect(id: string): void;
+  folder?: MediaFolder; onHold?(folder: MediaFolder, e: GestureResponderEvent): void;
 }) {
   // De geopende map komt als wit vlak op
   const pop = useRef(new Animated.Value(selected ? 1 : 0)).current;
@@ -106,14 +118,14 @@ const PanelRow = memo(function PanelRow({ id, name, icon, count, height, selecte
   const color = selected ? '#111' : 'rgba(255,255,255,0.78)';
   return (
     <Pressable onPress={() => onSelect(id)} onLongPress={folder && onHold ? (e) => onHold(folder, e) : undefined} delayLongPress={350}
-      accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={count === undefined ? name : `${name}, ${count} zenders`} accessibilityHint={folder ? 'Houd ingedrukt om te bewerken' : undefined}
+      accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={count === undefined ? name : `${name}, ${count}`} accessibilityHint={folder ? 'Houd ingedrukt om te bewerken' : undefined}
       style={({ pressed }) => ({ height, paddingVertical: 3, paddingHorizontal: 7, opacity: pressed && !selected ? 0.55 : 1 })}>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 3, bottom: 3, left: 7, right: 7, borderRadius: 16, backgroundColor: '#fff', opacity, transform: [{ scale }] }} />
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 9 }}>
-        {icon ? <Ionicons name={icon} size={16} color={color} /> : null}
+        {icon ? <Ionicons name={icon} size={19} color={color} /> : null}
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={2} style={{ color, fontSize: 14, lineHeight: 17, fontWeight: selected ? '700' : '500' }}>{name}</Text>
-          {count === undefined ? null : <Text numberOfLines={1} style={{ color: selected ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.48)', fontSize: 11.5, lineHeight: 15 }}>{count} {count === 1 ? 'zender' : 'zenders'}</Text>}
+          <Text numberOfLines={2} style={{ color, fontSize: 17, lineHeight: 20, fontWeight: selected ? '700' : '500' }}>{name}</Text>
+          {count === undefined ? null : <Text numberOfLines={1} style={{ color: selected ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.48)', fontSize: 13.5, lineHeight: 17 }}>{count}</Text>}
         </View>
       </View>
     </Pressable>

@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.47.1', date: '2026-12-23', title: "The same folder panel everywhere",
+    intro: "Films and Series now have the same folder panel as Live. On Live the folders close by themselves and all text is larger.",
+    improved: [
+      { title: "New folder panel on Films and Series", text: "Tap the three lines at the top left of Films or Series and you see the same panel as on Live. Every folder shows how many films or series it holds, your choice pops up in white and the background of the page continues behind it. The panel is just as wide as before. Holding a folder to rename, move or hide it still works." },
+      { title: "Folders close by themselves", text: "Tap a folder on Live and the panel on the left slides away, so the channels immediately get the full width of the screen. Tap the three lines to open the folders again." },
+      { title: "Choose a folder in Grid too", text: "In Grid the three lines now open the folders right there. After you choose one, you stay in Grid. Tapping the name of the folder at the top still takes you to the list." },
+      { title: "Back from TV-gids", text: "The TV-gids has a back button instead of the three lines. It takes you back to the list or Grid, wherever you came from, with the folders open so you can choose another one." },
+      { title: "Larger text", text: "The names of folders, channels and programmes are larger in the list, in Grid and in the TV-gids, so they are easier to read." },
+    ],
+  },
+  {
     version: '1.47.0', date: '2026-12-23', title: "Live in a new look",
     intro: "Folders and channels are now next to each other on one page, so you no longer have to go back and forth.",
     added: [

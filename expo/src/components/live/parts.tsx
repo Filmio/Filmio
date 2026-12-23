@@ -4,6 +4,7 @@ import { memo, type ReactNode, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FolderButton } from '@/components/FolderPanel';
 import { BlurredBackdrop } from '@/components/MediaHome';
 import { useAmbientURL } from '@/components/settingsUI';
 import { Bouncy } from '@/components/motion';
@@ -57,9 +58,9 @@ export function RoundButton({ onPress, label, children }: { onPress(anchor: Menu
 }
 
 /** Kop: links de drie streepjes voor de mappen, in het midden de map, rechts zoeken en de weergave. */
-export function LiveHeader({ title, chevron, open, view, right, onMenu, onTitle, onSearch, onView }: {
+export function LiveHeader({ title, chevron, open, view, right, onMenu, onBack, onTitle, onSearch, onView }: {
   title: string; /** Pijltje achter de titel: tikken gaat naar de lijst met mappen */ chevron?: boolean; open?: boolean; view?: LiveView; right?: ReactNode;
-  onMenu?(): void; onTitle?(): void; onSearch?(): void; onView?(anchor: MenuAnchor): void;
+  onMenu?(): void; /** In plaats van de drie streepjes: terug */ onBack?(): void; onTitle?(): void; onSearch?(): void; onView?(anchor: MenuAnchor): void;
 }) {
   const insets = useSafeAreaInsets();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,19 +72,15 @@ export function LiveHeader({ title, chevron, open, view, right, onMenu, onTitle,
         {/* Even breed als de knoppen rechts, zodat de titel echt in het midden staat */}
         <View style={{ width: 90 }}>
           {onMenu ? (
-            <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel={open ? 'Mappen sluiten' : 'Mappen openen'} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
-              <Glass style={{ width: 46, height: 44, padding: open ? 4 : 0 }}>
-                <View style={{ flex: 1, alignSelf: 'stretch', borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: open ? '#fff' : 'transparent' }}>
-                  <Ionicons name="menu" size={26} color={open ? '#111' : '#fff'} />
-                </View>
-              </Glass>
-            </Pressable>
+            <FolderButton open={!!open} onPress={onMenu} />
+          ) : onBack ? (
+            <View style={{ alignSelf: 'flex-start' }}><RoundButton label="Terug" onPress={onBack}><Ionicons name="chevron-back" size={25} color="#fff" style={{ marginLeft: -3 }} /></RoundButton></View>
           ) : null}
         </View>
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Pressable disabled={!onTitle} hitSlop={12} accessibilityRole={onTitle ? 'button' : 'header'} accessibilityLabel={onTitle ? `${title}, mappen` : title} onPress={onTitle}
+          <Pressable disabled={!onTitle} hitSlop={12} accessibilityRole={onTitle ? 'button' : 'header'} accessibilityLabel={onTitle ? `${title}, ${onBack ? 'terug' : 'mappen'}` : title} onPress={onTitle}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.6 : 1, maxWidth: '100%' })}>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, fontWeight: '600', flexShrink: 1 }}>{title}</Text>
+            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 20, fontWeight: '600', flexShrink: 1 }}>{title}</Text>
             {chevron ? <Ionicons name="chevron-down" size={16} color="rgba(255,255,255,0.65)" /> : null}
           </Pressable>
         </View>
@@ -168,31 +165,31 @@ function Bar({ value, height }: { value: number; height: number }) {
   );
 }
 
-export const LIST_ROW = 78;
+export const LIST_ROW = 90;
 
 /** Zender in de lijst: het programma van nu groot, met daaronder zender, tijd en hoever het is. */
-export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now }: { channel: Channel; programme?: Programme; now: number }) {
+export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now, compact }: { channel: Channel; programme?: Programme; now: number; /** Smal naast de mappen: zonder tijd */ compact?: boolean }) {
   const hold = useHoldFavorite(channel.id);
   const { hideChannelNames } = usePrefs();
   const nameless = hideChannelNames && !!channel.logoURL;
   return (
     <Pressable onPress={() => playChannel(channel)} onLongPress={hold} accessibilityHint="Houd ingedrukt voor favoriet" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`}
       style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: 'rgba(255,255,255,0.07)' }]}>
-      <ChannelLogo url={channel.logoURL} name={channel.name} width={52} height={40} />
+      <ChannelLogo url={channel.logoURL} name={channel.name} width={58} height={44} />
       <View style={styles.listText}>
         {programme ? (
           <>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 16, lineHeight: 21, fontWeight: '600' }}>{programme.title}</Text>
+            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18.5, lineHeight: 24, fontWeight: '600' }}>{programme.title}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {nameless ? null : <ChannelName channel={channel} size={12.5} line={17} dim style={{ flexShrink: 1 }} />}
-              <Text numberOfLines={1} style={styles.time}>{timeRange(programme)}</Text>
+              {nameless ? null : <ChannelName channel={channel} size={15} line={20} dim style={{ flexShrink: 1 }} />}
+              {compact && !nameless ? null : <Text numberOfLines={1} style={styles.time}>{timeRange(programme)}</Text>}
             </View>
             <View style={{ marginTop: 6 }}><Bar value={elapsed(programme, now)} height={3} /></View>
           </>
         ) : (
           <>
-            {nameless ? null : <ChannelName channel={channel} size={16} line={21} />}
-            <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12.5, lineHeight: 17 }}>Geen programma-informatie</Text>
+            {nameless ? null : <ChannelName channel={channel} size={18.5} line={24} />}
+            <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.45)', fontSize: 15, lineHeight: 20 }}>Geen programma-informatie</Text>
           </>
         )}
       </View>
@@ -206,13 +203,13 @@ export const ChannelGridCard = memo(function ChannelGridCard({ channel, programm
   const hold = useHoldFavorite(channel.id);
   const { hideChannelNames } = usePrefs();
   return (
-    <Bouncy onPress={() => playChannel(channel)} onLongPress={hold} accessibilityHint="Houd ingedrukt voor favoriet" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`} style={{ width, height: 183 }}>
+    <Bouncy onPress={() => playChannel(channel)} onLongPress={hold} accessibilityHint="Houd ingedrukt voor favoriet" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`} style={{ width, height: 188 }}>
       <View style={{ height: 123, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
         <ChannelLogo url={channel.logoURL} name={channel.name} width={104} height={62} />
         {programme ? <View style={{ position: 'absolute', left: 8, right: 8, bottom: 7 }}><Bar value={elapsed(programme, now)} height={4} /></View> : null}
       </View>
-      {hideChannelNames && channel.logoURL ? <View style={{ height: 8 }} /> : <ChannelName channel={channel} size={17} line={22} style={{ marginTop: 8 }} />}
-      <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13.5, lineHeight: 18 }}>{programme?.title ?? ' '}</Text>
+      {hideChannelNames && channel.logoURL ? <View style={{ height: 8 }} /> : <ChannelName channel={channel} size={18.5} line={24} style={{ marginTop: 8 }} />}
+      <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.5)', fontSize: 15, lineHeight: 20 }}>{programme?.title ?? ' '}</Text>
     </Bouncy>
   );
 });
@@ -231,5 +228,5 @@ const styles = StyleSheet.create({
   half: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
   listRow: { height: LIST_ROW, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 },
   listText: { flex: 1, height: LIST_ROW, justifyContent: 'center', paddingRight: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.13)' },
-  time: { color: 'rgba(255,255,255,0.5)', fontSize: 12.5, lineHeight: 17, fontVariant: ['tabular-nums'] },
+  time: { color: 'rgba(255,255,255,0.5)', fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
 });

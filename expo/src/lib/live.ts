@@ -20,7 +20,7 @@ export interface LiveState {
   folder?: string;
 }
 
-export interface LiveFolder {
+interface LiveFolder {
   key: string;
   name: string;
   /** Naam zoals de playlist hem geeft */

@@ -9,12 +9,12 @@ import type { Channel, Programme } from '@/lib/types';
 import { ChannelLogo, clock, timeRange } from './parts';
 
 const HALF_HOUR = 30 * 60_000;
-const SLOT = 102; // breedte van een half uur
+const SLOT = 116; // breedte van een half uur
 const PX = SLOT / HALF_HOUR;
 const HOURS = 20;
 const TRACK = HOURS * 2 * SLOT;
-const ROW = 80;
-const CELL = 72;
+const ROW = 86;
+const CELL = 78;
 /** Links van deze lijn staat het logo; programma's schuiven eronder door. */
 const CLIP = 87;
 const FIRST = 95;
@@ -112,7 +112,7 @@ const GuideRow = memo(function GuideRow({ channel, programmes, now, origin, widt
                     // De tekst van lange programma's blijft in beeld als het begin al voorbij is
                     <Animated.View style={[styles.text, { width: w - 14 }, wide ? { transform: [{ translateX: scrollX.interpolate({ inputRange: [left, left + w - 120], outputRange: [0, w - 120], extrapolate: 'clamp' }) }] } : null]}>
                       {current ? <Text numberOfLines={1} style={styles.small}>{channel.name}</Text> : null}
-                      <Text numberOfLines={1} style={{ color: '#fff', fontSize: 14, lineHeight: 18, fontWeight: current ? '600' : '400' }}>{p.title}</Text>
+                      <Text numberOfLines={1} style={{ color: '#fff', fontSize: 16, lineHeight: 20, fontWeight: current ? '600' : '400' }}>{p.title}</Text>
                       <Text numberOfLines={1} style={styles.small}>{timeRange(p)}</Text>
                     </Animated.View>
                   ) : null}
@@ -121,7 +121,7 @@ const GuideRow = memo(function GuideRow({ channel, programmes, now, origin, widt
             }) : (
               <View style={[styles.block, { left: 0, width: TRACK, backgroundColor: 'rgba(255,255,255,0.06)' }]}>
                 <Animated.View style={[styles.text, { width: width - FIRST - 24, transform: [{ translateX: scrollX }] }]}>
-                  <Text numberOfLines={1} style={{ color: '#fff', fontSize: 14, lineHeight: 18 }}>{channel.name}</Text>
+                  <Text numberOfLines={1} style={{ color: '#fff', fontSize: 16, lineHeight: 20 }}>{channel.name}</Text>
                   <Text numberOfLines={1} style={styles.small}>Geen programma-informatie</Text>
                 </Animated.View>
               </View>
@@ -137,8 +137,8 @@ const GuideRow = memo(function GuideRow({ channel, programmes, now, origin, widt
 });
 
 const styles = StyleSheet.create({
-  hour: { top: 4, color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  hour: { top: 4, color: 'rgba(255,255,255,0.92)', fontSize: 15.5, fontWeight: '600', fontVariant: ['tabular-nums'] },
   block: { position: 'absolute', top: 0, height: CELL, borderRadius: 7, overflow: 'hidden' },
   text: { position: 'absolute', left: 8, bottom: 9 },
-  small: { color: 'rgba(255,255,255,0.5)', fontSize: 12.5, lineHeight: 17, fontVariant: ['tabular-nums'] },
+  small: { color: 'rgba(255,255,255,0.5)', fontSize: 14, lineHeight: 18, fontVariant: ['tabular-nums'] },
 });
