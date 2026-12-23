@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Text } from '@/components/Text';
 import { setPrefs, usePrefs } from '@/lib/prefs';
-import { isFinished, type PosterItem } from '@/lib/types';
+import { isFinished, type PosterItem, type WatchProgress } from '@/lib/types';
 import { stash, subjectAvailable } from '@/lib/utils';
 import { useLibrary, useSettings, useUserData } from '@/state/AppState';
 import { type HoldLevels, HoldMenu } from './HoldMenu';
@@ -17,15 +17,12 @@ const icon = (name: keyof typeof Ionicons.glyphMap) => <Ionicons name={name} siz
 /**
  * Menu als je een poster ingedrukt houdt: de poster licht op, de rest van de pagina wordt donker.
  */
-export function PosterMenu({ anchor, item, poster, onPlay, resuming, noLayout, onClose }: {
+export function PosterMenu({ anchor, item, poster, resume, onClose }: {
   anchor: MenuAnchor; item: PosterItem;
   /** De poster zelf, die boven het donker uitkomt */
   poster: ReactNode;
-  /** Eigen manier van afspelen (Verder kijken); anders via de infopagina */
-  onPlay?(): void;
-  resuming?: boolean;
-  /** Lay-out hoort alleen bij posters */
-  noLayout?: boolean;
+  /** In Verder kijken: waar je was, met eigen keuzes voor de aflevering of film */
+  resume?: WatchProgress;
   onClose(): void;
 }) {
   const user = useUserData();
@@ -38,8 +35,8 @@ export function PosterMenu({ anchor, item, poster, onPlay, resuming, noLayout, o
   const watched = user.watched.has(item.id);
   const own = series ? Object.values(user.progress).filter((p) => p.seriesID === series.id) : user.progress[item.id] ? [user.progress[item.id]] : [];
   const latest = [...own].sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  const halfway = resuming ?? (!!latest && !isFinished(latest) && latest.position > 20);
-  const available = !!onPlay || subjectAvailable(item.subject);
+  const halfway = !!latest && !isFinished(latest) && latest.position > 20;
+  const available = subjectAvailable(item.subject);
 
   const then = (action: () => void) => () => { onClose(); action(); };
   // Eerst het menu weg, dan pas de volgende pagina: iOS opent niets boven een venster dat nog sluit
@@ -50,15 +47,29 @@ export function PosterMenu({ anchor, item, poster, onPlay, resuming, noLayout, o
     if (series) library.episodes(series).then((list) => user.resetHistory(list.map((e) => e.id))).catch(() => {});
   };
 
+  const favoriteOption = { id: 'favorite', label: favorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten', icon: icon(favorite ? 'heart' : 'heart-outline'), onPress: then(() => user.toggleFavorite(item.id)) };
+  const resetOption = { id: 'reset', label: 'Reset kijkhistorie', icon: icon('eye-off-outline'), disabled: !own.length && !watched, onPress: then(wipe) };
+  // Gemarkeerd als bekeken: dan hoort het ook niet meer bij Verder kijken
+  const seen = (p: WatchProgress, id: string) => then(() => { Haptics.selectionAsync().catch(() => {}); user.markWatched(id); user.dismiss(p.id, p.seriesID); });
+
   const levels: HoldLevels = {
-    main: { options: [
+    main: { options: resume ? [
+      ...(item.subject.movie || series ? [{ id: 'info', label: series ? 'Ga naar serie' : 'Ga naar film', icon: icon('information-circle-outline'), onPress: then(() => openPage(false)) }] : []),
+      favoriteOption,
+      ...(resume.seriesID ? [
+        { id: 'episode', label: 'Aflevering als\nbekeken markeren', tall: true, icon: icon('checkmark-circle-outline'), onPress: seen(resume, resume.id) },
+        { id: 'series', label: 'Serie als bekeken\nmarkeren', tall: true, icon: icon('eye-outline'), onPress: seen(resume, resume.seriesID) },
+      ] : [{ id: 'movie', label: 'Als bekeken markeren', icon: icon('eye-outline'), onPress: seen(resume, resume.id) }]),
+      { id: 'dismiss', label: 'Verwijder uit\nVerder kijken', tall: true, icon: icon('remove-circle-outline'), onPress: then(() => user.dismiss(resume.id, resume.seriesID)) },
+      resetOption,
+    ] : [
       available
-        ? { id: 'play', label: halfway ? 'Verder kijken' : watched ? 'Opnieuw kijken' : 'Afspelen', icon: icon('play-outline'), onPress: then(() => (onPlay ? setTimeout(onPlay, 260) : openPage(true))) }
+        ? { id: 'play', label: halfway ? 'Verder kijken' : watched ? 'Opnieuw kijken' : 'Afspelen', icon: icon('play-outline'), onPress: then(() => openPage(true)) }
         : { id: 'info', label: 'Bekijk info', icon: icon('information-circle-outline'), onPress: then(() => openPage(false)) },
-      { id: 'favorite', label: favorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten', icon: icon(favorite ? 'heart' : 'heart-outline'), onPress: then(() => user.toggleFavorite(item.id)) },
+      favoriteOption,
       { id: 'watched', label: watched ? 'Als niet bekeken markeren' : 'Als bekeken markeren', icon: icon(watched ? 'eye' : 'eye-outline'), onPress: then(() => { Haptics.selectionAsync().catch(() => {}); user.toggleWatched(item.id); }) },
-      { id: 'reset', label: 'Reset kijkhistorie', icon: icon('eye-off-outline'), disabled: !own.length && !watched, onPress: then(wipe) },
-      ...(noLayout ? [] : [{ id: 'layout', label: 'Lay-out', icon: <MaterialCommunityIcons name="view-dashboard-outline" size={22} color="#fff" />, to: 'layout' }]),
+      resetOption,
+      { id: 'layout', label: 'Lay-out', icon: <MaterialCommunityIcons name="view-dashboard-outline" size={22} color="#fff" />, to: 'layout' },
     ] },
     layout: { title: 'Lay-out', icon: <MaterialCommunityIcons name="view-dashboard-outline" size={22} color="#fff" />, options: [
       { id: 'title', label: 'Titel tonen', icon: <Text style={{ color: '#fff', fontSize: 17, fontWeight: '500' }}>Aa</Text>, checked: settings.showPosterTitles, onPress: () => { Haptics.selectionAsync().catch(() => {}); settings.setShowPosterTitles(!settings.showPosterTitles); } },

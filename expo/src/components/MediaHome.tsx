@@ -549,17 +549,22 @@ function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
         </View>
     </>
   );
-  // Pas opzoeken als het menu opengaat
-  const subject = menu.anchor ? find() : undefined;
-  return (
-    <Bouncy onPress={open} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" to={0.96} style={{ width: 274, gap: 10 }}>
-      <View ref={frame} collapsable={false} style={box}>{face}</View>
+  const card = (
+    <View style={{ width: 274, gap: 10 }}>
+      <View style={box}>{face}</View>
       <View style={{ gap: 3 }}>
         <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17, fontWeight: '600' }}>{progress.title}</Text>
         <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 15 }}>{subtitle}</Text>
       </View>
+    </View>
+  );
+  // Pas opzoeken als het menu opengaat
+  const subject = menu.anchor ? find() : undefined;
+  return (
+    <Bouncy onPress={open} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" to={0.96} style={{ width: 274 }}>
+      <View ref={frame} collapsable={false} style={{ opacity: menu.anchor ? 0 : 1 }}>{card}</View>
       {menu.anchor && subject ? (
-        <PosterMenu anchor={menu.anchor} noLayout resuming poster={<View style={box}>{face}</View>} onClose={menu.close} onPlay={() => play(requestFromProgress(progress))}
+        <PosterMenu anchor={menu.anchor} resume={progress} poster={card} onClose={menu.close}
           item={{ id: progress.seriesID ?? progress.id, title: progress.title, subject }} />
       ) : null}
     </Bouncy>

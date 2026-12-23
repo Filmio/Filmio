@@ -8,11 +8,8 @@ import { PopIn, reduceMotion } from './motion';
 import { Glass, type MenuAnchor } from './ui';
 
 const HEAD = 56;
-/** Poster: rustige ondergrond. Zender: smal en langwerpig, van puur glas zoals de andere menu's, met de pagina erachter maar licht gedimd */
-const LOOKS = {
-  calm: { row: 40, tall: 40, pad: 12, width: 284, dim: 0.62, front: 'rgba(46,48,42,0.62)', back: 'rgba(46,48,42,0.35)', left: 24, icon: 28, gap: 12, font: 16, arrow: 17, right: 22 },
-  glass: { row: 43, tall: 58, pad: 14, width: 236, dim: 0.25, front: 'transparent', back: 'transparent', left: 24, icon: 24, gap: 11, font: 15.5, arrow: 15, right: 22 },
-} as const;
+/** Helder glas waar de pagina doorheen schijnt, met de pagina zelf half donker: zo blijft de tekst goed leesbaar */
+const L = { row: 36, tall: 53, pad: 17, width: 252, dim: 0.5, left: 24, icon: 24, gap: 11, font: 15, arrow: 15, right: 20, space: 14 } as const;
 /** Zoveel steekt een kaartje onder het volgende uit */
 const PEEK = 11;
 /** Langere lijsten (andere bronnen) scrollen binnen het menu */
@@ -49,12 +46,11 @@ export function useHoldMenu(frame: RefObject<Measurable | null>) {
  * Menu als je iets ingedrukt houdt: dat licht op, de rest van de pagina wordt donker.
  * Submenu's liggen als kaartjes over elkaar; tik op de kop om terug te gaan.
  */
-export function HoldMenu({ anchor, preview, levels, look = 'calm', shrink, cover, onClose }: {
+export function HoldMenu({ anchor, preview, levels, shrink, cover, onClose }: {
   anchor: MenuAnchor;
   /** Wat je ingedrukt houdt, boven het donker */
   preview: ReactNode;
   levels: HoldLevels;
-  look?: keyof typeof LOOKS;
   /** Iets kleiner in plaats van groter, voor regels over de hele breedte */
   shrink?: number;
   /** Pagina die het menu vervangt, in hetzelfde venster */
@@ -68,21 +64,19 @@ export function HoldMenu({ anchor, preview, levels, look = 'calm', shrink, cover
   const lift = useRef(new Animated.Value(reduceMotion() ? 1 : 0)).current;
   useEffect(() => { Animated.spring(lift, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 8 }).start(); }, [lift]);
 
-  const L = LOOKS[look];
   const rowsOf = (l: string) => Math.min(levels[l].options.length, l === 'main' ? 99 : MAX_ROWS);
   const heightOf = (l: string) => rowsOf(l) * L.row + (l === 'main' ? levels[l].options.filter((o) => o.tall).length * (L.tall - L.row) : 0) + L.pad * 2 + (levels[l].title ? HEAD : 0);
-  const grow = shrink ?? Math.min(1.1, (screenW - 16) / anchor.width);
+  const grow = shrink ?? Math.min(1.14, (screenW - 16) / anchor.width);
   const extra = anchor.height * (Math.max(1, grow) - 1) / 2;
   const tallest = Math.max(...stack.map((l, i) => heightOf(l) + i * PEEK));
-  const topSpace = anchor.y - extra - 12 - insets.top - 8;
-  const above = topSpace >= heightOf('main') || topSpace >= screenH - insets.bottom - (anchor.y + anchor.height + extra + 12);
-  // Boven de poster hangt het menu aan zijn onderkant, eronder aan zijn bovenkant; nooit buiten beeld
-  const bottomEdge = Math.max(anchor.y - extra - 12, insets.top + 8 + tallest);
-  const topEdge = Math.min(anchor.y + anchor.height + extra + 12, screenH - insets.bottom - 8 - tallest);
+  // Altijd eronder. Past dat niet, dan schuift wat je vasthoudt samen met het menu omhoog
+  const floor = screenH - insets.bottom - 8;
+  const under = anchor.y + anchor.height + extra + L.space;
+  const rise = Math.min(Math.max(0, under + heightOf('main') - floor), Math.max(0, anchor.y - extra - insets.top - 8));
+  const topEdge = Math.min(under - rise, floor - tallest);
   const left = Math.max(16, Math.min(anchor.x, screenW - L.width - 16));
   const place = (level: string, i: number) => {
-    const h = heightOf(level);
-    return { height: h, top: above ? bottomEdge - i * PEEK - h : topEdge + i * PEEK };
+    return { height: heightOf(level), top: topEdge + i * PEEK };
   };
   const originX = Math.round(Math.max(0, Math.min(L.width, anchor.x + anchor.width / 2 - left)));
   // De poster schuift iets opzij als hij anders buiten beeld groeit
@@ -94,17 +88,15 @@ export function HoldMenu({ anchor, preview, levels, look = 'calm', shrink, cover
       {cover ?? (<>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${L.dim})` }]} onPress={onClose} accessibilityLabel="Sluiten" />
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: anchor.x, top: anchor.y, width: anchor.width, height: anchor.height,
-        transform: [{ translateX: lift.interpolate({ inputRange: [0, 1], outputRange: [0, nudge] }) }, { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, grow] }) }] }}>{preview}</Animated.View>
+        transform: [{ translateX: lift.interpolate({ inputRange: [0, 1], outputRange: [0, nudge] }) }, { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -rise] }) }, { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, grow] }) }] }}>{preview}</Animated.View>
       {stack.map((level, i) => {
         const front = i === stack.length - 1;
         const { title, icon: head, options } = levels[level];
         const inset = (stack.length - 1 - i) * 9;
         const spot = place(level, i);
         return (
-          <PopIn key={level} origin={`${originX}px ${above ? '100%' : '0%'}`} style={{ position: 'absolute', left: left + inset, width: L.width - inset * 2, ...spot }}>
-            <Glass radius={32} style={{ flex: 1, paddingVertical: L.pad }}>
-              {/* Onder posters donkerder, zodat de tekst op elke poster leesbaar blijft */}
-              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: front ? L.front : L.back }]} />
+          <PopIn key={level} origin={`${originX}px 0%`} style={{ position: 'absolute', left: left + inset, width: L.width - inset * 2, ...spot }}>
+            <Glass clear radius={40} style={{ flex: 1, paddingVertical: L.pad }}>
               {front ? (
                 <>
                   {title ? (
