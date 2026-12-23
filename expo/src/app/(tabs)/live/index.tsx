@@ -13,16 +13,18 @@ import { Theme } from '@/components/theme';
 import { Glass, GlassMenu, type MenuAnchor } from '@/components/ui';
 import { useTabVisible } from '@/lib/activeTab';
 import { nowAndNext } from '@/lib/epg';
-import { favoriteChannels, type LiveView, recentlyAdded, recentlyWatched, setLiveFolder, setLiveView, useLiveGroups, useLiveState, visibleChannels } from '@/lib/live';
+import { allChannels, favoriteChannels, type LiveView, recentlyAdded, recentlyWatched, setLiveFolder, setLiveView, useLiveGroups, useLiveState, visibleChannels } from '@/lib/live';
 import { useFreeRotation } from '@/lib/orientation';
 import { setLiveList } from '@/lib/player';
 import { usePref } from '@/lib/prefs';
 import { useLibrary, useUserData } from '@/state/AppState';
 
-const FIXED: Record<string, string> = { recent: 'Recent bekeken', added: 'Toegevoegd', favorites: 'Favorieten' };
+const FIXED: Record<string, string> = { all: 'Alle zenders', recent: 'Recent bekeken', added: 'Toegevoegd', favorites: 'Favorieten' };
 
-const BUTTONS: PanelButton[] = [{ key: 'recent', name: 'Recent bekeken', icon: 'time' }, { key: 'added', name: 'Toegevoegd', icon: 'sparkles' }];
-const WITH_FAVORITES: PanelButton[] = [{ key: 'favorites', name: 'Favorieten', icon: 'heart' }, ...BUTTONS];
+const ALL: PanelButton = { key: 'all', name: 'Alle zenders', icon: 'grid' };
+const REST: PanelButton[] = [{ key: 'recent', name: 'Recent bekeken', icon: 'time' }, { key: 'added', name: 'Toegevoegd', icon: 'sparkles' }];
+const BUTTONS = [ALL, ...REST];
+const WITH_FAVORITES: PanelButton[] = [ALL, { key: 'favorites', name: 'Favorieten', icon: 'heart' }, ...REST];
 const UNIT = ['zender', 'zenders'] as const;
 
 /** Live: de zenders van de geopende map als lijst, grid of tv-gids, met links dezelfde balk met mappen als bij Films en Series. */
@@ -33,6 +35,7 @@ export default function LiveHome() {
   const groups = useLiveGroups(library.snapshot, library.playlists);
   const now = useNow();
   const favSort = usePref('channelFavSort');
+  const channelSort = usePref('channelSort');
   const { favorites } = useUserData();
   const [viewMenu, setViewMenu] = useState<MenuAnchor>();
   const [moving, setMoving] = useState(false);
@@ -46,11 +49,12 @@ export default function LiveHome() {
   const id = saved && (saved === 'favorites' ? hasFavorites : saved in FIXED || folders.some((f) => f.key === saved)) ? saved : folders[0]?.key ?? 'recent';
   const folder = folders.find((f) => f.key === id);
   const channels = useMemo(() => {
+    if (id === 'all') return allChannels(groups, channelSort);
     if (id === 'recent') return recentlyWatched(all, recent);
     if (id === 'added') return recentlyAdded(all);
     if (id === 'favorites') return favoriteChannels(groups, favorites, favSort);
     return folder?.channels ?? [];
-  }, [id, all, groups, folder, recent, favorites, favSort]);
+  }, [id, all, groups, folder, recent, favorites, favSort, channelSort]);
   const title = FIXED[id] ?? folder?.name ?? groups[0]?.name ?? 'Live';
   // Vorige en volgende zender in de speler volgen de lijst die je nu ziet
   useFocusEffect(useCallback(() => { setLiveList(id); return () => setLiveList(undefined); }, [id]));
@@ -95,7 +99,7 @@ export default function LiveHome() {
   const list = view === 'list';
   const empty = !channels.length ? (
     <LiveEmpty icon={id === 'recent' ? 'time-outline' : 'tv-outline'} title={id === 'recent' ? 'Nog niets bekeken' : id === 'added' ? 'Geen nieuwe zenders' : 'Geen zenders'}
-      text={id === 'recent' ? 'Zenders die je bekijkt, komen hier te staan.' : id === 'added' ? 'Nieuwe zenders verschijnen hier nadat je playlist is vernieuwd.' : 'Er staan geen zenders in deze map.'} />
+      text={id === 'recent' ? 'Zenders die je bekijkt, komen hier te staan.' : id === 'added' ? 'Nieuwe zenders verschijnen hier nadat je playlist is vernieuwd.' : id === 'all' ? 'Al je mappen zijn verborgen of leeg.' : 'Er staan geen zenders in deze map.'} />
   ) : null;
 
   if (moving) {

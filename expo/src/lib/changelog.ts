@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.48.0', date: '2026-12-23', title: "All channels in one place",
+    intro: "Live now has an overview with every channel you have, just like All films and All series.",
+    added: [
+      { title: "All channels on Live", text: "Open the panel on Live with the three lines at the top left and choose \"Alle zenders\" at the top. You then see the channels from all your folders together, as a list, as a grid or in the TV guide. Channels in folders you have hidden are left out, and a channel that is in several folders appears once. If you sort channels by name or number, that order applies to the whole overview. Going to the previous or next channel while watching follows the same order." },
+    ],
+  },
+  {
     version: '1.47.2', date: '2026-12-23', title: "Live has the same panel as Films",
     intro: "The panel with folders on Live now looks and moves exactly like the one on Films and Series.",
     improved: [

@@ -194,6 +194,9 @@ export function useLiveGroups(snapshot: LibrarySnapshot, playlists: Playlist[]):
 /** Alle zenders uit mappen die niet verborgen zijn. */
 export const visibleChannels = (groups: LiveGroup[]) => [...new Set(groups.flatMap((g) => g.folders.filter((f) => !f.hidden).flatMap((f) => f.channels)))];
 
+/** Voor 'Alle zenders': als één lijst in de gekozen volgorde, dus niet per map. */
+export const allChannels = (groups: LiveGroup[], sort: Prefs['channelSort']) => sortChannels(visibleChannels(groups), sort);
+
 export function recentlyWatched(channels: Channel[], recent: string[]): Channel[] {
   const byKey = new Map(channels.map((c) => [c.key, c]));
   return recent.map((k) => byKey.get(k)).filter((c): c is Channel => !!c);

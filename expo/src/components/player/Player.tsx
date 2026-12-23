@@ -10,7 +10,7 @@ import { useNow } from '@/components/live/parts';
 import { RingSpinner } from '@/components/RefreshToast';
 import { Glass, type MenuAnchor } from '@/components/ui';
 import { nowAndNext } from '@/lib/epg';
-import { addRecentChannel, favoriteChannels, useLiveGroups } from '@/lib/live';
+import { addRecentChannel, allChannels, favoriteChannels, useLiveGroups } from '@/lib/live';
 import { type Aspect, setPlayerPrefs, usePlayerPrefs } from '@/lib/playerSession';
 import { type Channel, type Episode, isFinished, type PlaybackRequest } from '@/lib/types';
 import { localFile, useDownloads } from '@/lib/downloads';
@@ -203,10 +203,10 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   };
   // Zappen in dezelfde lijst en volgorde als waar je de zender koos
   const zapList = useMemo(() => {
-    const chosen = request.listID === 'favorites' ? favoriteChannels(groups, favorites, choices.channelFavSort) : groups.flatMap((g) => g.folders).find((f) => f.key === request.listID)?.channels;
+    const chosen = request.listID === 'all' ? allChannels(groups, choices.channelSort) : request.listID === 'favorites' ? favoriteChannels(groups, favorites, choices.channelFavSort) : groups.flatMap((g) => g.folders).find((f) => f.key === request.listID)?.channels;
     const list = chosen?.some((c) => c.id === request.itemID) ? chosen : folder?.channels ?? [];
     return list.filter((c) => c.streamURL);
-  }, [groups, folder, favorites, request.listID, request.itemID, choices.channelFavSort]);
+  }, [groups, folder, favorites, request.listID, request.itemID, choices.channelFavSort, choices.channelSort]);
   const zap = (step: 1 | -1) => {
     const list = zapList;
     if (list.length < 2) return undefined;
