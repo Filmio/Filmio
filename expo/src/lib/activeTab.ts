@@ -1,0 +1,25 @@
+import { useSyncExternalStore } from 'react';
+
+/** Welk tabblad je nu ziet. Alle tabbladen bestaan tegelijk; zo weet elk blad wanneer het in beeld komt. */
+let active = '';
+/** Ligt er een ander scherm over het tabblad heen (infopagina, speler, zoeken)? */
+let covered = false;
+const listeners = new Set<() => void>();
+const TABS = ['films', 'series', 'live', 'settings', 'find'];
+
+export function setActivePath(path: string) {
+  const first = path.split('/')[1] ?? '';
+  const tab = first === '' ? 'index' : TABS.includes(first) ? first : undefined;
+  const next = tab ?? active;
+  if (next === active && covered === !tab) return;
+  active = next;
+  covered = !tab;
+  listeners.forEach((l) => l());
+}
+export function clearActiveTab() { active = ''; covered = false; listeners.forEach((l) => l()); }
+export const getActiveTab = () => active;
+export const subscribeTab = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+/** Is dit tabblad gekozen? */
+export const useTabActive = (tab: string) => useSyncExternalStore(subscribeTab, () => active === tab);
+/** Is dit tabblad gekozen én echt te zien? */
+export const useTabVisible = (tab: string) => useSyncExternalStore(subscribeTab, () => active === tab && !covered);

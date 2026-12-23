@@ -1,0 +1,7 @@
+{
+  "name": "Watchtivo (Expo)",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "cd expo && npm install",
+  "postAttachCommand": "echo 'Start Watchtivo met: cd expo && npx expo start --tunnel'",
+  "customizations": { "codespaces": { "openFiles": ["expo/README.md"] } }
+}

@@ -1,0 +1,80 @@
+import { requireNativeView, requireOptionalNativeModule } from 'expo';
+import AsyncStorage from '@/lib/store';
+import { type ComponentType, type Ref, useEffect, useImperativeHandle, useRef } from 'react';
+import { StyleSheet, type ViewProps } from 'react-native';
+import type { Aspect } from '@/lib/playerSession';
+import { getPrefs } from '@/lib/prefs';
+import type { EngineID, PlayerTrack, StreamInfo, SurfaceProps } from './types';
+
+type NativeEngine = Exclude<EngineID, 'apple'>;
+interface EnginesModule { engines: NativeEngine[] }
+
+/** Bestaat alleen in de eigen Watchtivo-app; in Expo Go is dit leeg. */
+const nativeModule = requireOptionalNativeModule<EnginesModule>('WatchtivoEngines');
+export const nativeEngines: NativeEngine[] = nativeModule?.engines ?? [];
+
+/**
+ * Welke speler er net begint. Loopt het beeld (of sluit je de speler), dan gaat dit weer weg. Staat het er bij het
+ * openen van de app nog, dan is de app door die speler gestopt en begint deze keer de andere.
+ */
+const TRIAL = 'watchtivo.engineTrial';
+export let brokenEngine: NativeEngine | undefined;
+if (nativeModule) AsyncStorage.getItem(TRIAL).then((v) => { if (v) { brokenEngine = v as NativeEngine; AsyncStorage.removeItem(TRIAL).catch(() => {}); } }).catch(() => {});
+const endTrial = () => { AsyncStorage.removeItem(TRIAL).catch(() => {}); };
+
+interface NativeHandle { command(name: string, value: string): Promise<void>; info(): Promise<StreamInfo> }
+interface NativeEvent {
+  type: 'status' | 'playing' | 'time' | 'tracks' | 'cue' | 'end';
+  status?: 'loading' | 'ready' | 'error';
+  message?: string;
+  playing?: boolean;
+  position?: number;
+  duration?: number;
+  audio?: PlayerTrack[];
+  subtitles?: PlayerTrack[];
+  audioID?: string;
+  subtitleID?: string;
+  text?: string;
+}
+type NativeViewProps = ViewProps & {
+  ref?: Ref<NativeHandle>;
+  source: { engine: NativeEngine; url: string; startAt: number; title: string; subtitle: string; live: boolean; buffer: number; hardware: boolean; deinterlace: boolean; asyncDecode: boolean; rewind: number };
+  aspect: Aspect;
+  onEngineEvent(e: { nativeEvent: NativeEvent }): void;
+};
+
+let NativeView: ComponentType<NativeViewProps> | undefined;
+if (nativeModule) NativeView = requireNativeView<NativeViewProps>('WatchtivoEngines');
+
+/** Afspelen met KSPlayer of AetherEngine. */
+export function NativeSurface({ engine, ref, url, title, subtitle, live, startAt, aspect, prefs, ...on }: SurfaceProps & { engine: NativeEngine }) {
+  const view = useRef<NativeHandle>(null);
+  const send = (name: string, value: string | number = '') => { view.current?.command(name, String(value)).catch(() => {}); };
+  useImperativeHandle(ref, () => ({
+    play: () => send('play'),
+    pause: () => send('pause'),
+    seek: (s) => send('seek', s),
+    setRate: (r) => send('rate', r),
+    selectAudio: (id) => send('audio', id),
+    selectSubtitle: (id) => send('subtitle', id ?? ''),
+    info: () => view.current?.info() ?? Promise.resolve({}),
+  }), []);
+  const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => { AsyncStorage.setItem(TRIAL, engine).catch(() => {}); return () => { clearTimeout(calm.current); endTrial(); }; }, [engine]);
+  // Zelfde object houden, anders laadt de speler de film opnieuw
+  const source = useRef({ engine, url, startAt, title, subtitle: subtitle ?? '', live, buffer: prefs.buffer, hardware: prefs.hardware, deinterlace: prefs.deinterlace, asyncDecode: getPrefs().asyncDecode, rewind: getPrefs().liveRewind ? getPrefs().liveWindow * 60 : 0 }).current;
+  if (!NativeView) return null;
+  return (
+    <NativeView ref={view} style={StyleSheet.absoluteFill} source={source} aspect={aspect} onEngineEvent={({ nativeEvent: e }) => {
+      if (e.type === 'status') {
+        if (e.status === 'ready') calm.current ??= setTimeout(endTrial, 5000); else if (e.status === 'error') endTrial();
+        on.onStatus(e.status ?? 'loading', e.message);
+      }
+      else if (e.type === 'playing') on.onPlaying?.(!!e.playing);
+      else if (e.type === 'time') on.onTime?.(e.position ?? 0, e.duration ?? 0);
+      else if (e.type === 'tracks') on.onTracks?.({ audio: e.audio ?? [], subtitles: e.subtitles ?? [], audioID: e.audioID || undefined, subtitleID: e.subtitleID || undefined });
+      else if (e.type === 'cue') on.onCue?.(e.text ?? '');
+      else if (e.type === 'end') on.onEnd?.();
+    }} />
+  );
+}

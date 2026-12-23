@@ -1,0 +1,67 @@
+{
+  "expo": {
+    "name": "Watchtivo",
+    "slug": "lumio",
+    "scheme": "watchtivo",
+    "version": "1.46.1",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#131412",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#131412"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.watchtivo.app",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        },
+        "UIBackgroundModes": [
+          "audio"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.watchtivo.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#131412"
+      },
+      "usesCleartextTraffic": true
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      [
+        "expo-video",
+        {
+          "supportsPictureInPicture": true,
+          "supportsBackgroundPlayback": true
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "owner": "watchtivo",
+    "updates": {
+      "url": "https://u.expo.dev/7fad1503-136c-4544-a179-4560b4286e2d"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "7fad1503-136c-4544-a179-4560b4286e2d"
+      }
+    }
+  }
+}

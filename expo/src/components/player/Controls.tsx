@@ -1,0 +1,276 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { VideoAirPlayButton } from 'expo-video';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ChannelLogo, clock, elapsed } from '@/components/live/parts';
+import { Glass, type MenuAnchor } from '@/components/ui';
+import { type ToolID, usePref } from '@/lib/prefs';
+import type { Programme } from '@/lib/types';
+import { ToolIcon } from './icons';
+import type { MCI } from './Menu';
+
+/** 4:02 of 1:04:02 */
+function formatTime(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
+}
+
+function Clock() {
+  const read = () => clock(Date.now());
+  const [time, setTime] = useState(read);
+  useEffect(() => { const t = setInterval(() => setTime(read()), 5000); return () => clearInterval(t); }, []);
+  return <Text style={[styles.time, { color: 'rgba(255,255,255,0.85)' }]}>{time}</Text>;
+}
+
+/** Pictogram in een glazen balk; geeft zijn plek door zodat een menu erbij kan openen. */
+function BarButton({ label, onPress, children }: { label: string; onPress(anchor: MenuAnchor): void; children: ReactNode }) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ref = useRef<any>(null);
+  return (
+    <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={label}
+      onPress={() => ref.current?.measureInWindow((x: number, y: number, width: number, height: number) => onPress({ x, y, width, height }))}
+      style={({ pressed }) => ({ width: 44, height: 47, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+      {children}
+    </Pressable>
+  );
+}
+
+function RoundButton({ size, label, onPress, children }: { size: number; label: string; onPress(): void; children: ReactNode }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label}>
+      <Glass style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>{children}</Glass>
+    </Pressable>
+  );
+}
+
+/** Tijdbalk: sleep of tik om naar een ander moment te gaan. */
+function Scrubber({ position, duration, onScrub, onSeek }: { position: number; duration: number; onScrub(active: boolean): void; onSeek(seconds: number): void }) {
+  const [width, setWidth] = useState(0);
+  const [drag, setDrag] = useState<number>();
+  const live = useRef({ width: 0, duration: 0, startX: 0, value: 0, onScrub, onSeek });
+  Object.assign(live.current, { width, duration, onScrub, onSeek });
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: (e) => {
+      const c = live.current;
+      c.startX = e.nativeEvent.locationX;
+      c.value = Math.min(1, Math.max(0, c.startX / (c.width || 1)));
+      setDrag(c.value);
+      c.onScrub(true);
+    },
+    onPanResponderMove: (_, g) => {
+      const c = live.current;
+      c.value = Math.min(1, Math.max(0, (c.startX + g.dx) / (c.width || 1)));
+      setDrag(c.value);
+    },
+    onPanResponderRelease: () => { const c = live.current; c.onSeek(c.value * c.duration); setDrag(undefined); c.onScrub(false); },
+    onPanResponderTerminate: () => { setDrag(undefined); live.current.onScrub(false); },
+  })).current;
+
+  const fraction = drag ?? (duration > 0 ? Math.min(1, Math.max(0, position / duration)) : 0);
+  const shown = drag !== undefined ? drag * duration : position;
+  const x = fraction * width;
+  return (
+    <View>
+      <View {...pan.panHandlers} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} hitSlop={{ top: 8, bottom: 8 }} style={{ height: 24, justifyContent: 'center' }}
+        accessibilityRole="adjustable" accessibilityLabel="Tijdbalk" accessibilityValue={{ text: `${formatTime(shown)} van ${formatTime(duration)}` }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => onSeek(position + (e.nativeEvent.actionName === 'increment' ? 10 : -10))}>
+        <View pointerEvents="none" style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)', overflow: 'hidden' }}>
+          <LinearGradient colors={['rgba(255,255,255,0.4)', '#fff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: x, height: 6 }} />
+        </View>
+        <View pointerEvents="none" style={{ position: 'absolute', left: Math.max(0, Math.min(width - 3, x - 1.5)), width: 3, height: drag !== undefined ? 24 : 18, borderRadius: 1.5, backgroundColor: '#fff' }} />
+      </View>
+      <View pointerEvents="none" style={{ height: 18, marginTop: 1 }}>
+        <Text style={[styles.time, { position: 'absolute', width: 80, textAlign: 'center', left: Math.max(-14, Math.min(width - 146, x - 40)) }]}>{formatTime(shown)}</Text>
+        <Text style={[styles.time, { position: 'absolute', right: 0 }]}>-{formatTime(duration - shown)}</Text>
+      </View>
+    </View>
+  );
+}
+
+const icon = (name: MCI, size = 24) => <MaterialCommunityIcons name={name} size={size} color="#fff" />;
+const SIDE = 24;
+
+/** Rond pijltje met het aantal seconden erin. */
+function SkipIcon({ step, back, size }: { step: number; back: boolean; size: number }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={[StyleSheet.absoluteFill, { transform: [{ scaleX: back ? -1 : 1 }, { rotate: '-90deg' }] }]}><MaterialCommunityIcons name="reload" size={size} color="#fff" /></View>
+      <Text style={{ color: '#fff', fontSize: size * 0.31, fontWeight: '800', marginTop: 2 }}>{step}</Text>
+    </View>
+  );
+}
+
+/** Bovenbalk: sluiten, vergrendelen, Chromecast, AirPlay en de klok. */
+export function TopBar({ casting, onLeave, onLock, onCast }: { casting: boolean; onLeave(): void; onLock(): void; onCast(anchor: MenuAnchor): void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 8, left: insets.left + SIDE, right: insets.right + SIDE, flexDirection: 'row', alignItems: 'center' }}>
+      <RoundButton size={47} label="Sluiten" onPress={onLeave}><Ionicons name="close" size={26} color="#fff" /></RoundButton>
+      <Glass style={{ flexDirection: 'row', marginLeft: 14, paddingHorizontal: 3 }}>
+        <BarButton label="Bediening vergrendelen" onPress={onLock}><Ionicons name="lock-open-outline" size={22} color="#fff" /></BarButton>
+        <BarButton label="Chromecast" onPress={onCast}>{casting ? <MaterialCommunityIcons name="cast-connected" size={23} color="#7FB2FF" /> : icon('cast', 23)}</BarButton>
+        {Platform.OS === 'ios'
+          ? <View style={{ width: 44, height: 47, alignItems: 'center', justifyContent: 'center' }}><VideoAirPlayButton tint="#fff" activeTint="#7FB2FF" style={{ width: 34, height: 34 }} /></View>
+          : <BarButton label="AirPlay" onPress={() => {}}>{icon('cast-variant', 22)}</BarButton>}
+      </Glass>
+      <View style={{ flex: 1 }} />
+      <Clock />
+    </View>
+  );
+}
+
+/** Knoppen in het midden. Bij live tv ook vorige/volgende zender, en springen per 15 seconden. */
+export function CenterButtons({ playing, loading, live, back, forward, canForward = true, canBack = true, showSkip = true, onToggle, onSkip, onPrevious, onNext }: {
+  playing: boolean; loading: boolean; live: boolean; back: number; forward: number; canForward?: boolean; canBack?: boolean; showSkip?: boolean;
+  onToggle(): void; onSkip(seconds: number): void; onPrevious?(): void; onNext?(): void;
+}) {
+  const insets = useSafeAreaInsets();
+  const small = live ? 44 : 50;
+  const skip = (direction: 1 | -1) => {
+    const off = direction === 1 ? !canForward : !canBack;
+    const step = direction === 1 ? forward : back;
+    return (
+      <View style={{ opacity: !showSkip ? 0 : off ? 0.35 : 1 }} pointerEvents={showSkip && !off ? 'auto' : 'none'}>
+        <RoundButton size={small} label={`${step} seconden ${direction === 1 ? 'vooruit' : 'terug'}`} onPress={() => onSkip(direction * step)}>
+          <SkipIcon step={step} back={direction === -1} size={live ? 28 : 31} />
+        </RoundButton>
+      </View>
+    );
+  };
+  const zap = (name: 'play-skip-back' | 'play-skip-forward', label: string, onPress?: () => void) => (
+    <View style={{ opacity: onPress ? 1 : 0.35 }} pointerEvents={onPress ? 'auto' : 'none'}>
+      <RoundButton size={small} label={label} onPress={onPress ?? (() => {})}><Ionicons name={name} size={21} color="#fff" /></RoundButton>
+    </View>
+  );
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top, bottom: insets.bottom, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: live ? 14 : 20 }}>
+      {live ? zap('play-skip-back', 'Vorige zender', onPrevious) : null}
+      {skip(-1)}
+      {loading ? <View style={{ width: 64, height: 64 }} /> : (
+        <RoundButton size={64} label={playing ? 'Pauzeren' : 'Afspelen'} onPress={onToggle}><Ionicons name={playing ? 'pause' : 'play'} size={33} color="#fff" style={playing ? undefined : { marginLeft: 4 }} /></RoundButton>
+      )}
+      {skip(1)}
+      {live ? zap('play-skip-forward', 'Volgende zender', onNext) : null}
+    </View>
+  );
+}
+
+export interface ToolProps {
+  landscape: boolean;
+  onEpisodes?(): void;
+  onSubtitles(a: MenuAnchor): void;
+  onAudio(a: MenuAnchor): void;
+  onMore(a: MenuAnchor): void;
+  onRotate(): void;
+}
+
+function Tools({ landscape, onEpisodes, onSubtitles, onAudio, onMore, onRotate }: ToolProps) {
+  // Volgorde uit Instellingen → Speler → Knoppenvolgorde
+  const order = usePref('tools');
+  const buttons: Record<ToolID, ReactNode> = {
+    subtitles: <BarButton key="subtitles" label="Ondertiteling" onPress={onSubtitles}><ToolIcon id="subtitles" /></BarButton>,
+    audio: <BarButton key="audio" label="Geluid" onPress={onAudio}><ToolIcon id="audio" /></BarButton>,
+    more: <BarButton key="more" label="Meer opties" onPress={onMore}><ToolIcon id="more" /></BarButton>,
+    rotate: (
+      <BarButton key="rotate" label={landscape ? 'Rechtop' : 'Volledig scherm'} onPress={onRotate}>
+        <ToolIcon id={landscape ? 'collapse' : 'rotate'} />
+      </BarButton>
+    ),
+  };
+  return (
+    <Glass style={{ flexDirection: 'row', paddingHorizontal: 3 }}>
+      {onEpisodes ? <BarButton label="Afleveringen" onPress={onEpisodes}><ToolIcon id="episodes" /></BarButton> : null}
+      {order.map((id) => buttons[id])}
+    </Glass>
+  );
+}
+
+function Bottom({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return <View pointerEvents="box-none" style={{ position: 'absolute', left: insets.left + SIDE, right: insets.right + SIDE, bottom: Math.max(insets.bottom - 13, 10) }}>{children}</View>;
+}
+
+/** Onderkant voor films en series: titel, knoppen en tijdbalk. */
+export function VodBottom({ title, subtitle, position, duration, onSeek, onScrub, ...tools }: ToolProps & {
+  title: string; subtitle?: string; position: number; duration: number; onSeek(seconds: number): void; onScrub(active: boolean): void;
+}) {
+  return (
+    <Bottom>
+      {subtitle ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '500' }}>{subtitle}</Text> : null}
+      <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 7, marginBottom: 14 }}>
+        <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 20, fontWeight: '700' }}>{title}</Text>
+        <Tools {...tools} />
+      </View>
+      <Scrubber position={position} duration={duration} onSeek={onSeek} onScrub={onScrub} />
+    </Bottom>
+  );
+}
+
+const MAIN = 0.79; // breedte van het huidige programma in de balk
+
+/** Onderkant voor live tv: zender, programma met omschrijving, en de balk met het volgende programma erachter. */
+export function LiveBottom({ name, logo, now, current, next, ...tools }: ToolProps & { name: string; logo?: string; now: number; current?: Programme; next?: Programme }) {
+  const [width, setWidth] = useState(0);
+  const main = width * MAIN - 8;
+  const x = current ? elapsed(current, now) * main : 0;
+  const wide = tools.landscape;
+  // De huidige tijd alleen tonen als hij niet over de tijden ernaast valt
+  const showNow = !!current && x > 90 && x < main - 34;
+  const text = (
+    <View style={{ flex: 1 }} pointerEvents="none">
+      <Text numberOfLines={1} style={{ color: '#fff', fontSize: 14, lineHeight: 19, fontWeight: '500' }}>{current?.title ?? 'Geen programma-informatie'}</Text>
+      {current?.desc ? <Text numberOfLines={wide ? 2 : 1} style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, lineHeight: 18 }}>{current.desc}</Text> : null}
+    </View>
+  );
+  const channel = (
+    <View pointerEvents="none" style={{ flex: wide ? 1 : undefined, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+      <ChannelLogo url={logo} name={name} width={54} height={34} />
+      <Text numberOfLines={1} style={{ flexShrink: 1, color: '#fff', fontSize: 18, fontWeight: '700' }}>{name}</Text>
+    </View>
+  );
+  return (
+    <Bottom>
+      {wide ? (
+        <>
+          <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 6 }}>{channel}<Tools {...tools} /></View>
+          <View style={{ flexDirection: 'row' }} pointerEvents="none">{text}</View>
+        </>
+      ) : (
+        <>
+          {channel}
+          <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>{text}<Tools {...tools} /></View>
+        </>
+      )}
+      <View pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: 12 }}>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ width: Math.max(0, main), height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)', overflow: 'hidden' }}><View style={{ width: x, height: 5, borderRadius: 3, backgroundColor: '#fff' }} /></View>
+          <View style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)' }} />
+        </View>
+        <View style={{ height: 18, marginTop: 7 }}>
+          {current ? <Text style={[styles.time, { position: 'absolute', left: 0 }]}>{clock(current.start)}</Text> : null}
+          {showNow ? (
+            <View style={{ position: 'absolute', left: x - 26, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#E5484D' }} />
+              <Text style={styles.time}>{clock(now)}</Text>
+            </View>
+          ) : null}
+          {next ? <Text numberOfLines={1} style={[styles.time, { position: 'absolute', left: main + 8, right: 0 }]}>{clock(next.start)}  {next.title}</Text> : null}
+        </View>
+      </View>
+    </Bottom>
+  );
+}
+
+const styles = StyleSheet.create({
+  time: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
+});

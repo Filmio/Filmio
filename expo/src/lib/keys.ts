@@ -1,0 +1,6 @@
+/**
+ * Sleutels van TMDB (posters en beschrijvingen) en OMDb (scores). Ze staan nooit in de code, maar in GitHub: Settings →
+ * Secrets and variables → Actions, onder de namen TMDB_KEY en OMDB_KEY. Bij het publiceren gaan ze mee in de app.
+ */
+export const TMDB_KEY = (process.env.EXPO_PUBLIC_TMDB_KEY ?? '').trim();
+export const OMDB_KEY = (process.env.EXPO_PUBLIC_OMDB_KEY ?? '').trim();

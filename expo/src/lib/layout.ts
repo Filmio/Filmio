@@ -1,0 +1,115 @@
+import AsyncStorage from '@/lib/store';
+import { useEffect, useState } from 'react';
+import { GENRE_ROWS, PROVIDER_ROWS } from './discover';
+
+/** Welke rijen er op de Films- en Seriespagina staan (via de knop "Bewerken"). */
+export type FixedRowID = 'continue' | 'trending' | 'recentMovies' | 'recentSeries' | 'favorites';
+
+/** only: rij bestaat alleen op pagina's met dat soort titels. */
+export const FIXED_ROWS: { id: FixedRowID; title: string; icon: string; only?: 'movie' | 'series' }[] = [
+  { id: 'continue', title: 'Verder kijken', icon: 'play-circle-outline' },
+  { id: 'trending', title: 'Trending', icon: 'flame-outline' },
+  { id: 'recentMovies', title: 'Recente films', icon: 'time-outline', only: 'movie' },
+  { id: 'recentSeries', title: 'Recente series', icon: 'albums-outline', only: 'series' },
+  { id: 'favorites', title: 'Favorieten', icon: 'heart-outline' },
+];
+
+export interface PageLayout {
+  fixed: Record<string, boolean>;
+  genres: Record<string, boolean>;
+  providers: Record<string, boolean>;
+}
+
+const DEFAULT_GENRES = ['Actie', 'Komedie', 'Drama', 'Misdaad', 'Thriller', 'Animatie', 'Familie'];
+const DEFAULT_PROVIDERS = ['netflix', 'prime', 'disney'];
+
+/** Voor profiel dat nooit iets heeft gekozen en van vóór startLayouts is: die houden de rijen die ze al zagen. */
+export const defaultLayout = (kind = 'movie'): PageLayout => ({
+  fixed: Object.fromEntries(FIXED_ROWS.map((r) => [r.id, true])),
+  genres: Object.fromEntries(GENRE_ROWS.map((g) => [g.title, kind !== 'all' && DEFAULT_GENRES.includes(g.title)])),
+  providers: Object.fromEntries(PROVIDER_ROWS.map((p) => [p.id, kind !== 'all' && DEFAULT_PROVIDERS.includes(p.id)])),
+});
+
+/** Elk profiel heeft een eigen indeling; het eerste profiel ('default') gebruikt de bestaande sleutels. */
+let profile = 'default';
+const KEY = (kind: string) => (profile === 'default' ? `watchtivo.layout.${kind}` : `watchtivo.layout.${kind}.${profile}`);
+const ck = (kind: string) => `${profile}|${kind}`;
+const cacheStore: Record<string, PageLayout> = {};
+const cache = new Proxy(cacheStore, {
+  get: (t, kind: string) => t[ck(kind)],
+  set: (t, kind: string, v: PageLayout) => { t[ck(kind)] = v; return true; },
+});
+const listeners = new Set<() => void>();
+
+export function setLayoutProfile(id: string) {
+  if (id === profile) return;
+  profile = id;
+  listeners.forEach((l) => l());
+}
+
+/** Indeling van een verwijderd profiel weghalen. */
+export function deleteLayouts(id: string) {
+  for (const kind of ['all', 'movie', 'series']) {
+    delete cacheStore[`${id}|${kind}`];
+    AsyncStorage.removeItem(id === 'default' ? `watchtivo.layout.${kind}` : `watchtivo.layout.${kind}.${id}`).catch(() => {});
+  }
+}
+
+/**
+ * Een nieuw profiel begint met alleen de vaste rijen (Verder kijken, Trending, Recente, Favorieten).
+ * Categorieën en diensten voegt de gebruiker zelf toe via Bewerken.
+ */
+export function startLayouts(id: string) {
+  for (const kind of ['all', 'movie', 'series']) {
+    const layout: PageLayout = { fixed: defaultLayout(kind).fixed, genres: defaultLayout('all').genres, providers: defaultLayout('all').providers };
+    cacheStore[`${id}|${kind}`] = layout;
+    AsyncStorage.setItem(id === 'default' ? `watchtivo.layout.${kind}` : `watchtivo.layout.${kind}.${id}`, JSON.stringify(layout)).catch(() => {});
+  }
+  if (id === profile) listeners.forEach((l) => l());
+}
+
+async function load(kind: string): Promise<PageLayout> {
+  // Vasthouden welk profiel dit is: wissel je tijdens het lezen, dan mag de indeling niet bij het nieuwe profiel terechtkomen
+  const slot = ck(kind);
+  const storage = KEY(kind);
+  if (cacheStore[slot]) return cacheStore[slot];
+  try {
+    const raw = await AsyncStorage.getItem(storage);
+    const saved = raw ? (JSON.parse(raw) as Partial<PageLayout>) : {};
+    if (saved.fixed && ('trendingMovies' in saved.fixed || 'trendingSeries' in saved.fixed)) {
+      const old = saved.fixed.trendingMovies !== false || saved.fixed.trendingSeries !== false;
+      saved.fixed = { trending: old, ...saved.fixed };
+      delete saved.fixed.trendingMovies;
+      delete saved.fixed.trendingSeries;
+    }
+    if (saved.fixed && 'recent' in saved.fixed) {
+      const old = saved.fixed.recent;
+      saved.fixed = { recentMovies: old, recentSeries: old, ...saved.fixed };
+      delete saved.fixed.recent;
+    }
+    const d = defaultLayout(kind);
+    cacheStore[slot] = { fixed: { ...d.fixed, ...saved.fixed }, genres: { ...d.genres, ...saved.genres }, providers: { ...d.providers, ...saved.providers } };
+  } catch {
+    cacheStore[slot] = defaultLayout(kind);
+  }
+  return cacheStore[slot];
+}
+
+export function saveLayout(kind: string, layout: PageLayout) {
+  cache[kind] = layout;
+  AsyncStorage.setItem(KEY(kind), JSON.stringify(layout)).catch(() => {});
+  listeners.forEach((l) => l());
+}
+
+export function usePageLayout(kind: string): PageLayout | undefined {
+  const [layout, setLayout] = useState<PageLayout | undefined>(cache[kind]);
+  useEffect(() => {
+    let alive = true;
+    const show = () => { const slot = ck(kind); load(kind).then((l) => { if (alive && slot === ck(kind)) setLayout(l); }); };
+    show();
+    const listener = () => { if (cache[kind]) setLayout(cache[kind]); else show(); };
+    listeners.add(listener);
+    return () => { alive = false; listeners.delete(listener); };
+  }, [kind]);
+  return layout;
+}

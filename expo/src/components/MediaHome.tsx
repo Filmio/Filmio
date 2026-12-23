@@ -1,0 +1,564 @@
+import MaskedViewBase from '@react-native-masked-view/masked-view';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, useFocusEffect } from 'expo-router';
+import { type ComponentType, type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  Animated, Platform, type StyleProp, type ViewStyle, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
+} from 'react-native';
+import { Text } from '@/components/Text';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { play, requestFromProgress } from '@/lib/player';
+import { getSourcePrefs } from '@/lib/sources';
+import * as TMDB from '@/lib/tmdb';
+import {
+  type HeroEntry, type Movie, type PosterItem, progressFraction, remainingMinutes, type Series, type TMDBItem, type WatchProgress,
+} from '@/lib/types';
+import {
+  getAmbientURL, metaLine, posterFromMovie, posterFromSeries, setAmbientURL, subscribeAmbient, tmdbBackdrop, tmdbYear, uniqueBy,
+} from '@/lib/utils';
+import { useLibrary, useSettings, useUserData } from '@/state/AppState';
+import { GENRE_ROWS, PROVIDER_ROWS, resolveGenreRow, resolveProviderRow, runLimited } from '@/lib/discover';
+import { usePageLayout } from '@/lib/layout';
+import { usePrefs } from '@/lib/prefs';
+import { learnGenres } from '@/lib/genres';
+import { cachedHome, saveHome } from '@/lib/homeCache';
+import { sortTitles } from '@/lib/sortTitles';
+import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt';
+import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
+import { PosterMenu, usePosterMenu } from './PosterMenu';
+import { useTabActive, useTabVisible } from '@/lib/activeTab';
+import { Bouncy } from './motion';
+import { Rise, TabEnter } from './TabEnter';
+import { Theme } from './theme';
+import { Card, Glass, openDetail, openList, PageDots, PosterRow, ProgressBar, RatingChips, SectionHeader, TitleLogo, TopActionsBar } from './ui';
+
+// De typings van masked-view passen niet bij React 19; runtime werkt het gewoon.
+const MaskedView = MaskedViewBase as unknown as ComponentType<{ style?: StyleProp<ViewStyle>; maskElement: ReactElement; children?: ReactNode }>;
+
+export type HomeKind = 'all' | 'movie' | 'series';
+const TAB_OF = { all: 'index', movie: 'films', series: 'series' } as const;
+let leader: HomeKind | undefined;
+/** Zoveel rijen staan er meteen; de rest volgt zodra de pagina is binnengekomen */
+const FIRST_ROWS = 3;
+
+/** Startpagina-opbouw: hero-slide + rijen. Gebruikt voor Start, Films en Series. */
+export function MediaHome({ kind }: { kind: HomeKind }) {
+  return <TabEnter tab={TAB_OF[kind]}><MediaPage kind={kind} /></TabEnter>;
+}
+
+function MediaPage({ kind }: { kind: HomeKind }) {
+  const active = useTabActive(TAB_OF[kind]);
+  const visible = useTabVisible(TAB_OF[kind]);
+  // Alle tabbladen bestaan meteen bij het openen. Wat je nog niet hebt bekeken, bouwt alleen het bovenste stuk op.
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (!active || full) return;
+    const t = setTimeout(() => setFull(true), 700);
+    return () => clearTimeout(t);
+  }, [active, full]);
+  const library = useLibrary();
+  const settings = useSettings();
+  const userData = useUserData();
+  const prefs = usePrefs();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+
+  // Begin met wat er de vorige keer stond; alleen titels die nog in je playlist zitten
+  const [saved] = useState(() => {
+    const page = cachedHome(kind);
+    if (!page) return undefined;
+    const ids = new Set([...library.snapshot.movies, ...library.snapshot.series].map((x) => x.id));
+    const own = <T extends { id: string }>(list: T[]) => list.filter((x) => ids.has(x.id));
+    return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length) };
+  });
+  const [hero, setHero] = useState<HeroEntry[]>(saved?.hero ?? []);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [trendingMovies, setTrendingMovies] = useState<PosterItem[]>(kind === 'movie' ? saved?.trending ?? [] : []);
+  const [trendingSeries, setTrendingSeries] = useState<PosterItem[]>(kind === 'series' ? saved?.trending ?? [] : []);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const heroList = useRef<any>(null);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const heroX = useRef(new Animated.Value(0)).current;
+
+  const heroHeight = Math.max(460, height * (width > height ? 0.78 : 0.6));
+  const wantMovies = kind !== 'series';
+  const wantSeries = kind !== 'movie';
+
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const [movies, shows] = await Promise.all([
+        wantMovies ? TMDB.trendingOrEmpty('movie') : Promise.resolve([] as TMDBItem[]),
+        wantSeries ? TMDB.trendingOrEmpty('series') : Promise.resolve([] as TMDBItem[]),
+      ]);
+      if (cancelled) return;
+
+      if (!movies.length && !shows.length) {
+        // TMDB niet bereikbaar: laten staan wat er al was
+        if (library.snapshot.loadedAt) library.setHomeReady(true);
+        return;
+      }
+
+      const toPosters = (items: TMDBItem[]) => {
+        const matched: PosterItem[] = [];
+        for (const item of items) {
+          if (item.mediaType === 'movie') { const m = library.matchMovie(item); if (m) matched.push(posterFromMovie(m, item)); }
+          else { const s = library.matchSeries(item); if (s) matched.push(posterFromSeries(s, item)); }
+        }
+        const list = uniqueBy(matched, (p) => p.id);
+        return list.slice(0, 20).map((p, i) => ({ ...p, rank: i + 1 }));
+      };
+      const newMovies = toPosters(movies);
+      const newShows = toPosters(shows);
+      setTrendingMovies(newMovies);
+      setTrendingSeries(newShows);
+      if (kind !== 'all' && library.snapshot.loadedAt) saveHome(kind, { trending: kind === 'movie' ? newMovies : newShows });
+
+      // Hero: eerst titels die in de playlist staan.
+      const ordered: TMDBItem[] = [];
+      for (let i = 0; i < Math.max(movies.length, shows.length); i++) {
+        if (movies[i]) ordered.push(movies[i]);
+        if (shows[i]) ordered.push(shows[i]);
+      }
+      const available: HeroEntry[] = [];
+      for (const item of ordered) {
+        if (!item.backdropPath) continue;
+        const movie = item.mediaType === 'movie' ? library.matchMovie(item) : undefined;
+        const series = item.mediaType === 'series' ? library.matchSeries(item) : undefined;
+        if (!movie && !series) continue; // niet in de playlist: niet tonen
+        available.push({
+          id: movie?.id ?? series!.id, title: item.title, imageURL: tmdbBackdrop(item), year: tmdbYear(item), kind: item.mediaType,
+          meta: metaLine(tmdbYear(item), undefined, item.mediaType), ratings: { tmdb: item.voteAverage || undefined },
+          overview: item.overview, subject: { movie, series, tmdb: item },
+        });
+      }
+      // Te weinig trending-titels in de playlist? Vul aan met recent toegevoegde titels.
+      if (available.length < 10) {
+        const recent = [
+          ...(wantMovies ? library.recentMovies.map((m) => ({ subject: { movie: m }, title: m.title, year: m.year, kind: 'movie' as const, tmdbID: m.tmdbID, id: m.id })) : []),
+          ...(wantSeries ? library.recentSeries.map((x) => ({ subject: { series: x }, title: x.title, year: x.year, kind: 'series' as const, tmdbID: x.tmdbID, id: x.id })) : []),
+        ].filter((r) => !available.some((a) => a.id === r.id)).slice(0, 10 - available.length);
+        const resolved = await Promise.all(recent.map(async (r) => ({ r, tmdb: await TMDB.resolve(r.tmdbID, r.title, r.year, r.kind) })));
+        for (const { r, tmdb } of resolved) {
+          if (!tmdb?.backdropPath) continue;
+          available.push({
+            id: r.id, title: tmdb.title, imageURL: tmdbBackdrop(tmdb), year: tmdbYear(tmdb) ?? r.year, kind: r.kind,
+            meta: metaLine(tmdbYear(tmdb) ?? r.year, undefined, r.kind), ratings: { tmdb: tmdb.voteAverage || undefined },
+            overview: tmdb.overview, subject: { ...r.subject, tmdb },
+          });
+        }
+      }
+      if (cancelled) return;
+      // Alleen volledige slides: met beeld én beschrijving
+      const complete = (e: HeroEntry) => !!e.imageURL && !!e.overview?.trim();
+      const picked = available.filter((e) => !!e.imageURL).slice(0, 16);
+      // Staan er al slides, dan pas wisselen als de nieuwe helemaal compleet zijn (met logo en scores)
+      setHero((prev) => (prev.length ? prev : picked.filter(complete).slice(0, 10)));
+
+      const enriched = await Promise.all(picked.map(async (entry) => {
+        const tmdb = entry.subject.tmdb!;
+        const [details, extra] = await Promise.all([TMDB.detailsOrUndefined(tmdb), TMDB.extraRatings(tmdb.id, tmdb.mediaType)]);
+        return {
+          ...entry,
+          logoURL: details?.logoURL,
+          meta: metaLine(entry.year, details, entry.kind),
+          overview: entry.overview || details?.overview || '',
+          ratings: TMDB.mergeRatings(entry.ratings, extra),
+        };
+      }));
+      if (!cancelled) {
+        const next = enriched.filter(complete).slice(0, 10);
+        if (library.snapshot.loadedAt) {
+          setHero(next);
+          if (kind !== 'all' && next.length) saveHome(kind, { hero: next });
+        }
+        if (library.snapshot.loadedAt) library.setHomeReady(true);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [library.snapshot.movies, settings.mdblistKey, kind, prefs.metaLang]);
+
+  useEffect(() => { if (heroIndex >= hero.length && heroIndex > 0) setHeroIndex(Math.max(0, hero.length - 1)); }, [hero.length, heroIndex]);
+
+  // Automatisch doorbladeren van de slide
+  useEffect(() => {
+    // Alleen doorbladeren als je de pagina ook echt ziet
+    if (hero.length < 2 || !visible) return;
+    const t = setTimeout(() => {
+      const next = (heroIndex + 1) % hero.length;
+      heroList.current?.scrollToIndex({ index: next, animated: true });
+      setHeroIndex(next);
+    }, 9000);
+    return () => clearTimeout(t);
+  }, [heroIndex, hero.length, visible]);
+
+  const onHeroScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const i = Math.round(e.nativeEvent.contentOffset.x / width);
+    if (i !== heroIndex) setHeroIndex(i);
+  };
+
+  const known = useMemo(() => ({ movies: new Set(library.snapshot.movies.map((m) => m.id)), series: new Set(library.snapshot.series.map((x) => x.id)) }), [library.snapshot.movies, library.snapshot.series]);
+  const continueWatching = useMemo(
+    () => {
+      // Alleen titels die nog in een actieve playlist staan (anders kun je ze niet afspelen)
+      const { movies: movieIDs, series: seriesIDs } = known;
+      return userData.continueWatching.filter((p) => {
+        if (kind !== 'all' && (kind === 'movie' ? p.kind !== 'movie' : p.kind !== 'series')) return false;
+        if (p.kind === 'movie') return movieIDs.has(p.id);
+        if (p.kind === 'live') return library.snapshot.channels.some((c) => c.id === p.id);
+        if (p.seriesID) return seriesIDs.has(p.seriesID);
+        return library.snapshot.series.length > 0;
+      });
+    },
+    [userData.continueWatching, kind, known],
+  );
+
+  const favorites = useMemo(() => {
+    // Volgorde uit Instellingen → Inhoud; standaard zoals in de playlist
+    const at = [...userData.favorites];
+    const sorted = <T extends { id: string; title: string; year?: number }>(list: T[]) => {
+      const own = list.filter((x) => userData.favorites.has(x.id));
+      if (prefs.titleFavSort === 'az') own.sort((a, b) => a.title.localeCompare(b.title, 'nl', { numeric: true }));
+      else if (prefs.titleFavSort === 'added') own.sort((a, b) => at.indexOf(b.id) - at.indexOf(a.id));
+      else if (prefs.titleFavSort === 'year') own.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
+      return own;
+    };
+    return {
+      movies: kind === 'series' ? [] : sorted(library.movies).map((m) => posterFromMovie(m)),
+      series: kind === 'movie' ? [] : sorted(library.series).map((x) => posterFromSeries(x)),
+    };
+  }, [kind, library.snapshot.movies, userData.favorites, prefs.titleFavSort]);
+  const allFavorites = useMemo(() => [...favorites.movies, ...favorites.series], [favorites]);
+  const favoriteRow = useMemo(() => allFavorites.slice(0, 30), [allFavorites]);
+  const recentMovies = useMemo(() => library.recentMovies.map((m) => posterFromMovie(m)), [library.recentMovies]);
+  const recentSeries = useMemo(() => library.recentSeries.map((x) => posterFromSeries(x)), [library.recentSeries]);
+
+  // Eigen genre-rijen (Actie, Misdaad, ...) met alleen titels uit de playlist
+  // Eén Trending-rij: op Start films en series om en om, anders alleen films of alleen series
+  const trendingAll = useMemo(() => {
+    if (kind === 'movie') return trendingMovies;
+    if (kind === 'series') return trendingSeries;
+    const out: PosterItem[] = [];
+    for (let i = 0; i < Math.max(trendingMovies.length, trendingSeries.length); i++) {
+      if (trendingMovies[i]) out.push(trendingMovies[i]);
+      if (trendingSeries[i]) out.push(trendingSeries[i]);
+    }
+    // Doorlopend nummeren (anders staan er twee keer 1, 2, …)
+    return out.map((p, i) => ({ ...p, rank: i + 1 }));
+  }, [kind, trendingMovies, trendingSeries]);
+  // Zelf gekozen achtergronden (Metadata aanpassen) toepassen op de slideshow
+  const artVersion = useCustomArtVersion();
+  const heroArt = useMemo(() => hero.map((e) => {
+    const custom = getCustomBackdrop(artKey(e.kind, e.subject.tmdb?.id, e.subject.movie?.id ?? e.subject.series?.id));
+    return custom ? { ...e, imageURL: custom } : e;
+  }), [hero, artVersion]);
+  const layout = usePageLayout(kind);
+  const ambient = useSyncExternalStore(subscribeAmbient, getAmbientURL);
+  const show = (id: string) => layout?.fixed[id] ?? true;
+  /** De hele rij voor "alles bekijken"; op de pagina zelf staan de eerste dertig */
+  const wholeRows = useRef(new Map<string, PosterItem[]>());
+  // Van de nieuwste titels uitzoeken bij welk genre ze horen, rustig nadat de pagina staat
+  const [genreVersion, setGenreVersion] = useState(0);
+  useEffect(() => {
+    if (!library.homeReady || kind === 'all') return;
+    const list = kind === 'movie' ? library.movies : library.series;
+    const timer = setTimeout(() => learnGenres(kind, sortTitles<Movie | Series>(list, 'recent', list), () => setGenreVersion((v) => v + 1)), 2500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [library.homeReady, library.contentKey, kind]);
+  const [genreRows, setGenreRows] = useState<{ id: string; title: string; items: PosterItem[] }[]>(saved?.rows ?? []);
+  useEffect(() => {
+    let cancelled = false;
+    const matcher = {
+      matchMovie: library.matchMovie, matchSeries: library.matchSeries, movies: library.movies, series: library.series,
+      categories: library.snapshot.categories,
+    };
+    if (!layout) return;
+    // Op Start komen films en series door elkaar in één rij
+    const both = async (load: (k: 'movie' | 'series') => Promise<PosterItem[]>): Promise<PosterItem[]> => {
+      if (kind !== 'all') return load(kind);
+      const [m, t] = await Promise.all([load('movie'), load('series')]);
+      const out: PosterItem[] = [];
+      for (let i = 0; i < Math.max(m.length, t.length); i++) { if (m[i]) out.push(m[i]); if (t[i]) out.push(t[i]); }
+      return out;
+    };
+    const libraryKey = library.contentKey;
+    // Gekozen categorieën en streamingdiensten, in vaste volgorde
+    const rows = [
+      ...GENRE_ROWS.filter((r) => (kind === 'all' || (kind === 'movie' ? r.movieGenre : r.tvGenre)) && layout.genres[r.title])
+        .map((r) => ({ id: `genre-${r.title}`, title: r.title, load: () => both((k) => resolveGenreRow(k, r, matcher, libraryKey, prefs.titleSort, genreVersion)) })),
+      ...PROVIDER_ROWS.filter((p) => layout.providers[p.id])
+        .map((p) => ({ id: `provider-${p.id}`, title: p.title, load: () => both((k) => resolveProviderRow(k, p, matcher, libraryKey, prefs.titleSort)) })),
+    ];
+    const found: Record<number, PosterItem[]> = {};
+    // Rijen die nog laden, houden zolang hun vorige titels
+    const merge = (prev: { id: string; items: PosterItem[] }[]) =>
+      rows.map((r, j) => ({ id: r.id, title: r.title, items: found[j] ?? prev.find((p) => p.id === r.id)?.items ?? [] })).filter((r) => r.items.length);
+    setGenreRows(merge);
+    runLimited(rows.map((r) => r.load), 4, (i, items) => {
+      if (items.length) { found[i] = items.slice(0, 30); wholeRows.current.set(rows[i].id, items); } // niets gevonden kan ook "geen verbinding" zijn
+      if (cancelled) return;
+      setGenreRows((prev) => {
+        const next = merge(prev);
+        if (kind !== 'all' && library.snapshot.loadedAt) saveHome(kind, { rows: next });
+        return next;
+      });
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, library.snapshot.movies, layout, prefs.titleSort, genreVersion]);
+
+  const backdrop = heroArt[heroIndex]?.imageURL ?? heroArt[0]?.imageURL;
+  // De slide van de pagina waar je het laatst was, bepaalt de achtergrond van Live, Instellingen en andere schermen
+  const backdropRef = useRef(backdrop);
+  backdropRef.current = backdrop;
+  useFocusEffect(useCallback(() => { leader = kind; setAmbientURL(backdropRef.current); }, [kind]));
+  useEffect(() => { if (leader === kind) setAmbientURL(backdrop); }, [backdrop, kind]);
+
+  // Paneel met alle mappen uit de playlist (de drie streepjes linksboven)
+  const drawer = useRef(new Animated.Value(0)).current;
+  const drawerWidth = Math.min(300, width - 90);
+  const drawerShift = useMemo(() => Animated.multiply(drawer, drawerWidth), [drawer, drawerWidth]);
+  const openFixedRef = useRef((_: FixedFolder) => {});
+  openFixedRef.current = (id: FixedFolder) => {
+    if (id === 'all') router.push({ pathname: '/browse', params: { kind: kind === 'series' ? 'series' : 'movie' } });
+    else if (id === 'trending') openList('Trending', trendingAll);
+    else if (id === 'favorites') {
+      openList('Favorieten', allFavorites, true);
+    } else {
+      const items = continueWatching.flatMap((p) => {
+        if (kind === 'movie') { const m = library.snapshot.movies.find((x) => x.id === p.id); return m ? [posterFromMovie(m)] : []; }
+        const x = library.snapshot.series.find((s) => s.id === p.seriesID);
+        return x ? [posterFromSeries(x)] : [];
+      });
+      openList('Verder Kijken', items);
+    }
+  };
+  const openFixed = useCallback((id: FixedFolder) => openFixedRef.current(id), []);
+
+  // Alle rijen onder de slide, in vaste volgorde; ze komen na elkaar binnen
+  const sections: { key: string; node: ReactNode }[] = [];
+  const row = (key: string, title: string, items: PosterItem[], all: () => PosterItem[], listTitle = title, hideHeart = false) => {
+    if (items.length) sections.push({ key, node: <PosterRow still title={title} items={items} hideHeart={hideHeart} onSeeAll={() => openList(listTitle, all(), hideHeart)} /> });
+  };
+  if (show('continue') && continueWatching.length) {
+    sections.push({ key: 'continue', node: (
+      <View style={{ gap: 12 }}>
+        <SectionHeader title="Verder kijken" />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Theme.pad, gap: 14 }}>
+          {continueWatching.map((p) => <ContinueWatchingCard key={p.id} progress={p} />)}
+        </ScrollView>
+      </View>
+    ) });
+  }
+  if (show('trending')) row('trending', 'Trending', trendingAll, () => trendingAll);
+  if (wantMovies && show('recentMovies')) row('recentMovies', 'Recent toegevoegd · Films', recentMovies, () => recentMovies, 'Recent toegevoegd');
+  if (wantSeries && show('recentSeries')) row('recentSeries', 'Recent toegevoegd · Series', recentSeries, () => recentSeries, 'Recent toegevoegd');
+  if (show('favorites')) row('favorites', 'Favorieten', favoriteRow, () => allFavorites, 'Favorieten', true);
+  for (const r of genreRows) row(r.id, r.title, r.items, () => wholeRows.current.get(r.id) ?? r.items);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: Theme.background }}>
+      {/* Buiten beeld de sfeer van de open pagina; bij het openen vloeit die over in die van de eigen slide */}
+      <BlurredBackdrop url={active ? backdrop ?? ambient : ambient ?? backdrop} heroHeight={heroHeight} />
+      <Animated.View style={{ flex: 1, transform: [{ translateX: drawerShift }] }}>
+      <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
+        contentContainerStyle={{ paddingBottom: Theme.tabBarSpace, gap: 30 }}
+      >
+        {hero.length ? (
+          <Rise mode="fade" style={{ gap: 22 }}>
+            <View style={{ height: heroHeight }}>
+              <HeroBackdrop entries={heroArt} index={heroIndex} width={width} height={heroHeight} scrollY={scrollY} heroX={heroX} />
+              <Animated.FlatList
+                ref={heroList}
+                data={hero}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                keyExtractor={(e: HeroEntry) => e.id}
+                scrollEventThrottle={16}
+                onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: heroX } } }], { useNativeDriver: true })}
+                onMomentumScrollEnd={onHeroScroll}
+                getItemLayout={(_: unknown, index: number) => ({ length: width, offset: width * index, index })}
+                renderItem={({ item }: { item: HeroEntry }) => <HeroText entry={item} width={width} height={heroHeight} />}
+              />
+            </View>
+            {hero.length > 1 ? <PageDots count={hero.length} index={heroIndex} /> : null}
+          </Rise>
+        ) : (
+          <View style={{ height: insets.top + 70 }} />
+        )}
+
+        {library.error && !library.snapshot.loadedAt ? (
+          <Card style={{ marginHorizontal: Theme.pad, gap: 10 }}>
+            <Text style={{ color: '#FFA94D', fontSize: 17, fontWeight: '600' }}>Kon de playlist niet laden</Text>
+            <Text style={{ color: Theme.secondaryText }}>{library.error}</Text>
+            <Pressable onPress={() => library.refresh()}><Text style={{ color: '#fff', fontWeight: '600' }}>Opnieuw proberen</Text></Pressable>
+          </Card>
+        ) : null}
+
+        {(full ? sections : sections.slice(0, FIRST_ROWS)).map((x, i) => <Rise key={x.key} mode="row" index={i}>{x.node}</Rise>)}
+
+        {(
+          <View style={{ alignItems: 'center', marginTop: 4 }}>
+            <Pressable onPress={() => router.push({ pathname: '/edit-layout', params: { kind } })} accessibilityLabel="Pagina bewerken">
+              <Glass style={{ paddingHorizontal: 24, height: 40, justifyContent: 'center' }}>
+                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '500' }}>Bewerken</Text>
+              </Glass>
+            </Pressable>
+          </View>
+        )}
+      </Animated.ScrollView>
+      </Animated.View>
+
+      {kind !== 'all' ? <FolderDrawerHost kind={kind} width={drawerWidth} progress={drawer} onFixed={openFixed} /> : null}
+      <View style={{ position: 'absolute', top: insets.top + 4, right: Theme.pad }}>
+        <TopActionsBar />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Voor een wazige achtergrond is een kleine versie van het beeld genoeg: dat scheelt de iPhone veel rekenwerk.
+ * iOS vervaagt in beeldpunten van het plaatje zelf, dus de sterkte krimpt mee.
+ */
+function softImage(url: string): { url: string; radius: number } {
+  const m = Platform.OS === 'ios' ? /^(https:\/\/image\.tmdb\.org\/t\/p\/)(w1280|w780|original)(\/.*)$/.exec(url) : null;
+  return m ? { url: `${m[1]}w300${m[3]}`, radius: 80 * (300 / (m[2] === 'w780' ? 780 : 1280)) } : { url, radius: 80 };
+}
+
+/** De slide-afbeelding loopt wazig door achter de hele pagina, zoals in het ontwerp. */
+export function BlurredBackdrop({ url, heroHeight }: { url?: string; heroHeight: number }) {
+  const soft = url ? softImage(url) : undefined;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {soft ? (
+        <Image source={soft.url} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: heroHeight * 1.35 }} contentFit="cover" blurRadius={soft.radius} transition={800} />
+      ) : null}
+      <LinearGradient
+        colors={['rgba(19,20,18,0.15)', 'rgba(19,20,18,0.35)', 'rgba(19,20,18,0.75)', Theme.background]}
+        locations={[0, 0.45, 0.75, 1]}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: heroHeight * 1.35 }}
+      />
+      <View style={{ position: 'absolute', top: heroHeight * 1.35 - 1, left: 0, right: 0, bottom: 0, backgroundColor: Theme.background }} />
+    </View>
+  );
+}
+
+/**
+ * Afbeeldingslaag van de slide, los van de lijst: schuift mee met swipen en rekt
+ * op bij omlaag trekken, zodat de bovenkant altijd gevuld blijft.
+ */
+function HeroBackdrop({ entries, index, width, height, scrollY, heroX }: {
+  entries: HeroEntry[]; /** De slide die nu in beeld is */ index: number; width: number; height: number; scrollY: Animated.Value; heroX: Animated.Value;
+}) {
+  // Eerst alleen deze slide en zijn buren laden; wat geladen is blijft staan, zodat terugbladeren niet flitst
+  const seen = useRef(new Set<string>()).current;
+  entries.forEach((e, i) => { if (Math.abs(i - index) <= 1) seen.add(e.id); });
+  const stretch = {
+    transform: [
+      { translateY: scrollY.interpolate({ inputRange: [-height, 0, 1], outputRange: [-height / 2, 0, 0], extrapolateRight: 'clamp' }) },
+      { scale: scrollY.interpolate({ inputRange: [-height, 0, 1], outputRange: [2, 1, 1], extrapolateRight: 'clamp' }) },
+    ],
+  };
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, width, height }, stretch]}>
+      <Animated.View style={{ flexDirection: 'row', width: width * entries.length, height, transform: [{ translateX: Animated.multiply(heroX, -1) }] }}>
+        {entries.map((entry) => (
+          <View key={entry.id} style={{ width, height }}>
+            {entry.imageURL && seen.has(entry.id) ? (
+              <MaskedView
+                style={StyleSheet.absoluteFill}
+                maskElement={<LinearGradient colors={['#000', '#000', 'rgba(0,0,0,0.5)', 'transparent']} locations={[0, 0.45, 0.72, 0.95]} style={StyleSheet.absoluteFill} />}
+              >
+                <Image source={entry.imageURL} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
+              </MaskedView>
+            ) : null}
+            <LinearGradient
+              colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']}
+              locations={[0, 0.2, 0.45, 0.8, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          </View>
+        ))}
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+function HeroText({ entry, width, height }: { entry: HeroEntry; width: number; height: number }) {
+  return (
+    <Pressable onPress={() => openDetail(entry)} style={{ width, height, justifyContent: 'flex-end' }}>
+      <View style={{ alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingBottom: 4 }}>
+        <TitleLogo logoURL={entry.logoURL} title={entry.title} maxWidth={Math.min(320, width - 60)} maxHeight={130} />
+        {entry.meta ? <Text style={{ color: 'rgba(255,255,255,0.92)', fontSize: 17, fontWeight: '500', textAlign: 'center' }}>{entry.meta}</Text> : null}
+        <RatingChips ratings={entry.ratings} />
+        {entry.overview ? (
+          <Text numberOfLines={3} style={{ color: 'rgba(255,255,255,0.72)', fontSize: 16, textAlign: 'center', maxWidth: 640 }}>{entry.overview}</Text>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
+  const frame = useRef<any>(null);
+  const menu = usePosterMenu(frame);
+  const library = useLibrary();
+  // Instellingen → Bronnen → "Verder kijken direct afspelen": anders eerst de infopagina
+  const find = () => ({
+    movie: progress.kind === 'movie' ? library.snapshot.movies.find((m) => m.id === progress.id) : undefined,
+    series: progress.seriesID ? library.snapshot.series.find((x) => x.id === progress.seriesID) : undefined,
+  });
+  const open = () => {
+    if (getSourcePrefs().continueDirect) { play(requestFromProgress(progress)); return; }
+    const { movie, series } = find();
+    if (movie) openDetail({ subject: { movie } });
+    else if (series) openDetail({ subject: { series } });
+    else play(requestFromProgress(progress));
+  };
+  const remaining = remainingMinutes(progress);
+  const subtitle = [progress.subtitle, remaining > 0 ? `nog ${remaining} min` : undefined].filter(Boolean).join(' · ');
+  const box = { width: 274, height: 154, borderRadius: 16, overflow: 'hidden', backgroundColor: Theme.card, justifyContent: 'flex-end' } as const;
+  const face = (
+    <>
+        {progress.imageURL ? <Image source={progress.imageURL} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.75)']} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
+        <View style={{ padding: 12, gap: 12 }}>
+          {progress.logoURL ? (
+            <TitleLogo logoURL={progress.logoURL} title={progress.title} maxWidth={180} maxHeight={56} align="left" />
+          ) : (
+            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 28, fontWeight: '900', letterSpacing: -0.5 }}>{progress.title.toUpperCase()}</Text>
+          )}
+          <ProgressBar value={progressFraction(progress)} />
+        </View>
+    </>
+  );
+  // Pas opzoeken als het menu opengaat
+  const subject = menu.anchor ? find() : undefined;
+  return (
+    <Bouncy onPress={open} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" to={0.96} style={{ width: 274, gap: 10 }}>
+      <View ref={frame} collapsable={false} style={box}>{face}</View>
+      <View style={{ gap: 3 }}>
+        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17, fontWeight: '600' }}>{progress.title}</Text>
+        <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 15 }}>{subtitle}</Text>
+      </View>
+      {menu.anchor && subject ? (
+        <PosterMenu anchor={menu.anchor} noLayout resuming poster={<View style={box}>{face}</View>} onClose={menu.close} onPlay={() => play(requestFromProgress(progress))}
+          item={{ id: progress.seriesID ?? progress.id, title: progress.title, subject }} />
+      ) : null}
+    </Bouncy>
+  );
+}
+

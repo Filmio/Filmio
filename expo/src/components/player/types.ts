@@ -1,0 +1,62 @@
+import type { Ref } from 'react';
+import type { Aspect, PlayerPrefs } from '@/lib/playerSession';
+
+/** De spelers waar Watchtivo mee kan afspelen. KSPlayer en AetherEngine zitten alleen in de eigen app. */
+export type EngineID = 'apple' | 'ksplayer' | 'aether';
+export const ENGINE_NAMES: Record<EngineID, string> = { apple: 'Apple', aether: 'AetherEngine', ksplayer: 'KSPlayer' };
+
+export interface PlayerTrack { id: string; label: string; /** Taalcode, als de speler die kent */ language?: string }
+
+export interface TrackState {
+  audio: PlayerTrack[];
+  subtitles: PlayerTrack[];
+  audioID?: string;
+  subtitleID?: string;
+}
+
+/** Gegevens voor "Stream info"; alleen wat de speler echt weet. */
+export interface StreamInfo {
+  width?: number;
+  height?: number;
+  range?: string;
+  fps?: number;
+  codec?: string;
+  bitrate?: number;
+  /** Verschil tussen beeld en geluid in seconden */
+  sync?: number;
+  dropped?: number;
+}
+
+/** Wat elke speler moet kunnen, zodat de bediening voor alle spelers gelijk is. */
+export interface SurfaceHandle {
+  play(): void;
+  pause(): void;
+  seek(seconds: number): void;
+  setRate(rate: number): void;
+  selectAudio(id: string): void;
+  selectSubtitle(id: string | undefined): void;
+  info(): Promise<StreamInfo>;
+}
+
+interface SurfaceEvents {
+  onStatus(status: 'loading' | 'ready' | 'error', message?: string): void;
+  onPlaying?(playing: boolean): void;
+  /** duration is 0 bij live tv */
+  onTime?(position: number, duration: number): void;
+  onTracks?(tracks: TrackState): void;
+  /** Ondertitelregel die de app zelf moet tekenen (Apple tekent ze zelf) */
+  onCue?(text: string): void;
+  onEnd?(): void;
+}
+
+export interface SurfaceProps extends SurfaceEvents {
+  ref?: Ref<SurfaceHandle>;
+  url: string;
+  title: string;
+  subtitle?: string;
+  artwork?: string;
+  live: boolean;
+  startAt: number;
+  aspect: Aspect;
+  prefs: PlayerPrefs;
+}

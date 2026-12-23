@@ -1,0 +1,88 @@
+import AsyncStorage from '@/lib/store';
+import { Image } from 'expo-image';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { trendingOrEmpty } from '@/lib/tmdb';
+import { tmdbPoster } from '@/lib/utils';
+import { reduceMotion } from './motion';
+
+const GAP = 11;
+const TILT = '-14deg';
+const SECONDS = [46, 60, 52, 66]; // elke kolom een eigen tempo
+const EMPTY = ['#2b332a', '#26302f', '#33302a', '#2a2d36', '#322a2d'];
+
+/**
+ * De posters van de vorige keer worden bewaard en staan dus meteen klaar, ook zonder internet.
+ * Daarna haalt de app nieuwe op; lukt dat niet (het internet is vlak na het openen vaak nog niet klaar), dan probeert hij het opnieuw.
+ */
+const SAVED = 'watchtivo.posterWall';
+const RETRY = [800, 2000, 4000, 8000];
+let known: string[] = [];
+const saved = AsyncStorage.getItem(SAVED).then((raw) => {
+  const list: unknown = raw ? JSON.parse(raw) : [];
+  if (!known.length && Array.isArray(list)) known = list.filter((x): x is string => typeof x === 'string');
+}).catch(() => {});
+let fresh: Promise<void> | undefined;
+async function fetchPosters() {
+  for (let i = 0; ; i++) {
+    const [movies, shows] = await Promise.all([trendingOrEmpty('movie'), trendingOrEmpty('series')]);
+    const out: string[] = [];
+    for (let k = 0; k < Math.max(movies.length, shows.length); k++) for (const x of [movies[k], shows[k]]) { const url = tmdbPoster(x); if (url) out.push(url); }
+    if (out.length) {
+      // Staat er al een wand, dan wisselen de posters niet onder je ogen; de nieuwe zijn voor de volgende keer
+      if (!known.length) known = out;
+      AsyncStorage.setItem(SAVED, JSON.stringify(out)).catch(() => {});
+      Image.prefetch(out, 'disk').catch(() => {});
+      return;
+    }
+    if (i >= RETRY.length) { fresh = undefined; return; }
+    await new Promise((done) => setTimeout(done, RETRY[i]));
+  }
+}
+
+/** Schuine wand met posters van populaire films en series, die langzaam naar beneden schuift. */
+export function PosterWall() {
+  const { width, height } = useWindowDimensions();
+  const [posters, setPosters] = useState<string[]>(known);
+  useEffect(() => {
+    let alive = true;
+    const use = () => { if (alive && known.length) setPosters(known); };
+    saved.then(() => { use(); fresh ??= fetchPosters(); return fresh; }).then(use);
+    return () => { alive = false; };
+  }, []);
+
+  const w = Math.min(150, Math.max(112, width * 0.32));
+  const h = w * 1.5;
+  const columns = Math.ceil((width * 1.5) / (w + GAP)) + 1;
+  const rows = Math.ceil((height * 1.35) / (h + GAP));
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={{ position: 'absolute', flexDirection: 'row', gap: GAP, left: (width - columns * (w + GAP)) / 2, top: -height * 0.24, transform: [{ rotate: TILT }] }}>
+        {Array.from({ length: columns }, (_, c) => (
+          <Column key={c} seconds={SECONDS[c % SECONDS.length]} span={rows * (h + GAP)}
+            // Elke kolom andere titels; de reeks staat er twee keer, zodat hij zonder sprong doorloopt
+            items={Array.from({ length: rows }, (_, r) => ({ url: posters.length ? posters[(c * rows + r) % posters.length] : undefined, color: EMPTY[(c * 3 + r) % EMPTY.length] }))} w={w} h={h} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Column({ items, seconds, span, w, h }: { items: { url?: string; color: string }[]; seconds: number; span: number; w: number; h: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduceMotion()) return;
+    const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: seconds * 1000, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [v, seconds]);
+  return (
+    <Animated.View style={{ gap: GAP, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-span, 0] }) }] }}>
+      {[...items, ...items].map((p, i) => (
+        <View key={i} style={{ width: w, height: h, borderRadius: 14, overflow: 'hidden', backgroundColor: p.color }}>
+          {p.url ? <Image source={p.url} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} cachePolicy="memory-disk" /> : null}
+        </View>
+      ))}
+    </Animated.View>
+  );
+}

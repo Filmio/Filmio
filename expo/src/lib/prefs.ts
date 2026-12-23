@@ -1,0 +1,201 @@
+import AsyncStorage from '@/lib/store';
+import { useSyncExternalStore } from 'react';
+import { ownChoice } from './cleanNames';
+
+/** Alle keuzes uit Instellingen (Inhoud, Speler, Ondertitels, Uiterlijk en Meldingen). Elk profiel heeft eigen keuzes. */
+export type EngineChoice = 'auto' | 'aether' | 'ksplayer';
+export type ToolID = 'subtitles' | 'audio' | 'more' | 'rotate';
+export type TabID = 'index' | 'films' | 'series' | 'live' | 'find';
+
+export interface SubtitleStyle {
+  system: boolean;
+  font: string;
+  size: number;
+  color: string;
+  background: 'none' | 'half' | 'full';
+  edge: 'off' | 'shadow' | 'thin' | 'thick';
+  edgeColor: string;
+  position: 'bottom' | 'middle' | 'top';
+  margin: number;
+  bold: boolean;
+  italic: boolean;
+}
+export const SUBTITLE_DEFAULT: SubtitleStyle = {
+  system: false, font: 'system', size: 22, color: '#FFFFFF', background: 'none', edge: 'shadow', edgeColor: '#000000', position: 'bottom', margin: 0, bold: false, italic: false,
+};
+export const TOOLS_DEFAULT: ToolID[] = ['subtitles', 'audio', 'more', 'rotate'];
+export const TABS_DEFAULT: TabID[] = ['films', 'series', 'live'];
+
+export interface Prefs {
+  // Inhoud
+  channelSort: 'manual' | 'az' | 'za' | 'number';
+  channelFavSort: 'default' | 'az' | 'added';
+  channelFolderSort: 'manual' | 'az' | 'za';
+  titleSort: 'recent' | 'az' | 'year' | 'rating' | 'playlist';
+  titleFavSort: 'default' | 'az' | 'added' | 'year';
+  hideAnime: boolean;
+  hideAdult: boolean;
+  // Speler
+  engineLive: EngineChoice;
+  engineVOD: EngineChoice;
+  audioLang: string;
+  subtitles: 'off' | 'vod' | 'live' | 'always';
+  subtitleLang: string;
+  forced: boolean;
+  asyncDecode: boolean;
+  tools: ToolID[];
+  autoNext: boolean;
+  nextButton: boolean;
+  /** Seconden voor het einde; 0 = automatisch */
+  nextBefore: number;
+  skipIntro: boolean;
+  autoSkipIntro: boolean;
+  back: number;
+  forward: number;
+  liveRewind: boolean;
+  liveWindow: number;
+  liveStep: number;
+  subtitleStyle: SubtitleStyle;
+  // Uiterlijk
+  metaLang: string;
+  posterSource: 'tmdb' | 'playlist';
+  startPage: TabID;
+  clock: '24' | '12';
+  tabs: TabID[];
+  hideChannelNames: boolean;
+  rawLogos: boolean;
+  streamBadge: boolean;
+  posterScore: 'none' | 'tmdb' | 'imdb' | 'rt';
+  /** Teksten die uit de namen van zenders verdwijnen */
+  hiddenLabels: string[];
+  /** Teksten die uit de namen van mappen (live tv, films en series) verdwijnen */
+  hiddenFolderLabels: string[];
+  /** De speler werd vroeger ook in de speler zelf blijvend gekozen; die keuze is één keer teruggezet */
+  engineOnce: boolean;
+  // Meldingen
+  notifyReminders: boolean;
+  notifyEpisodes: boolean;
+}
+
+const DEFAULTS: Prefs = {
+  channelSort: 'manual', channelFavSort: 'default', channelFolderSort: 'manual', titleSort: 'recent', titleFavSort: 'default',
+  hideAnime: false, hideAdult: false,
+  engineLive: 'auto', engineVOD: 'auto', audioLang: '', subtitles: 'vod', subtitleLang: '', forced: false, asyncDecode: true,
+  tools: TOOLS_DEFAULT, autoNext: true, nextButton: true, nextBefore: 0, skipIntro: true, autoSkipIntro: false, back: 10, forward: 10,
+  liveRewind: true, liveWindow: 60, liveStep: 15, subtitleStyle: SUBTITLE_DEFAULT,
+  metaLang: 'nl-NL', posterSource: 'tmdb', startPage: 'films', clock: '24', tabs: TABS_DEFAULT,
+  hideChannelNames: false, rawLogos: true, streamBadge: false,
+  posterScore: 'none',
+  hiddenLabels: [], hiddenFolderLabels: [], engineOnce: true,
+  notifyReminders: true, notifyEpisodes: false,
+};
+
+const key = (id: string) => (id === 'default' ? 'watchtivo.prefs' : `watchtivo.prefs.${id}`);
+let profile = '';
+let state: Prefs = DEFAULTS;
+let loaded = false;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+/** Vóór het eerste scherm inlezen, zodat bijvoorbeeld de tabbalk meteen klopt. */
+export async function loadPrefs(id: string) {
+  if (id === profile) return;
+  profile = id;
+  loaded = false;
+  let next = DEFAULTS;
+  try {
+    const raw = await AsyncStorage.getItem(key(id));
+    const saved = raw ? (JSON.parse(raw) as Partial<Prefs>) : {};
+    // Keuzes die niet meer in Instellingen staan, mogen ook niet stiekem actief blijven
+    for (const k of Object.keys(saved)) if (!(k in DEFAULTS)) delete (saved as Record<string, unknown>)[k];
+    // De speler van Apple is geen keuze meer
+    for (const k of ['engineLive', 'engineVOD'] as const) if ((saved[k] as string) === 'apple' || !saved.engineOnce) delete saved[k];
+    // Zenders en mappen hadden eerst samen één lijst
+    if (saved.hiddenLabels && !saved.hiddenFolderLabels) saved.hiddenFolderLabels = saved.hiddenLabels;
+    for (const k of ['hiddenLabels', 'hiddenFolderLabels'] as const) if (saved[k] && !ownChoice(saved[k])) delete saved[k];
+    if (saved.tabs) { saved.tabs = saved.tabs.filter((t) => t !== 'index'); if (!saved.tabs.length) delete saved.tabs; }
+    next = { ...DEFAULTS, ...saved, subtitleStyle: { ...SUBTITLE_DEFAULT, ...saved.subtitleStyle } };
+  } catch { /* standaard */ }
+  if (profile !== id) return;
+  state = next;
+  loaded = true;
+  emit();
+}
+export const getPrefs = () => state;
+export function setPrefs(patch: Partial<Prefs>) {
+  state = { ...state, ...patch };
+  emit();
+  if (loaded) AsyncStorage.setItem(key(profile), JSON.stringify(state)).catch(() => {});
+}
+export const setSubtitleStyle = (patch: Partial<SubtitleStyle>) => setPrefs({ subtitleStyle: { ...state.subtitleStyle, ...patch } });
+export const deletePrefs = (id: string) => { AsyncStorage.removeItem(key(id)).catch(() => {}); };
+const subscribePrefs = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+/** Van welk profiel de keuzes nu geladen zijn; leeg zolang dat nog bezig is. */
+export const usePrefsProfile = () => useSyncExternalStore(subscribePrefs, () => (loaded ? profile : ''));
+export const usePrefs = () => useSyncExternalStore(subscribePrefs, () => state);
+/** Alleen opnieuw tekenen als deze ene keuze verandert. */
+export const usePref = <K extends keyof Prefs>(k: K): Prefs[K] => useSyncExternalStore(subscribePrefs, () => state[k]);
+
+// MARK: Talen
+
+export interface Language { code: string; name: string; test: RegExp }
+/** Taal van een spoor herkennen aan de code (nl, nld, dut) of de naam. */
+export const LANGUAGES: Language[] = [
+  { code: 'nl', name: 'Nederlands', test: /^(nl|nld|dut)\b|nederlands|dutch/i },
+  { code: 'en', name: 'Engels', test: /^(en|eng)\b|engels|english/i },
+  { code: 'de', name: 'Duits', test: /^(de|deu|ger)\b|duits|german|deutsch/i },
+  { code: 'fr', name: 'Frans', test: /^(fr|fra|fre)\b|frans|french|français/i },
+  { code: 'es', name: 'Spaans', test: /^(es|spa)\b|spaans|spanish|español/i },
+  { code: 'it', name: 'Italiaans', test: /^(it|ita)\b|italiaans|italian/i },
+  { code: 'pt', name: 'Portugees', test: /^(pt|por)\b|portugees|portuguese|português/i },
+  { code: 'tr', name: 'Turks', test: /^(tr|tur)\b|turks|turkish|türkçe/i },
+  { code: 'ar', name: 'Arabisch', test: /^(ar|ara)\b|arabisch|arabic/i },
+  { code: 'pl', name: 'Pools', test: /^(pl|pol)\b|pools|polish|polski/i },
+  { code: 'ru', name: 'Russisch', test: /^(ru|rus)\b|russisch|russian/i },
+  { code: 'ro', name: 'Roemeens', test: /^(ro|ron|rum)\b|roemeens|romanian/i },
+  { code: 'el', name: 'Grieks', test: /^(el|ell|gre)\b|grieks|greek/i },
+  { code: 'da', name: 'Deens', test: /^(da|dan)\b|deens|danish/i },
+  { code: 'sv', name: 'Zweeds', test: /^(sv|swe)\b|zweeds|swedish/i },
+  { code: 'no', name: 'Noors', test: /^(no|nor|nb|nob)\b|noors|norwegian/i },
+  { code: 'fi', name: 'Fins', test: /^(fi|fin)\b|fins|finnish/i },
+  { code: 'hi', name: 'Hindi', test: /^(hi|hin)\b|hindi/i },
+  { code: 'ja', name: 'Japans', test: /^(ja|jpn)\b|japans|japanese/i },
+  { code: 'ko', name: 'Koreaans', test: /^(ko|kor)\b|koreaans|korean/i },
+  { code: 'zh', name: 'Chinees', test: /^(zh|zho|chi)\b|chinees|chinese/i },
+];
+export const languageName = (code: string) => LANGUAGES.find((l) => l.code === code)?.name;
+const isForced = (label: string) => /forced|geforceerd/i.test(label);
+
+/** Eerste spoor in deze taal; geforceerde ondertitels (alleen voor anderstalige stukjes) tellen apart. */
+export function findTrack<T extends { label: string; language?: string }>(tracks: T[], code: string, forced = false): T | undefined {
+  const test = LANGUAGES.find((l) => l.code === code)?.test;
+  if (!test) return undefined;
+  return tracks.find((t) => isForced(t.label) === forced && ((t.language && test.test(t.language)) || test.test(t.label)));
+}
+
+/**
+ * Nette namen voor het menu: "Engels (ENG (srt))" wordt "Engels". Wat echt iets zegt blijft staan, zoals (SDH) of (Brasil);
+ * komt dezelfde naam vaker voor, dan staat er een nummer achter.
+ */
+export function trackNames(tracks: { label: string; language?: string }[]): string[] {
+  const used = new Map<string, number>();
+  const nameOf = (code: string) => LANGUAGES.find((l) => l.test.test(code))?.name;
+  return tracks.map((t) => {
+    const clean = t.label.replace(/\b(srt|subrip|ass|ssa|(web)?vtt|(hdmv_)?pgs(_subtitle)?|mov_text|tx3g|dvd_?sub(title)?|dvb_?sub(title)?)\b/gi, '').replace(/\(\s*\)/g, '').trim();
+    const [, base = clean, detail = ''] = /^([^()]+?)\s*\((.*)\)$/.exec(clean) ?? [];
+    const name = /^[a-z]{2,3}$/i.test(base) ? nameOf(base) ?? base : base;
+    const extra = detail.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+    // Een taalcode of nog eens dezelfde taal voegt niets toe
+    const same = !extra || extra.toLowerCase() === name.toLowerCase() || (/^[a-z]{2,3}$/i.test(extra) && (nameOf(extra) === name || extra.toLowerCase() === t.language?.toLowerCase()));
+    const label = (same ? name : `${name} (${extra})`) || t.label;
+    const n = (used.get(label) ?? 0) + 1;
+    used.set(label, n);
+    return n > 1 ? `${label} ${n}` : label;
+  });
+}
+
+/** Taal voor beschrijvingen en titels van TMDB. */
+export const META_LANGUAGES: { value: string; label: string }[] = [
+  { value: 'nl-NL', label: 'Nederlands' }, { value: 'en-US', label: 'Engels' }, { value: 'de-DE', label: 'Duits' }, { value: 'fr-FR', label: 'Frans' }, { value: 'es-ES', label: 'Spaans' },
+  { value: 'it-IT', label: 'Italiaans' }, { value: 'pt-PT', label: 'Portugees' }, { value: 'tr-TR', label: 'Turks' }, { value: 'pl-PL', label: 'Pools' }, { value: 'ar-SA', label: 'Arabisch' },
+];

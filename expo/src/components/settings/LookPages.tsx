@@ -1,0 +1,245 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '@/components/Text';
+import { DragRow } from '@/components/DragRow';
+import { openSettingsPage, PickerRow, SettingsCard, SettingsRow, SwitchRow } from '@/components/settingsUI';
+import { channelCleaner, cleanCategories, loadHints, readyHints } from '@/lib/cleanNames';
+import type { LibrarySnapshot, MediaCategory } from '@/lib/types';
+import { setLiveView, useLiveState } from '@/lib/live';
+import { getPrefs, META_LANGUAGES, type Prefs, setPrefs, type TabID, TABS_DEFAULT, usePrefs } from '@/lib/prefs';
+import { ALL_TABS, TAB_ITEMS } from '@/lib/tabs';
+import { useLibrary, useSettings } from '@/state/AppState';
+import { CenterButton } from './PlayerPages';
+
+const set = <K extends keyof Prefs>(key: K) => (value: Prefs[K]) => setPrefs({ [key]: value });
+export function LookPage() {
+  usePreparedHints();
+  const prefs = usePrefs();
+  const settings = useSettings();
+  const { view } = useLiveState();
+  return (
+    <>
+      <SettingsCard title="Algemeen">
+        <PickerRow label="App-taal" value="nl" options={[{ value: 'nl', label: 'Nederlands' }]} onChange={() => {}} />
+        <SettingsRow label="Metadata-taal" value={META_LANGUAGES.find((l) => l.value === prefs.metaLang)?.label} onPress={() => router.push({ pathname: '/settings-page', params: { page: 'taal', key: 'metaLang' } })} />
+        <PickerRow label="Metadata-bron" value={prefs.posterSource} onChange={set('posterSource')} options={[{ value: 'tmdb', label: 'TMDB' }, { value: 'playlist', label: 'Playlist' }]} />
+        <PickerRow label="Opstartpagina" value={prefs.tabs.includes(prefs.startPage) ? prefs.startPage : prefs.tabs[0]} onChange={set('startPage')} options={prefs.tabs.map((t) => ({ value: t, label: TAB_ITEMS[t].label }))} />
+        <PickerRow label="Tijdnotatie" value={prefs.clock} onChange={set('clock')} last options={[{ value: '24', label: '24-uurs (13:00)' }, { value: '12', label: '12-uurs (1:00 pm)' }]} />
+      </SettingsCard>
+      <SettingsCard title="Thema's">
+        <SettingsRow icon={{ mci: 'layers-outline' }} label="Kleurthema" value="Frosted glass (dynamisch)" onPress={() => openSettingsPage('thema')} last />
+      </SettingsCard>
+      <SettingsCard title="Tabbalk">
+        <SettingsRow icon={{ mci: 'dock-bottom' }} label="Tabbalk indelen" value={prefs.tabs.map((t) => TAB_ITEMS[t].label).join(', ')} onPress={() => openSettingsPage('tabbalk')} last />
+      </SettingsCard>
+      <SettingsCard title="Live tv">
+        <PickerRow label="Live TV startweergave" value={view} onChange={(v) => { setLiveView(v); }} options={[{ value: 'list', label: 'Lijst' }, { value: 'grid', label: 'Grid' }, { value: 'guide', label: 'TV-gids' }]} />
+        <SwitchRow label="Kanaalnamen verbergen" value={prefs.hideChannelNames} onChange={set('hideChannelNames')} />
+        <SwitchRow label="Logo's tonen zoals aangeleverd" value={prefs.rawLogos} onChange={set('rawLogos')} />
+        <SwitchRow label="Streaminfo bij zendernaam" value={prefs.streamBadge} onChange={set('streamBadge')} last />
+      </SettingsCard>
+      <SettingsCard title="Posterweergave" footer="Geldt voor alle film- en serieposters.">
+        <SwitchRow label="Titel tonen" value={settings.showPosterTitles} onChange={settings.setShowPosterTitles} />
+        <PickerRow label="Score" value={prefs.posterScore} onChange={set('posterScore')} last options={[{ value: 'none', label: 'Geen' }, { value: 'imdb', label: 'IMDb' }, { value: 'rt', label: 'Rotten Tomatoes' }, { value: 'tmdb', label: 'TMDB' }]} />
+      </SettingsCard>
+      <SettingsCard title="Opgeschoonde titels">
+        <SettingsRow label="Zenderlabels en categorieën verbergen" onPress={() => openSettingsPage('labels')} last />
+      </SettingsCard>
+    </>
+  );
+}
+
+/** Een los streepje is als knop niet te lezen; daarom de naam erachter. */
+const SIGN_NAMES: Record<string, string> = { '-': 'streepje', '–': 'streepje', '—': 'lang streepje', '|': 'streep', '│': 'streep', '┃': 'dikke streep', '#': 'hashtag', '_': 'laag streepje', '*': 'sterretje', '~': 'golfje', '=': 'is-teken', '•': 'punt' };
+
+const Pill = ({ label, count, on, onPress }: { label: string; count?: number; on: boolean; onPress(): void }) => (
+  <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={on ? `${label} weer tonen` : `${label} verbergen${count ? `, ${count} keer gevonden` : ''}`}
+    style={({ pressed }) => ({ height: 38, borderRadius: 19, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: on ? '#fff' : 'rgba(255,255,255,0.13)', opacity: pressed ? 0.6 : 1 })}>
+    {on ? null : <Ionicons name="add" size={17} color="#fff" style={{ marginLeft: -3 }} />}
+    <Text style={{ color: on ? '#111' : '#fff', fontSize: 15.5, fontWeight: '600' }}>{label}{SIGN_NAMES[label] ? <Text style={{ fontWeight: '400', fontSize: 14 }}>{`  ${SIGN_NAMES[label]}`}</Text> : null}</Text>
+    {on ? <Ionicons name="close" size={16} color="#111" style={{ marginRight: -3 }} /> : <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13 }}>{count}</Text>}
+  </Pressable>
+);
+const pills = { flexDirection: 'row', flexWrap: 'wrap', gap: 9, paddingHorizontal: 18, paddingTop: 6, paddingBottom: 12 } as const;
+
+/** Twee namen die het verschil goed laten zien: liefst waar het meeste verdwijnt. */
+function examples(list: { from: string; to: string }[]): { from: string; to: string }[] {
+  const found: { from: string; to: string }[] = [];
+  for (const x of list) {
+    if (x.from === x.to || x.from.length > 34 || found.some((f) => f.to === x.to)) continue;
+    found.push(x);
+    found.sort((a, b) => (b.from.length - b.to.length) - (a.from.length - a.to.length));
+    found.length = Math.min(found.length, 2);
+  }
+  return found;
+}
+
+type LabelTab = 'channels' | 'folders';
+const labelNames = (snapshot: LibrarySnapshot, tab: LabelTab) => () => (tab === 'folders' ? snapshot.categories : snapshot.channels).map((x) => x.raw ?? x.name);
+/** Alvast rekenen als Uiterlijk opengaat, dan staan de suggesties klaar. */
+function usePreparedHints() {
+  const { snapshot, contentKey } = useLibrary();
+  useEffect(() => {
+    const t = setTimeout(() => { loadHints(`folders|${contentKey}`, labelNames(snapshot, 'folders'), false); loadHints(`channels|${contentKey}`, labelNames(snapshot, 'channels'), true); }, 500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contentKey]);
+}
+
+/** Teksten zoals HD en 4K uit namen halen (ontwerp A1): apart voor zenders en voor mappen, met suggesties uit de playlist. */
+export function LabelsPage() {
+  const { snapshot, contentKey } = useLibrary();
+  const [tab, setTab] = useState<LabelTab>('channels');
+  const folders = tab === 'folders';
+  // Op deze pagina verandert alles meteen; de rest van de app volgt als je even niet tikt of teruggaat
+  const [chosen, setChosen] = useState(() => ({ channels: getPrefs().hiddenLabels, folders: getPrefs().hiddenFolderLabels }));
+  const labels = chosen[tab];
+  const waiting = useRef<{ timer?: ReturnType<typeof setTimeout>; value?: typeof chosen }>({}).current;
+  const commit = () => {
+    clearTimeout(waiting.timer);
+    if (waiting.value) setPrefs({ hiddenLabels: waiting.value.channels, hiddenFolderLabels: waiting.value.folders });
+    waiting.value = undefined;
+  };
+  const save = (next: string[]) => {
+    const value = { ...chosen, [tab]: next };
+    setChosen(value);
+    waiting.value = value;
+    clearTimeout(waiting.timer);
+    waiting.timer = setTimeout(commit, 1200);
+  };
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => { if (state !== 'active') commit(); });
+    return () => { sub.remove(); commit(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Voorbeeld uit een greep van de namen, los van de rest van de app
+  const sample = useMemo(() => {
+    if (folders) return [...snapshot.categories].sort((a, b) => Number(b.kind === 'live') - Number(a.kind === 'live')).slice(0, 400);
+    const step = Math.max(1, Math.floor(snapshot.channels.length / 600));
+    return snapshot.channels.filter((_, i) => i % step === 0).slice(0, 600);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folders, contentKey]);
+  const shown = useMemo(() => {
+    if (!labels.length) return [];
+    if (folders) return examples(cleanCategories(sample.map((x) => ({ ...(x as MediaCategory), name: x.raw ?? x.name })), labels).map((x) => ({ from: x.raw ?? x.name, to: x.name })));
+    const clean = channelCleaner(labels);
+    return examples(sample.map((x) => { const from = x.raw ?? x.name; return { from, to: clean(from) }; }));
+  }, [sample, labels, folders]);
+  const hintKey = `${tab}|${contentKey}`;
+  const [, redraw] = useState(0);
+  const hints = readyHints(hintKey);
+  useEffect(() => {
+    if (readyHints(hintKey)) return;
+    let alive = true;
+    // Eerst de pagina laten openschuiven, dan pas zoeken
+    const t = setTimeout(() => { loadHints(hintKey, labelNames(snapshot, tab), tab === 'channels').then(() => { if (alive) redraw((n) => n + 1); }); }, 350);
+    return () => { alive = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hintKey]);
+  const free = (hints ?? []).filter((h) => !labels.some((l) => l.toLowerCase() === h.label.toLowerCase())).slice(0, 40);
+  const addOwn = () => Alert.prompt('Eigen tekst toevoegen', `Deze tekst verdwijnt uit de namen van ${folders ? 'mappen' : 'zenders'}.`, [
+    { text: 'Annuleren', style: 'cancel' },
+    { text: 'Toevoegen', onPress: (text?: string) => {
+      const label = text?.trim();
+      if (label && !labels.some((l) => l.toLowerCase() === label.toLowerCase())) save([label, ...labels]);
+    } },
+  ], 'plain-text', '', undefined, { userInterfaceStyle: 'dark' });
+  return (
+    <>
+      <View style={{ flexDirection: 'row', padding: 3, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.1)' }}>
+        {([['channels', 'Zenders'], ['folders', 'Mappen']] as const).map(([id, label]) => (
+          <Pressable key={id} onPress={() => setTab(id)} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} style={{ flex: 1, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === id ? 'rgba(255,255,255,0.24)' : 'transparent' }}>
+            <Text style={{ color: tab === id ? '#fff' : 'rgba(255,255,255,0.65)', fontWeight: '600', fontSize: 15.5 }}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {shown.length ? (
+        <SettingsCard title="Voorbeeld">
+          <View style={{ paddingHorizontal: 18, paddingTop: 8, paddingBottom: 14, gap: 12 }}>
+            {shown.map((x) => (
+              <View key={x.from} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text numberOfLines={1} style={{ flex: 1, color: 'rgba(255,255,255,0.5)', fontSize: 16 }}>{x.from}</Text>
+                <Ionicons name="arrow-forward" size={15} color="rgba(255,255,255,0.35)" />
+                <Text numberOfLines={1} style={{ maxWidth: '46%', color: '#fff', fontSize: 16 }}>{x.to}</Text>
+              </View>
+            ))}
+          </View>
+        </SettingsCard>
+      ) : null}
+      <SettingsCard title="Verborgen">
+        <View style={pills}>
+          {labels.map((l) => <Pill key={l} label={l} on onPress={() => save(labels.filter((x) => x !== l))} />)}
+          {labels.length ? null : <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 16 }}>Niets verborgen</Text>}
+        </View>
+      </SettingsCard>
+      {!hints ? (
+        <SettingsCard title={folders ? 'Gevonden in je mappen' : 'Gevonden in je zenders'}><ActivityIndicator color="#fff" style={{ marginVertical: 14 }} /></SettingsCard>
+      ) : free.length ? (
+        <SettingsCard title={folders ? 'Gevonden in je mappen' : 'Gevonden in je zenders'}>
+          <View style={pills}>{free.map((h) => <Pill key={h.label} label={h.label} count={h.count} on={false} onPress={() => save([...labels, h.label])} />)}</View>
+        </SettingsCard>
+      ) : null}
+      <SettingsCard><SettingsRow icon={{ ion: 'add' }} label="Eigen tekst toevoegen" chevron={false} onPress={addOwn} last /></SettingsCard>
+      {labels.length ? <CenterButton label="Alles weer tonen" onPress={() => save([])} /> : null}
+    </>
+  );
+}
+
+export function ThemePage() {
+  return (
+    <SettingsCard>
+      <SettingsRow label="Frosted glass (dynamisch)" chevron={false} last right={<Ionicons name="checkmark" size={22} color="#fff" />} />
+    </SettingsCard>
+  );
+}
+
+const Head = ({ text }: { text: string }) => <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 15, fontWeight: '600', letterSpacing: 2, paddingHorizontal: 20 }}>{text}</Text>;
+const box = { borderRadius: 30, padding: 12, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.08)' } as const;
+
+export function TabsPage() {
+  const { tabs } = usePrefs();
+  const { width } = useWindowDimensions();
+  const rest = ALL_TABS.filter((t) => t !== 'index' && !tabs.includes(t));
+  const size = Math.min(84, (Math.min(width, 720) - 32 - 24 - 12) / (tabs.length + 1));
+  const item = (t: { label: string; icon: string }, dimmed?: boolean) => (
+    <View style={{ alignItems: 'center', gap: 4, opacity: dimmed ? 0.4 : 1 }}>
+      <Ionicons name={t.icon as 'home'} size={23} color="#fff" />
+      <Text numberOfLines={1} style={{ color: '#fff', fontSize: 10.5, fontWeight: '600' }}>{t.label}</Text>
+    </View>
+  );
+  const remove = (id: string) => {
+    if (tabs.length < 2) { Alert.alert('Minstens één onderdeel', 'Naast Instellingen moet er een onderdeel in de balk blijven.'); return; }
+    setPrefs({ tabs: tabs.filter((t) => t !== id) });
+  };
+  return (
+    <>
+      <View style={{ gap: 10 }}>
+        <Head text="TABBALK" />
+        <View style={box}>
+          <View style={{ alignSelf: 'center', flexDirection: 'row', borderRadius: 32, paddingHorizontal: 6, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' }}>
+            <DragRow key={tabs.length} ids={tabs} size={size} height={62} onChange={(ids) => setPrefs({ tabs: ids as TabID[] })} onRemove={remove} render={(id) => item(TAB_ITEMS[id as TabID])} />
+            <View style={{ width: size, height: 62, alignItems: 'center', justifyContent: 'center' }}>{item({ label: 'Instellingen', icon: 'settings-sharp' }, true)}</View>
+          </View>
+        </View>
+      </View>
+      <View style={{ gap: 10 }}>
+        <Head text="NIET IN DE BALK" />
+        <View style={[box, { flexDirection: 'row', flexWrap: 'wrap', gap: 10, minHeight: 66 }]}>
+          {rest.map((t) => (
+            <Pressable key={t} onPress={() => setPrefs({ tabs: [...tabs, t] })} accessibilityLabel={`${TAB_ITEMS[t].label} aan de balk toevoegen`}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 9, height: 42, borderRadius: 21, paddingHorizontal: 16, backgroundColor: pressed ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.12)' })}>
+              <Ionicons name={TAB_ITEMS[t].icon as 'home'} size={18} color="#fff" />
+              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{TAB_ITEMS[t].label}</Text>
+            </Pressable>
+          ))}
+          {rest.length ? null : <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 15, padding: 10 }}>Alles staat in de balk.</Text>}
+        </View>
+        <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14, paddingHorizontal: 20 }}>Sleep een item om het te verplaatsen. Sleep het omlaag om het uit de balk te halen, en tik hierboven om het terug te zetten.</Text>
+      </View>
+      <CenterButton label="Standaard herstellen" onPress={() => setPrefs({ tabs: TABS_DEFAULT, startPage: 'films' })} />
+    </>
+  );
+}

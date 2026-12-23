@@ -1,0 +1,100 @@
+import { Stack, usePathname } from 'expo-router';
+import { ProfileIntroHost } from '@/components/ProfileIntro';
+import { CastBar, castBarShown } from '@/components/player/CastBar';
+import { RefreshToast } from '@/components/RefreshToast';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
+import { Theme } from '@/components/theme';
+import { useCast } from '@/lib/cast';
+import { planEpisodeAlerts } from '@/lib/episodeAlerts';
+import { MdbSync } from '@/lib/mdbSync';
+import { keepUpright } from '@/lib/orientation';
+import { usePref } from '@/lib/prefs';
+import { AppProviders, useLibrary, useUserData, useWhoDone } from '@/state/AppState';
+
+export default function RootLayout() {
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(Theme.background).catch(() => {});
+    keepUpright();
+  }, []);
+
+  return (
+    <>
+    <AppProviders>
+      <StatusBar style="light" />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: Theme.background },
+          headerTintColor: '#fff',
+          headerStyle: { backgroundColor: Theme.background },
+          headerTitleStyle: { color: '#fff' },
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: 'fade' }} />
+        <Stack.Screen name="detail" />
+        <Stack.Screen name="browse" />
+        <Stack.Screen name="edit-content" />
+        <Stack.Screen name="settings-page" />
+        <Stack.Screen name="edit-layout" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="list" />
+        <Stack.Screen name="provider" />
+        {/* Geen fullScreenModal: die blijft op iOS soms na het sluiten als leeg scherm over de app hangen */}
+        <Stack.Screen name="search" options={{ animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
+        <Stack.Screen name="add-playlist" />
+        <Stack.Screen name="account" />
+        <Stack.Screen name="account-info" />
+        <Stack.Screen name="add-account" />
+        <Stack.Screen name="epg-sources" />
+        <Stack.Screen name="epg-source" />
+        <Stack.Screen name="epg-provider" />
+        <Stack.Screen name="versions" />
+        <Stack.Screen name="who" options={{ animation: 'fade', gestureEnabled: false }} />
+        <Stack.Screen name="new-profile" />
+        <Stack.Screen name="source-picker" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="download-picker" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="person" />
+        <Stack.Screen name="backdrop-picker" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], sheetGrabberVisible: true, contentStyle: { backgroundColor: '#1c1c1e' } }} />
+        <Stack.Screen name="player" options={{ animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: '#000' } }} />
+      </Stack>
+      <CastBar />
+      <GlobalToast />
+      <EpisodeAlerts />
+      <MdbSync />
+    </AppProviders>
+    <ProfileIntroHost />
+    </>
+  );
+}
+
+/** Voortgangsmelding boven alle schermen (ook in instellingen), behalve tijdens afspelen en bij het welkomstscherm. */
+function GlobalToast() {
+  const path = usePathname();
+  const whoDone = useWhoDone();
+  const cast = useCast();
+  if (!whoDone) return null; // geen melding tijdens "Wie kijkt er?"
+  if (path.startsWith('/player') || path.startsWith('/welcome')) return null;
+  // Boven de tabbalk op de tabbladen, anders helemaal onderaan
+  const onTab = ['/', '/films', '/series', '/find', '/settings'].includes(path) || path.startsWith('/live');
+  return <RefreshToast overTabBar={onTab} lift={castBarShown(cast) ? 76 : 0} />;
+}
+
+/** Zet kort na het opstarten de meldingen voor nieuwe afleveringen klaar (Instellingen → Meldingen). */
+function EpisodeAlerts() {
+  const library = useLibrary();
+  const { continueWatching, favorites } = useUserData();
+  const enabled = usePref('notifyEpisodes');
+  const ready = library.snapshot.loadedAt > 0;
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => {
+      const ids = new Set([...continueWatching.map((p) => p.seriesID), ...favorites]);
+      planEpisodeAlerts(enabled, enabled ? library.series.filter((s) => ids.has(s.id)) : []);
+    }, 15_000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, enabled]);
+  return null;
+}

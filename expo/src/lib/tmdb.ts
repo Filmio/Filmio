@@ -1,0 +1,584 @@
+import AsyncStorage from '@/lib/store';
+import type { MediaKind, Ratings, TMDBDetails, TMDBItem } from './types';
+import { OMDB_KEY, TMDB_KEY } from './keys';
+import { getPrefs } from './prefs';
+import { fetchWithTimeout, J, type Json, tmdbImage } from './utils';
+
+/** Taal van titels en beschrijvingen (Instellingen → Uiterlijk → Metadata-taal) */
+const language = () => getPrefs().metaLang;
+const REGION = 'NL';
+
+const apiKey = TMDB_KEY;
+let mdblistKey = '';
+const detailCache = new Map<string, TMDBDetails>();
+const trendingCache = new Map<string, { at: number; items: TMDBItem[] }>();
+const ratingsCache = new Map<string, Ratings>();
+
+export function setMdblistMetadataKey(key: string) { mdblistKey = key.trim(); }
+
+export const hasTMDBKey = () => apiKey.length > 0;
+
+async function get(path: string, params: Record<string, string> = {}): Promise<Json> {
+  if (!apiKey) throw new Error('Er is geen TMDB API-sleutel ingesteld.');
+  // Een v4 "Read Access Token" is veel langer dan een v3 API-sleutel.
+  const bearer = apiKey.length > 60;
+  const query = new URLSearchParams(params);
+  if (!bearer) query.set('api_key', apiKey);
+  const res = await fetchWithTimeout(`https://api.themoviedb.org/3${path}?${query.toString()}`, {
+    headers: { Accept: 'application/json', ...(bearer ? { Authorization: `Bearer ${apiKey}` } : {}) },
+  }, 20000);
+  if (!res.ok) throw new Error(res.status === 401 ? 'De TMDB API-sleutel is ongeldig.' : `TMDB-fout (HTTP ${res.status})`);
+  return (await res.json()) as Json;
+}
+
+function parseTMDB(json: Json, kind?: 'movie' | 'series'): TMDBItem | undefined {
+  const id = J.int(json.id);
+  if (!id) return undefined;
+  let type = kind;
+  if (!type) {
+    const mt = J.str(json.media_type);
+    type = mt === 'movie' ? 'movie' : mt === 'tv' ? 'series' : undefined;
+  }
+  const title = J.str(json.title) ?? J.str(json.name);
+  if (!type || !title) return undefined;
+  return {
+    id,
+    mediaType: type,
+    title,
+    originalTitle: J.str(json.original_title) ?? J.str(json.original_name) ?? title,
+    overview: J.str(json.overview) ?? '',
+    posterPath: J.str(json.poster_path),
+    backdropPath: J.str(json.backdrop_path),
+    voteAverage: J.num(json.vote_average) ?? 0,
+    releaseDate: J.str(json.release_date) ?? J.str(json.first_air_date),
+    genreIDs: (Array.isArray(json.genre_ids) ? (json.genre_ids as unknown[]).map(Number) : J.arr(json.genres).map((g) => J.int(J.obj(g)?.id) ?? 0)).filter((n) => n > 0),
+  };
+}
+
+const results = (json: Json, kind?: 'movie' | 'series') =>
+  J.arr(json.results).map((r) => (J.obj(r) ? parseTMDB(r as Json, kind) : undefined)).filter((x): x is TMDBItem => !!x);
+
+async function trending(kind: 'movie' | 'series'): Promise<TMDBItem[]> {
+  const cached = trendingCache.get(kind);
+  if (cached && Date.now() - cached.at < 3600_000) return cached.items;
+  const path = kind === 'movie' ? '/trending/movie/week' : '/trending/tv/week';
+  const pages = await Promise.all([1, 2].map((page) => get(path, { language: language(), page: String(page) })));
+  const items = pages.flatMap((p) => results(p, kind));
+  trendingCache.set(kind, { at: Date.now(), items });
+  return items;
+}
+
+export const trendingOrEmpty = (kind: 'movie' | 'series') => trending(kind).catch(() => [] as TMDBItem[]);
+
+async function details(item: TMDBItem): Promise<TMDBDetails> {
+  const key = `${item.mediaType}-${item.id}`;
+  const cached = detailCache.get(key);
+  if (cached) return cached;
+  const isMovie = item.mediaType === 'movie';
+  const json = await get(isMovie ? `/movie/${item.id}` : `/tv/${item.id}`, {
+    language: language(),
+    append_to_response: isMovie ? 'release_dates,images,credits' : 'content_ratings,images,credits,external_ids',
+    include_image_language: `${language().slice(0, 2)},en,null`,
+  });
+
+  const d: TMDBDetails = {
+    genres: J.arr(json.genres).map((g) => J.str(J.obj(g)?.name)).filter((x): x is string => !!x),
+    tagline: J.str(json.tagline),
+    overview: J.str(json.overview),
+    cast: J.arr(J.obj(json.credits)?.cast).map((c) => J.str(J.obj(c)?.name)).filter((x): x is string => !!x).slice(0, 8),
+    logoURL: bestLogo(J.arr(J.obj(json.images)?.logos)),
+  };
+  if (isMovie) {
+    const runtime = J.int(json.runtime);
+    d.runtime = runtime && runtime > 0 ? runtime : undefined;
+    d.imdbID = J.str(json.imdb_id);
+    d.certification = movieCertification(J.arr(J.obj(json.release_dates)?.results));
+  } else {
+    d.runtime = J.int(J.arr(json.episode_run_time)[0]);
+    d.imdbID = J.str(J.obj(json.external_ids)?.imdb_id);
+    d.certification = tvCertification(J.arr(J.obj(json.content_ratings)?.results));
+    d.seasonCount = J.int(json.number_of_seasons);
+  }
+  if (!d.logoURL) {
+    // Geen NL/EN-logo gevonden: probeer alle talen.
+    try {
+      const images = await get(isMovie ? `/movie/${item.id}/images` : `/tv/${item.id}/images`);
+      d.logoURL = bestLogo(J.arr(images.logos));
+    } catch {
+      // geen logo beschikbaar
+    }
+  }
+  detailCache.set(key, d);
+  return d;
+}
+
+export const detailsOrUndefined = (item: TMDBItem) => details(item).catch(() => undefined);
+
+function bestLogo(logos: unknown[]): string | undefined {
+  const usable = logos.map((l) => J.obj(l)).filter((l): l is Json => !!l && !(J.str(l.file_path) ?? '.svg').endsWith('.svg'));
+  const pick = usable.find((l) => J.str(l.iso_639_1) === language().slice(0, 2)) ?? usable.find((l) => J.str(l.iso_639_1) === 'en') ?? usable[0];
+  return tmdbImage(J.str(pick?.file_path), 'w500');
+}
+
+function movieCertification(list: unknown[]): string | undefined {
+  for (const country of [REGION, 'US']) {
+    const entry = list.map((x) => J.obj(x)).find((x) => J.str(x?.iso_3166_1) === country);
+    const cert = J.arr(entry?.release_dates).map((r) => J.str(J.obj(r)?.certification)).find((c) => !!c);
+    if (cert) return cert;
+  }
+  return undefined;
+}
+
+function tvCertification(list: unknown[]): string | undefined {
+  for (const country of [REGION, 'US']) {
+    const entry = list.map((x) => J.obj(x)).find((x) => J.str(x?.iso_3166_1) === country);
+    const rating = J.str(entry?.rating);
+    if (rating) return rating;
+  }
+  return undefined;
+}
+
+/** Zoek het TMDB-item bij een playlist-titel. */
+export async function resolve(id: number | undefined, title: string, year: number | undefined, kind: MediaKind): Promise<TMDBItem | undefined> {
+  if (!apiKey || kind === 'live') return undefined;
+  const type = kind === 'movie' ? 'movie' : 'tv';
+  const mt = kind === 'movie' ? 'movie' : 'series';
+  if (id) {
+    try {
+      const item = parseTMDB(await get(`/${type}/${id}`, { language: language() }), mt);
+      if (item) return item;
+    } catch {
+      // val terug op zoeken
+    }
+  }
+  if (!title) return undefined;
+  const params: Record<string, string> = { language: language(), query: title };
+  if (year) params[kind === 'movie' ? 'primary_release_year' : 'first_air_date_year'] = String(year);
+  try {
+    const first = results(await get(`/search/${type}`, params), mt)[0];
+    if (first) return first;
+  } catch {
+    return undefined;
+  }
+  return year ? resolve(undefined, title, undefined, kind) : undefined;
+}
+
+/** IMDb, Rotten Tomatoes en Popcorn via MDBList. */
+const RATINGS_KEY = 'watchtivo.ratings.v2';
+let storedRatings: Record<string, { at: number; r: Ratings }> | undefined;
+async function loadStoredRatings() {
+  if (!storedRatings) {
+    try { storedRatings = JSON.parse((await AsyncStorage.getItem(RATINGS_KEY)) ?? '{}'); } catch { storedRatings = {}; }
+  }
+  return storedRatings!;
+}
+
+async function mdblistRatings(tmdbID: number, kind: 'movie' | 'series'): Promise<Ratings | undefined> {
+  if (!mdblistKey) return undefined;
+  try {
+    const type = kind === 'movie' ? 'movie' : 'show';
+    const res = await fetchWithTimeout(`https://api.mdblist.com/tmdb/${type}/${tmdbID}?apikey=${encodeURIComponent(mdblistKey)}`, {}, 15000);
+    if (!res.ok) return undefined;
+    const json = (await res.json()) as Json;
+    const r: Ratings = {};
+    for (const entry of J.arr(json.ratings)) {
+      const o = J.obj(entry);
+      const value = J.num(o?.value);
+      if (!value || value <= 0) continue;
+      switch (J.str(o?.source)) {
+        case 'imdb': r.imdb = value; break;
+        case 'tomatoes': r.rottenTomatoes = Math.round(value); break;
+        case 'popcorn': case 'tomatoesaudience': r.popcorn = Math.round(value); break;
+        case 'metacritic': r.metacritic = Math.round(value); break;
+        case 'letterboxd': r.letterboxd = value; break;
+        case 'trakt': r.trakt = Math.round(value); break;
+      }
+    }
+    return r;
+  } catch {
+    return undefined;
+  }
+}
+
+/** IMDb- en Rotten Tomatoes-score via OMDb (op basis van het IMDb-id uit TMDB). */
+async function omdbRatings(tmdbID: number, kind: 'movie' | 'series'): Promise<Ratings | undefined> {
+  if (!OMDB_KEY) return undefined;
+  try {
+    const ids = await get(`/${kind === 'movie' ? 'movie' : 'tv'}/${tmdbID}/external_ids`);
+    const imdbID = J.str(ids.imdb_id);
+    if (!imdbID) return {}; // geen IMDb-pagina: dan is er ook geen score
+    const res = await fetchWithTimeout(`https://www.omdbapi.com/?i=${encodeURIComponent(imdbID)}&apikey=${encodeURIComponent(OMDB_KEY)}`, {}, 15000);
+    if (!res.ok) return undefined;
+    const json = (await res.json()) as Json;
+    if (J.str(json.Response) === 'False') return /not found|incorrect imdb/i.test(J.str(json.Error) ?? '') ? {} : undefined;
+    const r: Ratings = {};
+    const imdb = Number.parseFloat(J.str(json.imdbRating) ?? '');
+    if (imdb > 0) r.imdb = imdb;
+    for (const entry of J.arr(json.Ratings)) {
+      const o = J.obj(entry);
+      if (J.str(o?.Source) === 'Rotten Tomatoes') {
+        const pct = Number.parseInt(J.str(o?.Value) ?? '', 10);
+        if (pct > 0) r.rottenTomatoes = pct;
+      }
+      else if (J.str(o?.Source) === 'Metacritic') r.metacritic = Number.parseInt(J.str(o?.Value) ?? '', 10) || undefined;
+    }
+    return r;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Na het koppelen van MDBList opnieuw ophalen, zodat de extra scores meteen meedoen. */
+export function forgetRatings() {
+  ratingsCache.clear();
+  storedRatings = {};
+  AsyncStorage.removeItem(RATINGS_KEY).catch(() => {});
+}
+
+export async function extraRatings(tmdbID: number, kind: MediaKind): Promise<Ratings | undefined> {
+  if (kind === 'live') return undefined;
+  const key = `${kind}-${tmdbID}`;
+  const cached = ratingsCache.get(key);
+  if (cached) return cached;
+  // Bewaarde scores gebruiken, zodat de bronnen niet steeds opnieuw worden gevraagd. Ontbreekt er nog een, dan korter bewaren.
+  const stored = await loadStoredRatings();
+  const hit = stored[key];
+  if (hit && Date.now() - hit.at < (hit.r.imdb && hit.r.rottenTomatoes ? 3 * 864e5 : 12 * 36e5)) { ratingsCache.set(key, hit.r); return hit.r; }
+  // MDBList gaat voor; OMDb vult alleen aan wat ontbreekt (die staat maar een beperkt aantal vragen per dag toe)
+  const mdb = await mdblistRatings(tmdbID, kind);
+  const omdb = mdb?.imdb && mdb.rottenTomatoes && mdb.metacritic ? {} : await omdbRatings(tmdbID, kind);
+  if (!mdb && !omdb) return hit?.r;
+  const r: Ratings = clean({ ...clean(omdb ?? {}), ...clean(mdb ?? {}) });
+  // Gaf een van de bronnen geen antwoord, dan niet bewaren: de volgende keer opnieuw proberen
+  if (!omdb || (mdblistKey && !mdb)) return { ...hit?.r, ...r };
+  ratingsCache.set(key, r);
+  stored[key] = { at: Date.now(), r };
+  AsyncStorage.setItem(RATINGS_KEY, JSON.stringify(stored)).catch(() => {});
+  return r;
+}
+const clean = (r: Ratings): Ratings => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined));
+
+export function mergeRatings(base: Ratings, extra?: Ratings): Ratings {
+  if (!extra) return base;
+  return {
+    imdb: extra.imdb ?? base.imdb,
+    tmdb: base.tmdb ?? extra.tmdb,
+    rottenTomatoes: extra.rottenTomatoes ?? base.rottenTomatoes,
+    popcorn: extra.popcorn ?? base.popcorn,
+    metacritic: extra.metacritic ?? base.metacritic,
+    letterboxd: extra.letterboxd ?? base.letterboxd,
+    trakt: extra.trakt ?? base.trakt,
+  };
+}
+
+// MARK: - Volledige details voor de infopagina
+
+interface CastMember { id: number; name: string; character?: string; photoURL?: string }
+interface VideoItem { key: string; name: string; type: string; thumbnailURL: string; url: string }
+interface ReviewItem { id: string; author: string; date?: string; rating?: number; content: string }
+interface InfoRow { label: string; value: string; column: 0 | 1 }
+
+export interface FullDetails {
+  videos: VideoItem[];
+  cast: CastMember[];
+  collection?: { name: string; parts: TMDBItem[] };
+  related: TMDBItem[];
+  reviews: ReviewItem[];
+  info: InfoRow[];
+  tmdbURL: string;
+}
+
+const fullCache = new Map<string, FullDetails>();
+
+const LANGUAGES: Record<string, string> = {
+  en: 'Engels', nl: 'Nederlands', fr: 'Frans', de: 'Duits', es: 'Spaans', it: 'Italiaans', ja: 'Japans', ko: 'Koreaans',
+  zh: 'Chinees', cn: 'Chinees', hi: 'Hindi', tr: 'Turks', pt: 'Portugees', ru: 'Russisch', sv: 'Zweeds', da: 'Deens',
+  no: 'Noors', nb: 'Noors', pl: 'Pools', ar: 'Arabisch', th: 'Thais', fi: 'Fins', he: 'Hebreeuws', te: 'Telugu', ta: 'Tamil',
+};
+const COUNTRIES: Record<string, string> = {
+  US: 'Verenigde Staten', GB: 'Verenigd Koninkrijk', NL: 'Nederland', BE: 'België', DE: 'Duitsland', FR: 'Frankrijk',
+  CA: 'Canada', AU: 'Australië', ES: 'Spanje', IT: 'Italië', JP: 'Japan', KR: 'Zuid-Korea', IN: 'India', TR: 'Turkije',
+  MX: 'Mexico', NZ: 'Nieuw-Zeeland', IE: 'Ierland', CN: 'China', SE: 'Zweden', DK: 'Denemarken', NO: 'Noorwegen',
+  BR: 'Brazilië', ZA: 'Zuid-Afrika', HK: 'Hongkong', AT: 'Oostenrijk', CH: 'Zwitserland', PL: 'Polen', FI: 'Finland',
+};
+const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+export function formatDate(iso?: string): string | undefined {
+  if (!iso || iso.length < 10) return undefined;
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return undefined;
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+const formatMoney = (n: number) => `US$ ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+
+export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefined> {
+  const key = `${item.mediaType}-${item.id}`;
+  const cached = fullCache.get(key);
+  if (cached) return cached;
+  const isMovie = item.mediaType === 'movie';
+  const type = isMovie ? 'movie' : 'tv';
+  try {
+    const [json, reviewsJson, videosEn] = await Promise.all([
+      get(`/${type}/${item.id}`, {
+        language: language(),
+        append_to_response: isMovie ? 'videos,credits,recommendations,similar' : 'videos,aggregate_credits,credits,recommendations,similar',
+        include_video_language: `${language().slice(0, 2)},en,null`,
+      }),
+      get(`/${type}/${item.id}/reviews`).catch(() => ({} as Json)),
+      get(`/${type}/${item.id}/videos`).catch(() => ({} as Json)),
+    ]);
+
+    const videoList = [...J.arr(J.obj(json.videos)?.results), ...J.arr(videosEn.results)];
+    const seenVideo = new Set<string>();
+    const videos: VideoItem[] = [];
+    for (const v of videoList) {
+      const o = J.obj(v);
+      const vkey = J.str(o?.key);
+      if (!o || !vkey || J.str(o.site) !== 'YouTube' || seenVideo.has(vkey)) continue;
+      seenVideo.add(vkey);
+      videos.push({
+        key: vkey, name: J.str(o.name) ?? 'Video', type: J.str(o.type) ?? '',
+        thumbnailURL: `https://i.ytimg.com/vi/${vkey}/hqdefault.jpg`, url: `https://www.youtube.com/watch?v=${vkey}`,
+      });
+    }
+    const order = ['Trailer', 'Teaser', 'Clip', 'Featurette'];
+    videos.sort((a, b) => (order.indexOf(a.type) + 99) % 99 - (order.indexOf(b.type) + 99) % 99);
+
+    const credits = J.obj(isMovie ? json.credits : json.aggregate_credits ?? json.credits);
+    const cast: CastMember[] = J.arr(credits?.cast).slice(0, 20).map((c) => {
+      const o = J.obj(c) ?? {};
+      const roles = J.arr(o.roles);
+      return {
+        id: J.int(o.id) ?? 0,
+        name: J.str(o.name) ?? '',
+        character: J.str(o.character) ?? J.str(J.obj(roles[0])?.character),
+        photoURL: tmdbImage(J.str(o.profile_path), 'w185'),
+      };
+    }).filter((c) => c.name);
+
+    const related = uniqueItems([...results(J.obj(json.recommendations) ?? {}, item.mediaType), ...results(J.obj(json.similar) ?? {}, item.mediaType)]);
+
+    let collection: FullDetails['collection'];
+    const coll = J.obj(json.belongs_to_collection);
+    const collID = J.int(coll?.id);
+    if (collID) {
+      try {
+        const c = await get(`/collection/${collID}`, { language: language() });
+        const parts = J.arr(c.parts).map((p) => (J.obj(p) ? parseTMDB(p as Json, 'movie') : undefined)).filter((x): x is TMDBItem => !!x)
+          .sort((a, b) => (a.releaseDate ?? '').localeCompare(b.releaseDate ?? ''));
+        collection = { name: J.str(c.name) ?? J.str(coll?.name) ?? 'Collectie', parts };
+      } catch {
+        // geen collectie
+      }
+    }
+
+    const reviews: ReviewItem[] = J.arr(reviewsJson.results).slice(0, 10).map((r) => {
+      const o = J.obj(r) ?? {};
+      const details = J.obj(o.author_details);
+      return {
+        id: J.str(o.id) ?? Math.random().toString(36),
+        author: J.str(details?.username) ?? J.str(o.author) ?? 'Anoniem',
+        date: formatDate(J.str(o.created_at)),
+        rating: J.num(details?.rating),
+        content: (J.str(o.content) ?? '').replace(/\s+/g, ' '),
+      };
+    }).filter((r) => r.content);
+
+    const info: InfoRow[] = [{ label: 'Bron', value: 'Stream', column: 0 }];
+    const add = (label: string, value: string | undefined, column: 0 | 1) => { if (value) info.push({ label, value, column }); };
+    add('Genres', J.arr(json.genres).map((g) => J.str(J.obj(g)?.name)).filter(Boolean).join(', '), 0);
+    const countries = J.arr(json.production_countries).map((c) => {
+      const o = J.obj(c);
+      const code = J.str(o?.iso_3166_1) ?? '';
+      return COUNTRIES[code] ?? J.str(o?.name);
+    }).filter(Boolean).join(', ');
+    const original = J.str(json.original_language);
+    const crew = J.arr(credits?.crew ?? J.obj(json.credits)?.crew).map((c) => J.obj(c) ?? {});
+    const crewNames = (jobs: string[]) => [...new Set(crew.filter((c) => {
+      const job = J.str(c.job) ?? J.str(J.obj(J.arr(c.jobs)[0])?.job) ?? '';
+      return jobs.includes(job);
+    }).map((c) => J.str(c.name)).filter((n): n is string => !!n))].slice(0, 4).join(', ');
+
+    add('Productielanden', countries, 1);
+    if (isMovie) {
+      add('Releasedatum', formatDate(J.str(json.release_date)), 0);
+      const runtime = J.int(json.runtime);
+      add('Speelduur', runtime ? (runtime >= 60 ? `${Math.floor(runtime / 60)} u ${runtime % 60} min` : `${runtime} min`) : undefined, 0);
+      add('Oorspronkelijke taal', original ? LANGUAGES[original] ?? original.toUpperCase() : undefined, 0);
+      add('Regie', crewNames(['Director']), 1);
+      add('Scenario', crewNames(['Screenplay', 'Writer']), 1);
+      add('Productie', crewNames(['Producer']), 1);
+      const budget = J.int(json.budget);
+      add('Budget', budget && budget > 0 ? formatMoney(budget) : undefined, 1);
+    } else {
+      add('Eerste uitzending', formatDate(J.str(json.first_air_date)), 0);
+      add('Oorspronkelijke taal', original ? LANGUAGES[original] ?? original.toUpperCase() : undefined, 0);
+      add('Makers', J.arr(json.created_by).map((c) => J.str(J.obj(c)?.name)).filter(Boolean).join(', '), 1);
+      add('Tv-netwerk', J.arr(json.networks).map((n) => J.str(J.obj(n)?.name)).filter(Boolean).join(', '), 1);
+    }
+
+    const full: FullDetails = {
+      videos: videos.slice(0, 10), cast, collection, related, reviews, info,
+      tmdbURL: `https://www.themoviedb.org/${type}/${item.id}`,
+    };
+    fullCache.set(key, full);
+    return full;
+  } catch {
+    return undefined;
+  }
+}
+
+function uniqueItems(items: TMDBItem[]) {
+  const seen = new Set<number>();
+  return items.filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true)));
+}
+
+export interface SeasonEpisode { number: number; name?: string; overview?: string; stillURL?: string; airDate?: string; runtime?: number }
+const seasonCache = new Map<string, SeasonEpisode[]>();
+
+/** Nederlandse titels, beschrijvingen en stills van een seizoen. */
+export async function seasonEpisodes(tvID: number, season: number): Promise<SeasonEpisode[]> {
+  const key = `${tvID}-${season}`;
+  const cached = seasonCache.get(key);
+  if (cached) return cached;
+  try {
+    const json = await get(`/tv/${tvID}/season/${season}`, { language: language() });
+    const list = J.arr(json.episodes).map((e) => {
+      const o = J.obj(e) ?? {};
+      return {
+        number: J.int(o.episode_number) ?? 0,
+        name: J.str(o.name),
+        overview: J.str(o.overview),
+        stillURL: tmdbImage(J.str(o.still_path), 'w780'),
+        airDate: J.str(o.air_date),
+        runtime: J.int(o.runtime),
+      };
+    });
+    seasonCache.set(key, list);
+    return list;
+  } catch {
+    return [];
+  }
+}
+
+// MARK: - Zoekscherm-bronnen
+
+const rawCache = new Map<string, TMDBItem[]>();
+
+export async function discoverRaw(kind: 'movie' | 'series', params: Record<string, string>): Promise<TMDBItem[]> {
+  const key = `${kind}?${new URLSearchParams(params).toString()}`;
+  const cached = rawCache.get(key);
+  if (cached) return cached;
+  try {
+    const json = await get(kind === 'movie' ? '/discover/movie' : '/discover/tv', { language: language(), ...params });
+    const items = results(json, kind);
+    rawCache.set(key, items);
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+export async function collectionParts(id: number): Promise<TMDBItem[] | undefined> {
+  const key = `collection-${id}`;
+  const cached = rawCache.get(key);
+  if (cached) return cached;
+  try {
+    const c = await get(`/collection/${id}`, { language: language() });
+    const parts = J.arr(c.parts).map((p) => (J.obj(p) ? parseTMDB(p as Json, 'movie') : undefined)).filter((x): x is TMDBItem => !!x);
+    rawCache.set(key, parts);
+    return parts;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function listItems(id: number): Promise<TMDBItem[]> {
+  const key = `list-${id}`;
+  const cached = rawCache.get(key);
+  if (cached) return cached;
+  try {
+    const json = await get(`/list/${id}`, { language: language() });
+    const items = J.arr(json.items).map((p) => (J.obj(p) ? parseTMDB(p as Json) : undefined)).filter((x): x is TMDBItem => !!x);
+    rawCache.set(key, items);
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+/** Alle achtergronden (backdrops) van een film of serie, voor "Achtergrond kiezen". */
+export async function backdropImages(id: number, kind: 'movie' | 'series'): Promise<string[]> {
+  try {
+    const json = await get(`/${kind === 'movie' ? 'movie' : 'tv'}/${id}/images`, { include_image_language: 'null,nl,en' });
+    return J.arr(json.backdrops)
+      .map((b) => J.str(J.obj(b)?.file_path))
+      .filter((x): x is string => !!x)
+      .slice(0, 60)
+      .map((path) => `https://image.tmdb.org/t/p/w1280${path}`);
+  } catch {
+    return [];
+  }
+}
+
+export interface PersonDetails {
+  id: number;
+  name: string;
+  photoURL?: string;
+  birthday?: string;
+  deathday?: string;
+  birthplace?: string;
+  biography: string;
+  credits: TMDBItem[];
+}
+
+/** Persoon (cast) met biografie en alle films/series waarin die speelde. */
+export async function personDetails(id: number): Promise<PersonDetails | undefined> {
+  try {
+    const json = await get(`/person/${id}`, { language: language(), append_to_response: 'combined_credits' });
+    let biography = J.str(json.biography) ?? '';
+    if (!biography) {
+      try { biography = J.str((await get(`/person/${id}`, { language: 'en-US' })).biography) ?? ''; } catch { /* geen biografie */ }
+    }
+    const cc = J.obj(json.combined_credits);
+    const raw = [...J.arr(cc?.cast), ...J.arr(cc?.crew)];
+    const seen = new Set<string>();
+    const credits: TMDBItem[] = [];
+    for (const r of raw) {
+      const item = J.obj(r) ? parseTMDB(r as Json) : undefined;
+      if (!item) continue;
+      const key = `${item.mediaType}-${item.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      credits.push(item);
+    }
+    credits.sort((a, b) => (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''));
+    return {
+      id,
+      name: J.str(json.name) ?? '',
+      photoURL: tmdbImage(J.str(json.profile_path), 'h632'),
+      birthday: J.str(json.birthday),
+      deathday: J.str(json.deathday),
+      birthplace: J.str(json.place_of_birth),
+      biography,
+      credits,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Na het wisselen van taal alles opnieuw opvragen. */
+export function clearMetadata() {
+  detailCache.clear(); trendingCache.clear(); fullCache.clear(); seasonCache.clear();
+}
+
+/** Eerstvolgende aflevering die nog moet verschijnen. */
+export async function nextEpisode(s: { title: string; tmdbID?: number; year?: number }): Promise<{ season: number; number: number; airDate: string } | undefined> {
+  const item = s.tmdbID ? { id: s.tmdbID } : await resolve(undefined, s.title, s.year, 'series');
+  if (!item) return undefined;
+  const next = J.obj((await get(`/tv/${item.id}`, { language: language() })).next_episode_to_air);
+  const airDate = J.str(next?.air_date);
+  return airDate ? { season: J.int(next?.season_number) ?? 0, number: J.int(next?.episode_number) ?? 0, airDate } : undefined;
+}

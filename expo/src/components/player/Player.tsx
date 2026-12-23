@@ -1,0 +1,529 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '@/components/Text';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNow } from '@/components/live/parts';
+import { RingSpinner } from '@/components/RefreshToast';
+import { Glass, type MenuAnchor } from '@/components/ui';
+import { nowAndNext } from '@/lib/epg';
+import { addRecentChannel, favoriteChannels, useLiveGroups } from '@/lib/live';
+import { type Aspect, setPlayerPrefs, usePlayerPrefs } from '@/lib/playerSession';
+import { type Channel, type Episode, isFinished, type PlaybackRequest } from '@/lib/types';
+import { localFile, useDownloads } from '@/lib/downloads';
+import { findTrack, trackNames, usePrefs } from '@/lib/prefs';
+import { episodeSegments, type Segment, segmentAt } from '@/lib/segments';
+import * as TMDB from '@/lib/tmdb';
+import { episodeDisplayTitle, groupKey } from '@/lib/utils';
+import { SubtitleText } from '@/components/SubtitleText';
+import { useLibrary, useUserData } from '@/state/AppState';
+import { AppleSurface } from './AppleSurface';
+import { useFreeRotation } from '@/lib/orientation';
+import { streamBadge } from '@/components/live/parts';
+import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
+import { CastSurface } from './CastSurface';
+import { ChannelGuide } from './ChannelGuide';
+import { CenterButtons, LiveBottom, type ToolProps, TopBar, VodBottom } from './Controls';
+import { appleCanOpen, engineAvailable, engineOrder, fileType, preferredEngine } from './engines';
+import { EpisodePanel } from './EpisodePanel';
+import { type MenuItem, PlayerMenu } from './Menu';
+import { NativeSurface } from './NativeSurface';
+import { type Skip, SkipPill } from './SkipPill';
+import { StreamInfoSheet } from './StreamInfoSheet';
+import { ENGINE_NAMES, type EngineID, type SurfaceHandle, type TrackState } from './types';
+
+const HIDE_AFTER = 4000;
+const BUFFERS = [0, 5, 10, 30, 60];
+const ASPECTS: [Aspect, string][] = [['contain', 'Origineel'], ['cover', 'Beeld vullen'], ['fill', 'Uitrekken']];
+const NO_TRACKS: TrackState = { audio: [], subtitles: [] };
+
+/** Naam zonder land en kwaliteit, om dezelfde zender in een andere kwaliteit te vinden. */
+const channelBase = (name: string) => groupKey(name.replace(/^\s*[A-Z]{2,3}\s*[|:\-–┃│]+\s*/, '').replace(/\b(4k|uhd|fhd|hd|sd|hevc|h\.?265|1080p?|720p?|50\s?fps|raw|low|backup)\b/gi, ' '));
+
+/** Speler voor films, series en live tv, met eigen bediening boven op Apple, KSPlayer of AetherEngine. */
+export function Player({ request: first }: { request: PlaybackRequest }) {
+  const live = first.kind === 'live';
+  const [request, setRequest] = useState(first);
+  const library = useLibrary();
+  const { record, progress, watched, favorites, markWatched, startAgain } = useUserData();
+  const prefs = usePlayerPrefs();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const landscape = width > height;
+
+  const choices = usePrefs();
+  const engineChoice = live ? choices.engineLive : choices.engineVOD;
+  // Staat de titel op het toestel, dan die gebruiken
+  const downloads = useDownloads();
+  const file = localFile(request.itemID);
+  const url = file ?? request.url;
+  /** In de speler gekozen: geldt alleen tot je de speler sluit, Instellingen blijft zoals het is */
+  const [onceEngine, setOnceEngine] = useState<EngineID>();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const engines = useMemo(() => engineOrder(onceEngine ?? preferredEngine(live), !!onceEngine), [engineChoice, live, onceEngine]);
+  const [engineIndex, setEngineIndex] = useState(0);
+  const engine = engines[Math.min(engineIndex, engines.length - 1)];
+  /** Ophogen = stream opnieuw openen */
+  const [attempt, setAttempt] = useState(0);
+  const surface = useRef<SurfaceHandle>(null);
+
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [errorText, setErrorText] = useState<string>();
+  const [started, setStarted] = useState(false);
+  const [playing, setPlaying] = useState(true);
+  const [time, setTime] = useState({ position: first.startAt ?? 0, duration: 0 });
+  const [tracks, setTracks] = useState<TrackState>(NO_TRACKS);
+  const [cue, setCue] = useState('');
+  const [aspect, setAspect] = useState<Aspect>('contain');
+
+  // MARK: Kijkpositie bewaren (alleen films en series)
+  const last = useRef({ position: 0, duration: 0 });
+  const saveRef = useRef(() => {});
+  saveRef.current = () => {
+    const { position, duration } = last.current;
+    if (!live && position > 0 && duration > 0) record(request, position, duration);
+  };
+  useEffect(() => {
+    const t = setInterval(() => saveRef.current(), 15000);
+    return () => { clearInterval(t); saveRef.current(); };
+  }, []);
+
+  // MARK: Bediening tonen en verbergen
+  const [visible, setVisible] = useState(true);
+  const [locked, setLocked] = useState(false);
+  const [menu, setMenu] = useState<{ kind: 'subtitles' | 'audio' | 'more' | 'cast'; anchor: MenuAnchor }>();
+  const [panel, setPanel] = useState<'episodes' | 'info' | 'guide'>();
+  const [scrubbing, setScrubbing] = useState(false);
+  const [activity, setActivity] = useState(0);
+  const touch = useCallback(() => { setVisible(true); setActivity((n) => n + 1); }, []);
+  const busy = !!menu || !!panel || scrubbing || (!locked && (!playing || !started));
+  useEffect(() => {
+    if (!visible || busy) return;
+    const t = setTimeout(() => setVisible(false), HIDE_AFTER);
+    return () => clearTimeout(t);
+  }, [visible, busy, activity]);
+  const opacity = useRef(new Animated.Value(1)).current;
+  useEffect(() => { Animated.timing(opacity, { toValue: visible ? 1 : 0, duration: 220, useNativeDriver: true }).start(); }, [visible, opacity]);
+
+  const [hint, setHint] = useState<string>();
+  const [sleepAtEnd, setSleepAtEnd] = useState(false);
+  useEffect(() => { if (!hint) return; const t = setTimeout(() => setHint(undefined), 2500); return () => clearTimeout(t); }, [hint]);
+
+  // MARK: Draaien
+  const sideways = useRef(landscape);
+  sideways.current = landscape;
+  useFreeRotation();
+  /** Eerst rechtop draaien en dan pas sluiten: tegelijk kan het scherm blijven hangen. Maar één keer, ook bij dubbel tikken. */
+  const leaving = useRef(false);
+  const exit = (go: () => void) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    if (!sideways.current) { go(); return; }
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    setTimeout(go, 450);
+  };
+  const rotate = () => {
+    touch();
+    ScreenOrientation.lockAsync(landscape ? ScreenOrientation.OrientationLock.PORTRAIT_UP : ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => setHint('Draaien lukt niet op dit toestel'));
+  };
+
+  // MARK: Streamkwaliteit: hoe vaak hapert het beeld?
+  const stalls = useRef<number[]>([]);
+  const quality = () => { const n = stalls.current.filter((t) => Date.now() - t < 60_000).length; return n === 0 ? 3 : n < 3 ? 2 : 1; };
+  /** Laatste keer springen of pauzeren: laden daarna telt niet als haperen */
+  const lastAction = useRef(Date.now());
+
+  const reset = (startAt: number) => {
+    chosenTracks.current = { audio: false, subtitles: false };
+    setStatus('loading'); setErrorText(undefined); setStarted(false); setPlaying(true); setCue(''); setTracks(NO_TRACKS);
+    stalls.current = [];
+    lag.current = undefined;
+    openedAt.current = undefined;
+    setBehind(0);
+    setTime((t) => ({ position: startAt, duration: t.duration }));
+  };
+  /** Dezelfde stream opnieuw openen, vanaf waar je was. */
+  const restart = (index = engineIndex) => {
+    const at = live ? 0 : last.current.position || request.startAt || 0;
+    reset(at);
+    setRequest({ ...request, startAt: at });
+    setEngineIndex(index);
+    setAttempt((n) => n + 1);
+  };
+  const switchTo = (next: PlaybackRequest) => {
+    setSegments([]); skipped.current = undefined;
+    saveRef.current();
+    last.current = { position: 0, duration: 0 };
+    reset(next.startAt ?? 0);
+    setTime({ position: next.startAt ?? 0, duration: 0 });
+    setEngineIndex(0);
+    setRequest(next);
+    touch();
+  };
+
+  // MARK: Chromecast
+  const cast = useCast();
+  const onTV = !!cast.device;
+  const [casting, setCasting] = useState(onTV);
+  useEffect(() => {
+    // Verbonden of verbroken: op het andere scherm verder waar je was
+    if (onTV === casting) return;
+    restart(0);
+    setCasting(onTV);
+    setHint(onTV ? `Verbonden met ${cast.device?.name}` : 'Verder op je iPhone');
+    touch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onTV]);
+  useEffect(() => { if (cast.message) { setHint(cast.message); touch(); } }, [cast.message, touch]);
+  const openCast = (anchor: MenuAnchor) => {
+    if (!castAvailable) { setHint('Chromecast werkt alleen in de eigen Watchtivo-app'); touch(); return; }
+    findDevices();
+    setMenu({ kind: 'cast', anchor });
+  };
+  const castItems: MenuItem[] = [
+    ...cast.devices.map((d) => ({ key: d.id, label: cast.connecting === d.id ? `${d.name}…` : d.name, icon: 'television' as const, checked: cast.device?.id === d.id, onPress: () => { if (cast.device?.id !== d.id) connectCast(d); } })),
+    ...(cast.devices.length ? [] : [{ key: 'none', label: 'Zoeken naar tv\'s…', icon: 'television' as const, dimmed: true, stay: true }]),
+    ...(cast.device ? [{ key: 'stop', label: 'Stoppen op de tv', icon: 'cast-off' as const, onPress: stopCast }] : []),
+  ];
+
+  // MARK: Live tv
+  const now = useNow();
+  const groups = useLiveGroups(library.snapshot, live ? library.playlists : []);
+  const channel = useMemo(() => (live ? library.snapshot.channels.find((c) => c.id === request.itemID) : undefined), [live, library.snapshot, request.itemID]);
+  const folder = useMemo(() => (channel ? groups.flatMap((g) => g.folders).find((f) => f.channels.some((c) => c.id === channel.id)) : undefined), [groups, channel]);
+  const guide = channel?.epgID ? nowAndNext(library.epg[channel.epgID], now) : {};
+  const openChannel = (c: Channel) => {
+    setPanel(undefined);
+    if (!c.streamURL || c.id === request.itemID) return;
+    if (c.key) addRecentChannel(c.key);
+    switchTo({ itemID: c.id, kind: 'live', url: c.streamURL, title: c.name, imageURL: c.logoURL, listID: request.listID });
+  };
+  // Zappen in dezelfde lijst en volgorde als waar je de zender koos
+  const zapList = useMemo(() => {
+    const chosen = request.listID === 'favorites' ? favoriteChannels(groups, favorites, choices.channelFavSort) : groups.flatMap((g) => g.folders).find((f) => f.key === request.listID)?.channels;
+    const list = chosen?.some((c) => c.id === request.itemID) ? chosen : folder?.channels ?? [];
+    return list.filter((c) => c.streamURL);
+  }, [groups, folder, favorites, request.listID, request.itemID, choices.channelFavSort]);
+  const zap = (step: 1 | -1) => {
+    const list = zapList;
+    if (list.length < 2) return undefined;
+    const i = list.findIndex((c) => c.id === request.itemID);
+    return () => openChannel(list[(i + step + list.length) % list.length]);
+  };
+  /** Achterstand op live: kloktijd min speeltijd, vergeleken met het kleinste verschil tot nu toe */
+  const lag = useRef<number>(undefined);
+  const [behind, setBehind] = useState(0);
+  /** Sinds wanneer deze zender loopt: vanaf dan is er een buffer om in terug te spoelen */
+  const openedAt = useRef<number>(undefined);
+  const canBack = live ? Math.min(choices.liveWindow * 60, openedAt.current ? (Date.now() - openedAt.current) / 1000 : 0) - behind : Infinity;
+
+  // MARK: Afleveringen
+  const [episodes, setEpisodes] = useState<Episode[]>([]);
+  useEffect(() => {
+    const series = request.seriesID ? library.snapshot.series.find((s) => s.id === request.seriesID) : undefined;
+    if (!series) return;
+    let alive = true;
+    library.episodes(series).then((list) => { if (alive) setEpisodes(list); }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request.seriesID]);
+  const episode = episodes.find((e) => e.id === request.itemID);
+
+  // MARK: Bekeken-vinkje
+  const begun = useRef<string>(undefined);
+  useEffect(() => {
+    // Opnieuw begonnen aan iets wat je al had gezien: het vinkje vervalt tot het weer uit is
+    if (live || !started || begun.current === request.itemID) return;
+    begun.current = request.itemID;
+    startAgain(request.seriesID ? [request.itemID, request.seriesID] : [request.itemID]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [started, request.itemID]);
+  const allSeen = !!request.seriesID && episodes.length > 0 && episodes.every((e) => watched.has(e.id));
+  // Alle afleveringen gezien? Dan krijgt de serie zelf ook een vinkje
+  useEffect(() => { if (allSeen && request.seriesID && begun.current === request.itemID) markWatched(request.seriesID); }, [allSeen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const subtitle = episode ? `S${episode.season}: E${episode.number} · ${episodeDisplayTitle(episode.title, episode.number)}` : request.subtitle;
+  const pickEpisode = (e: Episode) => {
+    setPanel(undefined);
+    if (!e.streamURL || e.id === request.itemID) return;
+    const p = progress[e.id];
+    switchTo({ ...request, itemID: e.id, url: e.streamURL, subtitle: `S${e.season} · E${e.number}`, imageURL: e.imageURL ?? request.imageURL, startAt: p && !isFinished(p) ? p.position : 0 });
+  };
+
+  // MARK: Intro overslaan en volgende aflevering
+  const [segments, setSegments] = useState<Segment[]>([]);
+  const skipped = useRef<Segment>(undefined);
+  /** TMDB-nummer van deze film of serie, voor introtijden en online ondertitels */
+  const findTMDB = async (): Promise<number | undefined> => {
+    const own = request.seriesID ? library.snapshot.series.find((s) => s.id === request.seriesID) : library.snapshot.movies.find((m) => m.id === request.itemID);
+    if (own?.tmdbID) return own.tmdbID;
+    return (await TMDB.resolve(undefined, own?.title ?? request.title, own?.year, request.seriesID ? 'series' : 'movie'))?.id;
+  };
+  const wantsSegments = choices.skipIntro || choices.nextButton;
+  const known = started && time.duration > 0;
+  useEffect(() => {
+    if (!episode || !known || !wantsSegments) return;
+    let alive = true;
+    findTMDB().then((id) => (id ? episodeSegments(id, episode.season, episode.number, time.duration) : [])).then((list) => { if (alive) setSegments(list); }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [episode?.id, known, wantsSegments]);
+  const following = episode ? episodes.slice(episodes.indexOf(episode) + 1).find((e) => e.streamURL) : undefined;
+  const intro = choices.skipIntro && status === 'ready' ? segmentAt(segments, time.position) : undefined;
+  const credits = segments.find((s) => s.kind === 'credits' && s.start > time.duration * 0.5);
+  /** Automatisch = bij de aftiteling, of een halve minuut voor het einde als we die niet kennen */
+  const nextFrom = choices.nextBefore ? time.duration - choices.nextBefore : credits?.start ?? time.duration - 30;
+  const showNext = !!following && choices.nextButton && time.duration > 120 && time.position >= nextFrom && !sleepAtEnd;
+  const skipSegment = (s: Segment) => { skipped.current = s; seek(s.end!); setVisible(false); };
+  useEffect(() => {
+    // Eén keer per intro, zodat je hem met terugspoelen alsnog kunt bekijken
+    if (!intro || !choices.autoSkipIntro || skipped.current === intro) return;
+    skipSegment(intro);
+    setHint(intro.kind === 'recap' ? 'Samenvatting overgeslagen' : 'Intro overgeslagen');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intro, choices.autoSkipIntro]);
+
+  // MARK: Taal van geluid en ondertiteling (Instellingen → Speler)
+  const chosenTracks = useRef({ audio: false, subtitles: false });
+  const onTracks = (t: TrackState) => {
+    const next = { ...t };
+    if (!chosenTracks.current.audio && t.audio.length > 1) {
+      chosenTracks.current.audio = true;
+      const track = findTrack(t.audio, choices.audioLang);
+      if (track && track.id !== t.audioID) { surface.current?.selectAudio(track.id); next.audioID = track.id; }
+    }
+    if (!chosenTracks.current.subtitles && t.subtitles.length) {
+      chosenTracks.current.subtitles = true;
+      const wanted = choices.subtitles === 'always' || choices.subtitles === (live ? 'live' : 'vod');
+      const pick = (wanted ? findTrack(t.subtitles, choices.subtitleLang) : undefined)
+        ?? (choices.forced ? findTrack(t.subtitles, choices.subtitleLang || 'nl', true) : undefined);
+      if (pick && pick.id !== t.subtitleID) { surface.current?.selectSubtitle(pick.id); next.subtitleID = pick.id; }
+      else if (!pick && !wanted && t.subtitleID) { surface.current?.selectSubtitle(undefined); next.subtitleID = undefined; }
+    }
+    setTracks(next);
+  };
+
+  // MARK: Andere bronnen (zelfde titel of zender in een andere kwaliteit of playlist)
+  const [sources, setSources] = useState<{ id: string; label: string; /** Verschil tussen bronnen met dezelfde naam */ note?: string; url: string; channel?: Channel }[]>([]);
+  const loadSources = async () => {
+    if (live) {
+      const base = channel ? channelBase(channel.raw ?? channel.name) : '';
+      const same = base ? library.snapshot.channels.filter((c) => c.streamURL && channelBase(c.raw ?? c.name) === base).slice(0, 30) : [];
+      setSources(same.map((c) => ({
+        // Dezelfde nette naam als in de lijst; de kwaliteit (of anders de map) staat er klein achter
+        id: c.id, label: c.name, note: streamBadge(c.raw ?? c.name) ?? library.categoryName(c.categoryID), url: c.streamURL!, channel: c,
+      })));
+    } else if (request.seriesID) {
+      if (!episode) return;
+      const lists = await Promise.all(library.seriesVariants(request.seriesID).map(async (v) => ({ v, eps: await library.episodes(v).catch(() => [] as Episode[]) })));
+      setSources(lists.flatMap(({ v, eps }) => {
+        const e = eps.find((x) => x.season === episode.season && x.number === episode.number);
+        return e?.streamURL ? [{ id: v.id, label: v.name, url: e.streamURL }] : [];
+      }));
+    } else {
+      setSources(library.movieVariants(request.itemID).filter((m) => m.streamURL).map((m) => ({ id: m.id, label: m.name, url: m.streamURL! })));
+    }
+  };
+  const pickSource = (s: (typeof sources)[number]) => {
+    if (s.url === request.url) return;
+    if (s.channel) { openChannel(s.channel); return; }
+    const at = last.current.position || request.startAt || 0;
+    switchTo({ ...request, url: s.url, startAt: at });
+  };
+
+  // MARK: Slaaptimer
+  const [sleep, setSleep] = useState<{ minutes: number; at: number }>();
+  const leave = () => exit(() => { if (router.canGoBack()) router.back(); else router.replace('/'); });
+  useEffect(() => {
+    if (!sleep) return;
+    const t = setTimeout(() => { surface.current?.pause(); leave(); }, Math.max(0, sleep.at - Date.now()));
+    return () => clearTimeout(t);
+  }, [sleep]);
+
+  // MARK: Meldingen van de speler
+  const onStatus = (next: 'loading' | 'ready' | 'error', message?: string) => {
+    if (next === 'error' && casting) {
+      setErrorText(message);
+    } else if (next === 'error') {
+      // Volgende speler proberen, vanaf waar je was
+      if (engineIndex + 1 < engines.length) { restart(engineIndex + 1); return; }
+      setErrorText(engine === 'apple' && !appleCanOpen(request.url)
+        ? `Dit is een .${fileType(request.url)}-bestand. Dat speelt pas in de eigen Watchtivo-app, niet in Expo Go.`
+        : message ?? 'Deze stream kan niet worden afgespeeld.');
+      saveRef.current();
+    } else if (next === 'loading' && started && Date.now() - lastAction.current > 5000) stalls.current.push(Date.now());
+    if (next === 'ready') { setStarted(true); openedAt.current ??= Date.now(); }
+    setStatus(next);
+  };
+  const onTime = (position: number, duration: number) => {
+    last.current = { position, duration };
+    if (!scrubbing) setTime({ position, duration });
+    if (live) {
+      const difference = Date.now() / 1000 - position;
+      lag.current = Math.min(lag.current ?? difference, difference);
+      setBehind(difference - lag.current);
+    }
+  };
+  const seek = (seconds: number) => {
+    const target = Math.max(0, !live && time.duration ? Math.min(time.duration - 1, seconds) : seconds);
+    lastAction.current = Date.now();
+    surface.current?.seek(target);
+    setTime((t) => ({ ...t, position: target }));
+    last.current = { ...last.current, position: target };
+    touch();
+  };
+  /** Bij live tv niet verder terug dan de buffer (sinds je de zender opende, tot het ingestelde maximum), en niet verder vooruit dan nu. */
+  const skip = (seconds: number) => seek(time.position + (!live ? seconds : seconds > 0 ? Math.min(seconds, behind) : -Math.min(-seconds, Math.max(0, canBack))));
+  const toggle = () => {
+    lastAction.current = Date.now();
+    if (playing) surface.current?.pause();
+    else if (!live && time.duration && time.position > time.duration - 2) { surface.current?.seek(0); surface.current?.play(); }
+    else surface.current?.play();
+    setPlaying(!playing);
+    touch();
+  };
+  const surfaceProps = {
+    ref: surface, url, title: request.title, subtitle: live ? guide.now?.title : subtitle, artwork: request.imageURL, live, startAt: request.startAt ?? 0, aspect, prefs,
+    onStatus, onPlaying: setPlaying, onTracks, onCue: setCue, onTime,
+    onEnd: () => {
+      setPlaying(false); saveRef.current();
+      if (sleepAtEnd) leave(); else if (following && choices.autoNext) pickEpisode(following); else setVisible(true);
+    },
+  };
+  const surfaceKey = `${casting ? 'cast' : engine}|${request.itemID}|${url}|${attempt}`;
+  void downloads;
+
+  // MARK: Menu's
+  const native = engine !== 'apple';
+  const pickEngine = (id: 'aether' | 'ksplayer') => {
+    if (!engineAvailable(id)) { setHint(`${ENGINE_NAMES[id]} werkt niet in Expo Go`); return; }
+    if (id === engine) return;
+    setOnceEngine(id);
+    restart(0);
+  };
+  const nativeOption = (key: 'hardware' | 'deinterlace', label: string, icon: MenuItem['icon']): MenuItem =>
+    ({ key, label, icon, checked: prefs[key], stay: true, onPress: () => { setPlayerPrefs({ [key]: !prefs[key] }); restart(); } });
+  const others = sources.length > 1 || (sources.length === 1 && sources[0].url !== request.url);
+  const names = useMemo(() => trackNames(menu?.kind === 'audio' ? tracks.audio : menu?.kind === 'subtitles' ? tracks.subtitles : []), [menu?.kind, tracks.audio, tracks.subtitles]);
+  const moreItems: MenuItem[] = [
+    ...(live && channel ? [{ key: 'guide', label: 'TV-gids', icon: 'calendar-month-outline' as const, onPress: () => setPanel('guide') }] : []),
+    { key: 'info', label: 'Stream info', icon: 'information-outline', onPress: () => setPanel('info') },
+    { key: 'sources', label: 'Andere bronnen', icon: 'access-point', items: others
+      ? sources.map((s) => ({ key: s.id, label: s.label, note: s.note, checked: s.url === request.url, onPress: () => pickSource(s) }))
+      : [{ key: 'none', label: 'Geen andere bronnen', dimmed: true, stay: true }] },
+    { key: 'sleep', label: 'Slaaptimer', icon: 'moon-waning-crescent', items: [
+      { key: 'off', label: 'Uit', checked: !sleep && !sleepAtEnd, onPress: () => { setSleep(undefined); setSleepAtEnd(false); } },
+      ...[15, 30, 45, 60, 90].map((m) => ({ key: String(m), label: `${m} minuten`, checked: sleep?.minutes === m, onPress: () => { setSleepAtEnd(false); setSleep({ minutes: m, at: Date.now() + m * 60_000 }); setHint(`Watchtivo stopt over ${m} minuten`); } })),
+      ...(live
+        ? guide.now ? [{ key: 'end', label: 'Einde programma', checked: sleep?.minutes === -1, onPress: () => { setSleep({ minutes: -1, at: guide.now!.stop }); setHint('Watchtivo stopt na dit programma'); } }] : []
+        : [{ key: 'end', label: episode ? 'Einde aflevering' : 'Einde film', checked: sleepAtEnd, onPress: () => { setSleep(undefined); setSleepAtEnd(true); } }]),
+    ] },
+    // Buffer, beeld en speler gelden alleen op de iPhone
+    ...(casting ? [] : [{ key: 'buffer', label: 'Netwerkbuffer', icon: 'arrow-down-circle-outline', items: BUFFERS.map((b) => ({ key: String(b), label: b ? `${b} seconden` : 'Automatisch', checked: prefs.buffer === b, onPress: () => { setPlayerPrefs({ buffer: b }); if (native) restart(); } })) } as MenuItem]),
+    ...(casting ? [] : [{ key: 'picture', label: 'Beeld', icon: 'monitor', items: [
+      // Apple regelt deze twee zelf; bij KSPlayer kun je ze aan- en uitzetten
+      ...(engine === 'ksplayer' ? [nativeOption('hardware', 'Hardwareversnelling', 'chip'), nativeOption('deinterlace', 'Deinterlacing', 'view-agenda-outline')] : []),
+      { key: 'aspect', label: 'Beeldverhouding', icon: 'aspect-ratio', items: ASPECTS.map(([id, label]) => ({ key: id, label, checked: aspect === id, onPress: () => setAspect(id) })) },
+    ] } as MenuItem]),
+    ...(casting ? [] : [{ key: 'engine', label: 'Speler', icon: 'play-box-outline', items: (['aether', 'ksplayer'] as const).map((id) => ({ key: id, label: ENGINE_NAMES[id], checked: id === engine, dimmed: !engineAvailable(id), onPress: () => pickEngine(id) })) } as MenuItem]),
+  ];
+  const menuItems: MenuItem[] = menu?.kind === 'cast' ? castItems : menu?.kind === 'subtitles'
+    ? [
+        { key: 'off', label: 'Uit', checked: !tracks.subtitleID, onPress: () => { surface.current?.selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
+        ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { surface.current?.selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
+      ]
+    : menu?.kind === 'audio'
+      ? tracks.audio.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.audioID === t.id, onPress: () => { surface.current?.selectAudio(t.id); setTracks((x) => ({ ...x, audioID: t.id })); } }))
+      : moreItems;
+  const openTracks = (kind: 'subtitles' | 'audio') => (anchor: MenuAnchor) => {
+    if (!tracks[kind].length) { setHint(kind === 'audio' ? 'Geen andere audiosporen' : 'Geen ondertiteling beschikbaar'); touch(); return; }
+    setMenu({ kind, anchor });
+  };
+
+  const tools: ToolProps = {
+    landscape, onEpisodes: episodes.length > 1 ? () => setPanel('episodes') : undefined, onSubtitles: openTracks('subtitles'), onAudio: openTracks('audio'),
+    onMore: (anchor) => { loadSources().catch(() => {}); setMenu({ kind: 'more', anchor }); }, onRotate: rotate,
+  };
+  const ready = status === 'ready';
+  const skipButton = !locked && !menu && !panel && (!!intro || showNext);
+  const skipPill: Skip | undefined = !skipButton ? undefined
+    : showNext && following ? { id: `next-${episode?.id}`, label: 'Volgende aflevering', from: nextFrom, to: time.duration, onPress: () => pickEpisode(following) }
+    : intro ? { id: `${intro.kind}-${intro.start}`, label: intro.kind === 'recap' ? 'Samenvatting overslaan' : 'Intro overslaan', from: intro.start, to: intro.end! - 1, onPress: () => skipSegment(intro) }
+    : undefined;
+  const cueStyle = choices.subtitleStyle.system ? { position: 'bottom' as const, margin: 0 } : choices.subtitleStyle;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <StatusBar hidden animated />
+      {status !== 'error' ? (casting ? <CastSurface key={surfaceKey} request={request} {...surfaceProps} /> : engine === 'apple' ? <AppleSurface key={surfaceKey} {...surfaceProps} /> : <NativeSurface key={surfaceKey} engine={engine} {...surfaceProps} />) : null}
+      {cue ? (
+        <View pointerEvents="none" style={[{ position: 'absolute', left: insets.left + 24, right: insets.right + 24, alignItems: 'center' }, cueStyle.position === 'middle' ? { top: 0, bottom: 0, justifyContent: 'center' }
+          : cueStyle.position === 'top' ? { top: insets.top + (visible && !locked ? 76 : 16) + cueStyle.margin } : { bottom: insets.bottom + (visible && !locked ? 130 : 24) + (skipButton ? 52 : 0) + cueStyle.margin }]}>
+          <SubtitleText text={cue} style={choices.subtitleStyle} />
+        </View>
+      ) : null}
+
+      <Pressable style={StyleSheet.absoluteFill} onPress={() => (visible ? setVisible(false) : touch())} accessibilityLabel={visible ? 'Bediening verbergen' : 'Bediening tonen'} />
+
+      <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { opacity }]}>
+        {locked ? (
+          <Pressable onPress={() => { setLocked(false); touch(); }} accessibilityLabel="Bediening ontgrendelen" style={{ position: 'absolute', top: insets.top + 8, left: insets.left + 24 }}>
+            <Glass style={{ height: 47, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18 }}>
+              <Ionicons name="lock-closed" size={18} color="#fff" />
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>Ontgrendelen</Text>
+            </Glass>
+          </Pressable>
+        ) : (
+          <>
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
+            <TopBar onLeave={leave} onLock={() => { setLocked(true); touch(); }} casting={casting} onCast={openCast} />
+            {status !== 'error' ? (
+              <CenterButtons playing={playing} loading={status === 'loading'} live={live} back={live ? choices.liveStep : choices.back} forward={live ? choices.liveStep : choices.forward} showSkip={(ready || started) && (!live || (choices.liveRewind && !casting))} canForward={!live || behind > 5} canBack={canBack > 5}
+                onToggle={toggle} onSkip={skip} onPrevious={live ? zap(-1) : undefined} onNext={live ? zap(1) : undefined} />
+            ) : null}
+            {live
+              ? <LiveBottom name={request.title} logo={request.imageURL} now={now} current={guide.now} next={guide.next} {...tools} />
+              : <VodBottom title={request.title} subtitle={subtitle} position={time.position} duration={time.duration} onSeek={seek} onScrub={setScrubbing} {...tools} />}
+          </>
+        )}
+      </Animated.View>
+
+      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 : 14)} />
+
+      {status === 'loading' ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><RingSpinner size={42} /></View> : null}
+      {status === 'error' ? (
+        <View pointerEvents="box-none" style={[styles.center, { paddingHorizontal: 40 }]}>
+          <Ionicons name="alert-circle" size={40} color="#FFA94D" />
+          <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700', marginTop: 10 }}>Afspelen mislukt</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 15, textAlign: 'center', marginTop: 6 }}>{errorText}</Text>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+            <Pressable onPress={() => restart(0)} style={[styles.pill, { backgroundColor: '#fff' }]}><Text style={{ color: '#000', fontWeight: '700' }}>Opnieuw</Text></Pressable>
+            {casting ? <Pressable onPress={stopCast} style={[styles.pill, { backgroundColor: 'rgba(255,255,255,0.18)' }]}><Text style={{ color: '#fff', fontWeight: '700' }}>Op iPhone</Text></Pressable> : null}
+            <Pressable onPress={leave} style={[styles.pill, { backgroundColor: 'rgba(255,255,255,0.18)' }]}><Text style={{ color: '#fff', fontWeight: '700' }}>Sluiten</Text></Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {hint ? (
+        <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 70, left: 0, right: 0, alignItems: 'center' }}>
+          <Glass style={{ paddingHorizontal: 18, paddingVertical: 10 }}><Text style={{ color: '#fff', fontSize: 15, fontWeight: '500' }}>{hint}</Text></Glass>
+        </View>
+      ) : null}
+      {menu ? <PlayerMenu items={menuItems} anchor={menu.anchor} onClose={() => { setMenu(undefined); touch(); }} /> : null}
+      {panel === 'episodes' ? <EpisodePanel episodes={episodes} currentID={request.itemID} watched={watched} onPick={pickEpisode} onClose={() => setPanel(undefined)} /> : null}
+      {panel === 'info' ? <StreamInfoSheet load={() => surface.current?.info() ?? Promise.resolve({})} quality={quality()} engine={casting ? 'Chromecast' : ENGINE_NAMES[engine]} onClose={() => setPanel(undefined)} /> : null}
+      {panel === 'guide' && channel ? (
+        <ChannelGuide channel={channel} name={channel.name} now={now} onClose={() => setPanel(undefined)}
+          // Terug naar het live-moment als je achterloopt of op pauze staat
+          onWatch={() => { if (behind > 5) restart(); else if (!playing) toggle(); }} />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  pill: { paddingHorizontal: 22, height: 40, borderRadius: 20, justifyContent: 'center' },
+});

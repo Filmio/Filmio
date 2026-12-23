@@ -1,0 +1,60 @@
+{
+  "name": "Watchtivo",
+  "identifier": "com.watchtivo.source",
+  "subtitle": "Films, series en live tv uit je eigen playlist, op een plek.",
+  "iconURL": "https://raw.githubusercontent.com/Watchtivo/Watchtivo/main/expo/assets/icon.png",
+  "website": "https://github.com/Watchtivo/Watchtivo",
+  "tintColor": "#1B2A6B",
+  "featuredApps": [
+    "com.watchtivo.app"
+  ],
+  "apps": [
+    {
+      "name": "Watchtivo",
+      "bundleIdentifier": "com.watchtivo.app",
+      "developerName": "Watchtivo",
+      "subtitle": "Films, series en live tv uit je eigen playlist, op een plek.",
+      "localizedDescription": "Films, series en live tv uit je eigen playlist, op een plek. Watchtivo levert zelf geen content; je gebruikt je eigen playlist.",
+      "iconURL": "https://raw.githubusercontent.com/Watchtivo/Watchtivo/main/expo/assets/icon.png",
+      "tintColor": "#1B2A6B",
+      "category": "entertainment",
+      "screenshotURLs": [],
+      "version": "1.46.0",
+      "versionDate": "2026-12-23T00:17:28Z",
+      "versionDescription": "- All folders right away\n- Tidied up inside\n- Panel stuttered while opening",
+      "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.46.0/Watchtivo.ipa",
+      "size": 47045719,
+      "versions": [
+        {
+          "version": "1.46.0",
+          "buildVersion": "1",
+          "date": "2026-12-23T00:17:28Z",
+          "localizedDescription": "- All folders right away\n- Tidied up inside\n- Panel stuttered while opening",
+          "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.46.0/Watchtivo.ipa",
+          "size": 47045719,
+          "minOSVersion": "17.4"
+        },
+        {
+          "version": "1.40.3",
+          "buildVersion": "1",
+          "date": "2026-12-22T22:16:22Z",
+          "localizedDescription": "- The logo is text only again",
+          "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.40.3/Watchtivo.ipa",
+          "size": 46921970,
+          "minOSVersion": "17.4"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSCameraUsageDescription": "Allow Watchtivo to access your camera",
+          "NSFaceIDUsageDescription": "Allow Watchtivo to access your Face ID biometric data.",
+          "NSLocalNetworkUsageDescription": "Watchtivo zoekt op je wifi naar tv's met Chromecast.",
+          "NSMicrophoneUsageDescription": "Allow Watchtivo to access your microphone",
+          "NSPhotoLibraryUsageDescription": "Allow Watchtivo to access your photos"
+        }
+      }
+    }
+  ],
+  "news": []
+}

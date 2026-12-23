@@ -1,0 +1,1046 @@
+/**
+ * Versiegeschiedenis van Watchtivo (Instellingen → Over → Versie).
+ *
+ * BIJ ELKE WIJZIGING DIE NAAR GITHUB GAAT: zet hier bovenaan een nieuwe versie en geef
+ * app.json hetzelfde versienummer.
+ * - Schrijf in het ENGELS, voor gebruikers en zonder technische taal.
+ * - Wees duidelijk en volledig: wat is er anders, waar vind je het en wat heb je eraan?
+ *   Bij een oplossing: wat ging er mis en wat gebeurt er nu?
+ * - x.Y.0 voor iets nieuws, x.y.Z voor kleine verbeteringen en oplossingen.
+ * - Alleen vermelden wat echt in de app zit.
+ */
+
+export interface ReleaseItem { title: string; text: string }
+
+export interface Release {
+  version: string;
+  /** JJJJ-MM-DD */
+  date: string;
+  title: string;
+  /** Een of twee zinnen: waar gaat deze versie over? */
+  intro: string;
+  added?: ReleaseItem[];
+  improved?: ReleaseItem[];
+  fixed?: ReleaseItem[];
+}
+
+export const RELEASES: Release[] = [
+  {
+    version: '1.46.1', date: '2026-12-23', title: "Safer behind the scenes",
+    intro: "The access codes for posters and scores are no longer stored in the public files of the app.",
+    improved: [
+      { title: "Access codes stored safely", text: "Watchtivo uses access codes to fetch posters, descriptions and scores for films and series. These are now kept in a protected place and are only added when a new version is made. You do not have to do anything: posters, descriptions and scores work just as before." },
+    ],
+  },
+  {
+    version: '1.46.0', date: '2026-12-23', title: "Smooth folder panel",
+    intro: "The panel behind the three lines on Films and Series opens smoothly and shows all your folders right away.",
+    improved: [
+      { title: "All folders right away", text: "Tap the three lines at the top left of Films or Series and you see every folder of your playlist directly below Favorieten. The heading Categorieën, which you first had to open or close, is gone. If you use more than one playlist, the name of each playlist is shown above its own folders." },
+      { title: "Tidied up inside", text: "Parts of the app that were no longer used have been removed. Your playlists, profiles, favourites, watch progress and settings are kept, so you do not have to set anything up again." },
+    ],
+    fixed: [
+      { title: "Panel stuttered while opening", text: "The soft edge of the panel was calculated again for every step while it moved, and the list of folders was rebuilt at the same moment. The iPhone could not keep up with that. The edge is now a soft shadow that costs almost nothing, and the list stays as it is, so the panel slides in one smooth movement." },
+    ],
+  },
+  {
+    version: '1.45.0', date: '2026-12-23', title: "Smooth transitions and a faster app",
+    intro: "Every tab now comes in smoothly, the app has a lot less work to do, and the original typeface is back.",
+    added: [
+      { title: "Animation when you open a tab", text: "If you tap Films, Series, Live or Instellingen at the bottom, the title and buttons are there right away while the content fades in and glides up softly. On Films and Series the large picture at the top fades in first, followed by the rows of posters one after another. The blurred background flows from the previous page into the new one. If you have turned on Reduce Motion on your iPhone, nothing moves and everything only fades in." },
+    ],
+    improved: [
+      { title: "Opens and scrolls faster", text: "The app now only loads the posters that are on screen or close to it, instead of hundreds at once. Tabs you have not opened yet only prepare their top part. Films and Series therefore open with less waiting, and scrolling stays smooth, also with a large playlist." },
+      { title: "Smoother during refreshing and watching", text: "While your playlist was being refreshed, every page was rebuilt with each percent that was added. Now only the message at the bottom changes, so you can keep browsing without stutters. The posters are also no longer redrawn while you are watching a film or series." },
+      { title: "Uses less battery", text: "The large pictures at the top of Films and Series only move on when you can really see that page. A counter that kept running in the background has been stopped, and blurred backgrounds take much less work." },
+      { title: "The original typeface is back", text: "All text uses the standard typeface of your iPhone again, just like when the app was first made." },
+    ],
+  },
+  {
+    version: '1.44.2', date: '2026-12-23', title: "Earlier descriptions are back",
+    intro: "The short lines under the items in Settings are the same again as before version 1.44.1.",
+    improved: [
+      { title: "Descriptions in Settings restored", text: "The new descriptions on the Settings page have been replaced by the earlier ones, such as Thema, tabbalk en posters under Uiterlijk. Only these texts have changed. All settings work the same and your choices are kept." },
+    ],
+  },
+  {
+    version: '1.44.1', date: '2026-12-23', title: "Clearer descriptions in Settings",
+    intro: "The short line under every item in Settings now tells you exactly what you find there.",
+    improved: [
+      { title: "New descriptions in Settings", text: "Every item on the Settings page has a new short description that names what is behind it, such as Thema's, tabbalk en taal under Uiterlijk. That way you find the right page faster, without opening several first. The settings themselves have not changed." },
+    ],
+  },
+  {
+    version: '1.44.0', date: '2026-12-22', title: "A new Kijkstatus page and typeface",
+    intro: "The services that keep track of what you watch now each have their own coloured card, with a matching page behind it. The whole app also has a new, clearer typeface.",
+    improved: [
+      { title: "A clearer typeface", text: "Every page, menu, button and the player now use the typeface Radio Canada Big instead of the round Quicksand. The letters are straighter and titles stand out more, which makes long names and descriptions easier to read. Subtitles keep the typeface you chose yourself." },
+      { title: "Coloured cards for every service", text: "Settings, Kijkstatus now shows MDBList, Trakt and Simkl as large cards in their own colour. On the card you see right away whether MDBList is connected, being updated or has a problem. Tap a card to open the page of that service. Trakt and Simkl are not available yet and show that they are coming soon." },
+      { title: "Matching page to manage MDBList", text: "The page behind the MDBList card has the same coloured style. At the top you see your account and when it was last updated, with a large button to update it now. Below that you choose what is kept up to date: favourites, viewing progress and watched titles. At the bottom you can disconnect. The page where you connect MDBList has the same new look." },
+      { title: "Watchtivo Premium page simplified", text: "Tapping Watchtivo Premium in Settings now shows the same coming soon message as Groepen, without the separate crown icon." },
+    ],
+  },
+  {
+    version: '1.43.1', date: '2026-12-22', title: "Watchtivo Premium comes later",
+    intro: "The page with subscriptions is hidden until Premium is really available.",
+    improved: [
+      { title: "Premium shows Coming soon", text: "If you tap Watchtivo Premium in Settings, you now only see that it is coming soon. The plans and prices have been removed for now, because you could not buy anything yet. Nothing changes in what you can do with the app." },
+    ],
+  },
+  {
+    version: '1.43.0', date: '2026-12-22', title: "A new typeface",
+    intro: "All text in the app now has a rounder, friendlier look.",
+    improved: [
+      { title: "Quicksand in the whole app", text: "Every page, menu, button and the player now use the rounded typeface Quicksand, so everything looks like one whole. Running times and percentages have digits of equal width, so they do not jump around. Subtitles keep the typeface you chose in the player settings, and the small pop-up messages from iOS itself keep the typeface of your iPhone." },
+    ],
+  },
+  {
+    version: '1.42.2', date: '2026-12-22', title: "New profiles start simple",
+    intro: "A new profile now begins with only the basic rows, so you decide what else is on your pages.",
+    improved: [
+      { title: "No categories or services in a new profile", text: "When you create a profile, Films and Series only show Continue watching, Trending, Recent and Favourites. Before, several categories and streaming services were already switched on. Add the ones you like with the Edit button at the bottom of Films or Series. Profiles you already have stay exactly as they are." },
+    ],
+  },
+  {
+    version: '1.42.1', date: '2026-12-22', title: "A nicer skip button and tidy player menus",
+    intro: "The buttons and menus in the player now fit together better.",
+    improved: [
+      { title: "Skip intro in the style of the player", text: "The Skip intro button is now made of glass, like the other buttons in the player. A light bar inside it runs empty along with the intro, so you see how long it still takes. It stops when you pause, and the button slides away when the intro is over. Skip recap and Next episode look the same." },
+      { title: "Clearer names for subtitles and audio", text: "The lists in the player no longer show technical additions. For example, English (ENG (srt)) is now simply English. Useful additions, such as SDH or Brasil, are still there." },
+    ],
+    fixed: [
+      { title: "Subtitle list ran off the screen", text: "With many languages and your iPhone on its side, the list was taller than the screen, so the top and bottom were cut off. It now always stays within the screen and you can scroll through it. If you already chose a language, the list opens there." },
+    ],
+  },
+  {
+    version: '1.42.0', date: '2026-12-22', title: "A menu when you hold a poster",
+    intro: "Hold a film or series for a moment and you can do the most common things without opening it.",
+    added: [
+      { title: "Hold a poster for more choices", text: "Hold any poster of a film or series. The poster lights up and a menu opens where you can play it, add it to or remove it from your favourites, mark it as watched, or reset its watch history. Before, holding a poster changed your favourites right away." },
+      { title: "Change the look of posters from the same menu", text: "Choose Layout in the menu to show or hide titles, and to choose which score is on the posters: none, TMDB, IMDb or Rotten Tomatoes. You see the result right away on the poster you are holding." },
+      { title: "Also for Continue watching", text: "Hold a title in Continue watching for the same menu. Reset watch history removes it from the row. Before, holding it removed the title immediately, which was easy to do by accident." },
+    ],
+    improved: [
+      { title: "Softer edge next to the folders", text: "When you open the folders on Films or Series with the three lines, the panel now fades softly into the page next to it, instead of ending in a hard line." },
+    ],
+  },
+  {
+    version: '1.41.5', date: '2026-12-22', title: "Tickets for every plan",
+    intro: "All plans on the Watchtivo Premium page now have their own ticket.",
+    improved: [
+      { title: "Silver, bronze and gold", text: "In Settings, Watchtivo Premium, the round coins have been replaced by tickets. Solo has one silver ticket, Family a fan of bronze tickets, and both turn gold when you choose Lifetime. That makes it easier to see which plan you are looking at." },
+    ],
+  },
+  {
+    version: '1.41.4', date: '2026-12-22', title: "Golden tickets for Lifetime",
+    intro: "Lifetime now has its own look on the Watchtivo Premium page.",
+    improved: [
+      { title: "A golden ticket when you choose Lifetime", text: "In Settings, Watchtivo Premium, tap Lifetime and the coins change into golden tickets: one ticket for Solo and a fan of tickets for Family. That makes it clear that you pay once and keep Premium." },
+      { title: "New price for Family per year", text: "The page now shows € 49,95 per year for Family, which is about € 4,16 per month." },
+    ],
+  },
+  {
+    version: '1.41.3', date: '2026-12-22', title: "Family moved to Premium",
+    intro: "Settings has one row less, because Family belongs to Watchtivo Premium.",
+    improved: [
+      { title: "Family is gone from the settings menu", text: "The separate Family row only opened a page saying that it would come later. Managing your family will be part of the Family plan, so you will find it in Settings, Watchtivo Premium, once you have that plan." },
+    ],
+  },
+  {
+    version: '1.41.2', date: '2026-12-22', title: "Premium fits on one screen",
+    intro: "You no longer have to scroll on the Watchtivo Premium page.",
+    added: [
+      { title: "Tickets for Solo and Family", text: "On the same page, Solo now has a silver coin with one cinema ticket and Family a gold coin with a stack of tickets, so you can tell them apart at a glance." },
+    ],
+    improved: [
+      { title: "Everything in view at once", text: "In Settings, Watchtivo Premium, the logo, benefits, prices and button now fit on one screen, also on a smaller iPhone. Before, the prices and the button were partly below the edge. If you use very large text on your iPhone, you can still scroll." },
+    ],
+  },
+  {
+    version: '1.41.1', date: '2026-12-22', title: "Lifetime added to Premium",
+    intro: "The Watchtivo Premium page now also shows what it costs to pay once instead of every month or year.",
+    added: [
+      { title: "Lifetime for Solo and Family", text: "In Settings, Watchtivo Premium, there is a third choice next to per month and per year: Lifetime. You then pay one time and keep Premium. You cannot buy it yet; that will be possible through Apple once the app is in the App Store." },
+    ],
+  },
+  {
+    version: '1.41.0', date: '2026-12-22', title: "A first look at Watchtivo Premium",
+    intro: "Settings now has a page that shows what Watchtivo Premium will offer and what it will cost.",
+    added: [
+      { title: "Watchtivo Premium page", text: "Open Settings, Watchtivo Premium to see the benefits and to compare Solo, for yourself, with Family, for up to 6 people. Switch between a price per month and per year. Benefits marked Later, such as Multiscreen, still have to be made. You cannot buy it yet: paying will go through Apple once the app is in the App Store. Until then nothing changes and everything in the app keeps working as it does now." },
+    ],
+  },
+  {
+    version: '1.40.5', date: '2026-12-22', title: "Calmer About pages",
+    intro: "The small texts at the bottom of two pages in Settings have been removed.",
+    improved: [
+      { title: "Less text on About and on Sources and licences", text: "The small description at the bottom of Settings, About, and the one below the list in Sources and licences are gone. You now only see the buttons and the list of services." },
+    ],
+  },
+  {
+    version: '1.40.4', date: '2026-12-22', title: "A shorter settings menu",
+    intro: "One row that did nothing yet has been removed from Settings.",
+    improved: [
+      { title: "Support is gone from Settings", text: "The Support row only opened a page saying that it would come later. You can already report a problem in Settings, About, so the empty page is no longer needed." },
+    ],
+  },
+  {
+    version: '1.40.3', date: '2026-12-22', title: "Back to the simple logo",
+    intro: "Watchtivo shows its name again without the bucket of popcorn.",
+    improved: [
+      { title: "The logo is text only again", text: "When you open the app and in Settings, About, you see the calm Watchtivo lettering from before. The version with popcorn is gone. Nothing else on these pages has changed." },
+    ],
+  },
+  {
+    version: '1.40.2', date: '2026-12-22', title: "A cleaner popcorn logo",
+    intro: "The logo has been redrawn: calmer and whiter, with rounder letters.",
+    improved: [
+      { title: "New version of the logo", text: "When you open the app and in Settings, About, you now see a cleaner logo with round white letters and a bigger bucket of popcorn. The loose popcorn and yellow sparks around it are gone." },
+    ],
+  },
+  {
+    version: '1.40.1', date: '2026-12-22', title: "A simpler sources page",
+    intro: "The sources page now only shows where your film and series information comes from.",
+    improved: [
+      { title: "Built with is gone", text: "In Settings, About, Sources and licences, the technical list of building blocks has been removed. The services that provide the information, scores and intros are still there." },
+    ],
+  },
+  {
+    version: '1.40.0', date: '2026-12-22', title: "The popcorn logo",
+    intro: "Watchtivo now opens with a new, more festive logo with a bucket of popcorn.",
+    improved: [
+      { title: "New logo when you open the app", text: "You see the popcorn logo in the middle of the moving poster wall. It then slides up and your profiles appear below it, just like before." },
+      { title: "New logo on the About page", text: "The same popcorn logo is now at the top of Settings, About." },
+    ],
+  },
+  {
+    version: '1.39.1', date: '2026-12-22', title: "Posters appear every time you open the app",
+    intro: "The moving wall behind the logo is now filled each time, instead of only sometimes.",
+    fixed: [
+      { title: "Posters were sometimes missing while opening", text: "The app fetched the posters again at every start and tried only once. If your internet connection was not ready at that moment, you only saw empty coloured tiles. The posters from last time are now kept on your phone, so they are there right away, even without internet. The app also keeps trying to fetch new ones." },
+    ],
+  },
+  {
+    version: '1.39.0', date: '2026-12-22', title: "A complete About page",
+    intro: "Settings, About now shows the logo, what is new, and a few handy buttons.",
+    added: [
+      { title: "What is new, at a glance", text: "The About page starts with the most important changes in your version. Tap the card to see all versions, like before." },
+      { title: "Check for updates", text: "One tap tells you whether you have the newest version. If there is a newer one, you also read how to get it." },
+      { title: "Share and report a problem", text: "Share Watchtivo with someone, or report a problem. Your version is filled in for you. Reports are placed on GitHub, where everyone can read them, so never include passwords." },
+      { title: "Privacy and sources", text: "Read in plain words what stays on your phone and which services the app contacts, and see where the film and series information comes from." },
+    ],
+  },
+  {
+    version: '1.38.0', date: '2026-12-22', title: "Opening the app in one smooth movement",
+    intro: "The logo now welcomes you every time you open the app, and your profiles follow from there.",
+    added: [
+      { title: "Logo on the poster wall while the app opens", text: "Instead of an empty dark screen with a small spinner, you now see the Watchtivo logo in the middle of the moving poster wall, with a thin loading bar when it takes a little longer. You see this too when the app opens without asking who is watching." },
+    ],
+    improved: [
+      { title: "The logo slides up to your profiles", text: "When the app asks who is watching, the logo moves from the middle to the top and your profiles appear below it. It is now one page that flows on, instead of separate screens after each other." },
+    ],
+  },
+  {
+    version: '1.37.0', date: '2026-12-22', title: "A new opening page",
+    intro: "Opening the app now feels more like Watchtivo, with the logo and moving posters above your profiles.",
+    added: [
+      { title: "New look for Who is watching", text: "When the app asks who is watching, you now see the Watchtivo logo on a slowly moving wall with posters of popular films and series, the same style as the welcome screen. Your profiles are right below it and work as before: tap to start, hold for more options. If you have turned this question off, the app still opens directly without this page." },
+    ],
+  },
+  {
+    version: '1.36.5', date: '2026-12-22', title: "Your start page works again",
+    intro: "The app now really opens on the page you chose, and clearing the cache looks calmer.",
+    improved: [
+      { title: "Clear cache shows the result in the same row", text: "In Settings, Storage, the row itself now tells you what is happening: it changes to a message that the cache is being cleared, and then that it has been cleared, in the same colour and style. The separate green tick next to it is gone." },
+    ],
+    fixed: [
+      { title: "Start page was ignored", text: "If you chose another start page in Settings, Appearance, such as Live, the app still opened on the first tab in the bar. Your choice was skipped while the app was opening. The app now opens directly on the page you chose, using the choice of the profile you select." },
+    ],
+  },
+  {
+    version: '1.36.4', date: '2026-12-22', title: "Hide signs, and one folder for the same name",
+    intro: "You can now also remove loose signs from names, and folders with the same name are joined.",
+    added: [
+      { title: "Folders with the same name become one", text: "Does your playlist contain the same folder twice, for example Netflix and Netflix, then you now see one folder with everything in it. This works for live TV, films and series, and only within the same playlist. It also happens when two names become the same because you hide a text, such as Netflix HD and Netflix 4K. Renaming or hiding applies to the whole folder." },
+    ],
+    improved: [
+      { title: "Signs", text: "Under Zenderlabels en categorieën verbergen you now also find dashes, lines, hashtags and similar signs if your playlist uses them. Hide the hashtag and #### SPORT #### becomes Sport. A dash inside a word, such as in Spider-Man, always stays." },
+      { title: "OD and other short codes", text: "OD is now among the suggestions. Under Mappen, other short codes at the beginning or end of several categories appear as well." },
+    ],
+  },
+  {
+    version: '1.36.3', date: '2026-12-22', title: "Faster, and no more capital letters",
+    intro: "The page Zenderlabels en categorieën verbergen responds straight away, and channel names are written in normal letters.",
+    improved: [
+      { title: "Channels in normal letters", text: "As soon as you hide a text under Zenders, channel names are no longer written in capitals: DISCOVERY CHANNEL HD becomes Discovery Channel. Abbreviations such as NPO, RTL and ESPN stay as they are. Categories already worked this way once you hide a text under Mappen." },
+      { title: "The page opens and responds quickly", text: "Before, the app searched your whole playlist before the page opened, and prepared all films and series again after every tap. Now the page opens at once, the suggestions follow a moment later, and every tap is visible immediately." },
+    ],
+  },
+  {
+    version: '1.36.2', date: '2026-12-22', title: "You decide what disappears from names",
+    intro: "Names of channels and categories only change when you choose something yourself.",
+    improved: [
+      { title: "One place for clean names", text: "The three switches for cleaning titles and categories are gone from Settings, Uiterlijk. Everything now goes through Zenderlabels en categorieën verbergen." },
+      { title: "Nothing changes by itself any more", text: "As long as you hide nothing, you see the names exactly as your playlist gives them. Tap a text under Zenders and it disappears from the names of your channels. Hide something under Mappen and your categories are also written in normal letters, without icons and without a country in front. With Alles weer tonen you go back to the names of your playlist." },
+      { title: "Your own choices are kept", text: "Had you changed the list yourself, then it stays as it is. The list that Watchtivo used to fill in for you is empty now; you find those texts among the suggestions." },
+      { title: "Films and series", text: "Films and series always show their official title." },
+    ],
+  },
+  {
+    version: '1.36.1', date: '2026-12-22', title: "SDR and more can be hidden",
+    intro: "Watchtivo now recognises more extra texts in the names of channels and categories.",
+    improved: [
+      { title: "SDR is hidden as standard", text: "SDR now belongs to the texts that disappear by themselves, just like HDR and 4K. If you already made your own list under Zenderlabels en categorieën verbergen, that list stays the same and you find SDR among the suggestions." },
+      { title: "More suggestions", text: "Texts about picture and sound, such as DV, 10BIT, WEB-DL, BLURAY, DTS and 5.1, now also appear as suggestions when they occur in your playlist." },
+    ],
+    fixed: [
+      { title: "Texts that are stuck together", text: "With names such as FILMS 4K/SDR or FILMS UHD+SDR, a text was not found, or a loose sign was left behind. Each part is now recognised separately and the name ends neatly." },
+    ],
+  },
+  {
+    version: '1.36.0', date: '2026-12-22', title: "Suggestions for clean names",
+    intro: "The page for hiding texts in names now looks at your own playlist and has separate choices for channels and categories.",
+    added: [
+      { title: "Suggestions from your playlist", text: "Go to Settings, Uiterlijk, Zenderlabels en categorieën verbergen. Watchtivo shows the extra texts it found in your playlist, such as RAW, BACKUP or a country in front, with how often each one occurs. Tap a text to hide it, and tap it again under Verborgen to bring it back. At the top you see straight away what the names become." },
+    ],
+    improved: [
+      { title: "Channels and categories apart", text: "The page has two tabs: Zenders and Mappen. What you hide for channels no longer changes your categories, and the other way around. The choices under Mappen are for the categories of live TV, films and series. Texts you had already hidden are kept in both." },
+    ],
+  },
+  {
+    version: '1.35.1', date: '2026-12-22', title: "Clean channel names in the player",
+    intro: "The player now uses the same clean channel names as the rest of the app.",
+    fixed: [
+      { title: "Names under Andere bronnen", text: "When you chose another source for a channel in the player, you still saw the long names from your playlist, such as NPO 1 FHD. You now see the same name as in the channel list, with the quality in small letters behind it, so you can still tell the sources apart. If the quality is not known, you see the category." },
+    ],
+  },
+  {
+    version: '1.35.0', date: '2026-12-22', title: "Clean names",
+    intro: "Channels, categories, films and series can now be shown with clean names, and a number of annoying problems have been solved.",
+    added: [
+      { title: "Clean names for categories", text: "Go to Settings, Uiterlijk, Opgeschoonde titels. Categories of live TV and of films and series are shown in normal letters, without a country in front, icons, or extras such as 4K. Turn the switch off to see the names exactly as your playlist gives them. If two categories would end up with the same name, the country is added, for example Actie (NL)." },
+      { title: "Hide labels in channel names", text: "Under Zenderlabels en categorieën verbergen you decide which texts disappear from the names of channels and categories, such as HD, FHD or 4K. Add your own text with Label toevoegen, or remove a label with the bin to see it again." },
+      { title: "Choose the titles of films and series", text: "With VOD-titels opschonen on, you see the official title. Turn it off to see the name from your playlist." },
+      { title: "Tick after clearing the cache", text: "After Cache wissen in Settings, Opslag, a green tick with Voltooid shows that it is done." },
+    ],
+    improved: [
+      { title: "Every new profile starts fresh", text: "A new profile now always begins with the standard settings, with Verder kijken, Trending, Recente and Favorieten switched on. The choices for sources, buffer and picture, and the link with MDBList, now belong to one profile. Before, they were shared. A profile you had just created in Settings was also not opened, so you were still looking at the settings of the old one. Now the app switches to the new profile straight away. Profiles you already had keep their settings." },
+      { title: "The app stays upright", text: "Only the players and the TV guide turn along when you tilt your phone. All other pages stay upright, so the screen no longer flips when you lie down." },
+      { title: "A player you choose while watching is for one time", text: "Choose another player in the menu while watching, and it is used until you close the player. Next time the app uses the player from Settings again. Because the old choice was saved for good, the player in Settings has been set back to Automatisch once." },
+      { title: "Faster welcome", text: "The greeting after choosing your profile takes more than a second less." },
+      { title: "Synchronising with MDBList is visible", text: "Tap the round arrow on the MDBList page and the animation now stays for a few seconds. Before, it was often gone at once, so you could not tell whether anything had happened." },
+    ],
+    fixed: [
+      { title: "App closed with KSPlayer", text: "The app could close as soon as KSPlayer started, and kept doing so because that choice was saved. KSPlayer was given a check of the picture that it cannot do on a real iPhone. That check has been removed. If a player ever closes the app again, the next start uses the other player by itself. This applies to the separate Watchtivo app, from this version on." },
+      { title: "Chromecast menu covered its own button", text: "The list of TVs opened on top of the Chromecast button. It now opens below it." },
+      { title: "Keyboard covered the key field of MDBList", text: "While typing or pasting your key, the field and the button Koppelen now stay above the keyboard. Other settings pages with a text field move along as well." },
+    ],
+  },
+  {
+    version: '1.34.1', date: '2026-12-22', title: "New texts for notifications",
+    intro: "Notifications from Watchtivo now have the name of the app at the top and a friendlier text.",
+    improved: [
+      { title: "New episode", text: "On the day an episode comes out, the notification says: Popcorn klaar? Er is een nieuwe, followed by the series, season and episode. This goes for reminders you set yourself and for Nieuwe afleveringen in Settings, Meldingen." },
+      { title: "Programme on TV", text: "Five minutes before a programme starts, you read: Zet je klaar!, with the name of the programme and the channel. Reminders you had already set keep their old text; set them again to get the new one." },
+    ],
+  },
+  {
+    version: '1.34.0', date: '2026-12-22', title: "See which episodes are coming",
+    intro: "The page of a series now also shows the episodes that still have to come out, and you can get a reminder for them.",
+    added: [
+      { title: "Upcoming episodes", text: "Open a series and scroll past the last episode of the season. Episodes that are not out yet appear there with the logo of the series, the title and the date, for example Binnenkort beschikbaar, 25 dec 2026. You see this for series of which the dates are known." },
+      { title: "Reminder for an episode", text: "Hold your finger on an upcoming episode and choose Herinnering instellen. On the day the episode comes out you get a notification at 6 in the evening. A bell on the picture shows that it is set. Hold it again to remove it, or go to Settings, Meldingen, where all your reminders are listed." },
+    ],
+  },
+  {
+    version: '1.33.2', date: '2026-12-22', title: "Shorter name for a choice",
+    intro: "A small change in the text of Settings.",
+    improved: [
+      { title: "Metadata-bron: TMDB or Playlist", text: "Under Settings, Uiterlijk, Metadata-bron, the choice Posters uit playlist is now simply called Playlist. It still does the same: you see the posters that your playlist provides." },
+    ],
+  },
+  {
+    version: '1.33.1', date: '2026-12-22', title: "Trakt and Simkl in full colour",
+    intro: "A small change to the page where you link other services.",
+    improved: [
+      { title: "Same look for every service", text: "Under Settings, Kijkstatus, the logos and names of Trakt and Simkl now have the same bright colour as MDBList. Before, they were faded. They are not available yet, and that is still written next to them." },
+    ],
+  },
+  {
+    version: '1.33.0', date: '2026-12-22', title: "Set up your profile first, and live TV that keeps playing",
+    intro: "Opening Watchtivo for the first time now goes step by step, and live TV keeps playing when you leave the app.",
+    added: [
+      { title: "Choose your name and avatar when you start", text: "After you fill in your first playlist and tap Volgende, you choose a name and an avatar, or a photo of your own. Before, the app gave you a profile called Mijn profiel and you had to change it yourself afterwards in Settings." },
+    ],
+    improved: [
+      { title: "Loading starts after your profile", text: "Watchtivo first checks quickly whether the details of your playlist are right, so you can correct a mistake straight away. Your films, series and channels are only fetched after you tap Beginnen met kijken. The app opens at once and a message shows how far the loading is." },
+      { title: "Picture in picture is only for live TV", text: "When you watch a channel and go to the Home Screen of your phone, the channel keeps playing in a small window, outside the app. It always works this way, so the switch in Settings is gone. This works in the separate Watchtivo app from this version on, not in Expo Go." },
+      { title: "No more small player inside the app", text: "The button to make the picture smaller is gone from films, series and live TV. The cross at the top left now closes the player everywhere, and films and series remember where you were." },
+      { title: "Sharper app icon", text: "The W with the bucket of popcorn has been replaced by a larger and sharper version. You see it after installing the newest version of the separate Watchtivo app." },
+    ],
+  },
+  {
+    version: '1.32.1', date: '2026-12-22', title: "A new app icon",
+    intro: "Watchtivo gets its own icon and opening screen, in the style of the new logo.",
+    improved: [
+      { title: "New icon on your Home Screen", text: "The green play button makes way for a white W in front of a striped bucket of popcorn, so you spot Watchtivo faster between your other apps. You see it in the separate Watchtivo app, after installing its newest version. In Expo Go you keep seeing the icon of Expo Go itself." },
+      { title: "Logo while the app opens", text: "In the separate Watchtivo app, you now see the Watchtivo logo on a dark background while the app starts, instead of the old green play button." },
+    ],
+  },
+  {
+    version: '1.32.0', date: '2026-12-22', title: "Watchtivo has its own logo",
+    intro: "The welcome screen now shows the new Watchtivo logo.",
+    added: [
+      { title: "Logo on the welcome screen", text: "Open the app without a playlist and you see the handwritten Watchtivo logo above the button to add a playlist. It takes the place of the name in plain letters. If you already have a playlist, you skip this screen and nothing changes for you." },
+    ],
+  },
+  {
+    version: '1.30.2', date: '2026-12-22', title: "Three scores",
+    intro: "The slide and the information pages are a little calmer.",
+    improved: [
+      { title: "At most three scores", text: "The large slide on Films and Series, and the information page of a film or series, now show three scores instead of four: IMDb, TMDB and Rotten Tomatoes. If one is missing, the audience score, Metacritic, Letterboxd or Trakt takes its place." },
+    ],
+  },
+  {
+    version: '1.30.1', date: '2026-12-22', title: "Apple player removed as a choice",
+    intro: "Apple's player cannot open many common file types, so you can no longer choose it.",
+    improved: [
+      { title: "Two players to choose from", text: "In Settings, Player, and in the player's own menu, only AetherEngine and KSPlayer are left. They work in Watchtivo's own app, which will no longer use Apple's player at all. If you had chosen Apple, your choice is now Automatic." },
+      { title: "While you test in Expo Go", text: "The two other players cannot run in Expo Go. There, Watchtivo still uses Apple's player in the background, because otherwise nothing would play. If a file cannot be opened, the message now explains this." },
+    ],
+  },
+  {
+    version: '1.30.0', date: '2026-12-22', title: "The app is now called Watchtivo",
+    intro: "The app has a new name. Everything else stays the same.",
+    improved: [
+      { title: "New name everywhere", text: "You see Watchtivo on the welcome screen, in Settings, in messages and in this list of versions. Your playlists, profiles, favourites, watch progress, downloads and settings are kept, so you do not have to set anything up again." },
+    ],
+  },
+  {
+    version: '1.29.0', date: '2026-12-22', title: "Small player for films and series",
+    intro: "You can now keep watching a film or episode in a small window while you look around in the app.",
+    added: [
+      { title: "Keep watching in the corner", text: "Tap the new button next to the cross in the player to make a film or episode small, as you already could with live tv. Drag the window to move it, tap it to make it large again, or tap the cross to stop. Watchtivo remembers where you were. The window stays inside the app: it does not continue when you leave Watchtivo." },
+    ],
+    improved: [
+      { title: "Scores on one line", text: "The slide and the information page now show at most four scores, next to each other. IMDb, TMDB, Rotten Tomatoes and the audience score come first. If one is missing, Metacritic, Letterboxd or Trakt takes its place." },
+    ],
+    fixed: [
+      { title: "Removed favourites stayed on MDBList", text: "Watchtivo could be given an old copy of your MDBList watchlist right after adding something. It then did not know the title was there, so removing the heart did not remove it from MDBList. Watchtivo now always asks for the latest list, remembers what it sent, and tries again until the title is really gone." },
+    ],
+  },
+  {
+    version: '1.28.0', date: '2026-12-22', title: "Continue watching anywhere with MDBList",
+    intro: "Watchtivo now also keeps your watch progress and what you have watched in sync with MDBList.",
+    added: [
+      { title: "Watch progress", text: "A short while after you stop watching, Watchtivo sends to MDBList how far you are. If you watched further in another app that is linked to MDBList, you continue from there in Watchtivo. The last time you watched counts. Remove a title from Continue watching and it also disappears there." },
+      { title: "Watched", text: "What you finish in Watchtivo is marked as watched on MDBList, and films and episodes that are watched there get the check mark here. Nothing is ever unmarked. With many series this happens in steps, so it can take a few times before everything is there." },
+    ],
+    improved: [
+      { title: "New MDBList page", text: "Settings, Watch status, MDBList has a new design. At the top you see your account, when it was last updated, and a button to update right away. Below it, Favourites, Watch progress and Watched each have their own switch. If you already synced your favourites, the two new ones are on as well." },
+    ],
+  },
+  {
+    version: '1.27.1', date: '2026-12-22', title: "Tidier MDBList page",
+    intro: "The MDBList page only shows what you need.",
+    improved: [
+      { title: "Daily usage removed", text: "The line with how much of your daily limit was used is gone from Settings, Watch status, MDBList. If the limit is ever reached, you still see a message there." },
+    ],
+  },
+  {
+    version: '1.27.0', date: '2026-12-22', title: "Your favourites, in sync with MDBList",
+    intro: "Films and series you mark with a heart are now kept the same in Watchtivo and in your watchlist on MDBList.",
+    added: [
+      { title: "Favourites in both directions", text: "Go to Settings, Watch status, MDBList. When you link MDBList, your favourite films and series are added to your watchlist there, and what is already on that watchlist gets a heart in Watchtivo. Remove something in one place and it disappears in the other. Watchtivo does this when you open the app and shortly after you tap a heart, and you can start it yourself. Films and series that are not in your playlist are counted but not shown. With more than one profile, each profile has its own switch." },
+    ],
+    improved: [
+      { title: "All scores on the slide", text: "The large slide on Films and Series now shows the same scores as the information page, including Metacritic, and Letterboxd and Trakt if you have linked MDBList." },
+      { title: "Download button matches the heart", text: "The arrow on the download button now has the same thin, rounded lines and size as the heart next to it." },
+      { title: "One option less", text: "Sorting categories is gone from the sorting options for films and series in Settings, Content. The categories follow the order you set in Edit content." },
+    ],
+  },
+  {
+    version: '1.26.0', date: '2026-12-22', title: "Choose sources your way, more scores",
+    intro: "You decide whether Play starts right away or shows all sources first, and leaving the player should no longer leave you on a screen you cannot get out of.",
+    added: [
+      { title: "Automatic or manual", text: "Go to Settings, Player and tap Bronkeuze (source choice). With Automatisch, Play starts right away with the first source. With Handmatig you see the sources page first. Below it you choose the order: as on the server, by quality or by file size. Both ways follow that order, and the first source is shown large at the top. With Automatisch, starting can take a moment longer because Watchtivo checks quality or size first." },
+      { title: "Dolby Atmos and 7.1", text: "On the sources page, Dolby Atmos and 7.1 or 5.1 sound now have their own icon, so you see them right away. Watchtivo recognises Atmos when the file or your playlist mentions it." },
+      { title: "More scores", text: "The information page of a film or series now also shows the Metacritic score. If you have linked MDBList, you also see Letterboxd and Trakt. A title only shows the scores that exist for it." },
+      { title: "Fold categories", text: "In the menu on the left of Films and Series, tap Categorieën or the name of a playlist to fold its list in or out. Watchtivo remembers your choice." },
+    ],
+    improved: [
+      { title: "New download button", text: "The download button on the information page has a new icon: a thin arrow with a line below it. While downloading you still see the ring with the percentage, and a check mark when it is ready." },
+      { title: "Stop a download with one tap", text: "On the Downloads page, the cross next to a download now stops it right away, without asking first." },
+      { title: "Fewer options", text: "Showing all versions directly and sorting by name are gone from Settings, Player. The sources page now always shows every source." },
+    ],
+    fixed: [
+      { title: "Stuck after leaving the player", text: "After closing a channel, film or series, an empty screen could stay on top of the app. The player now opens as a normal page, and turns upright first before it closes." },
+      { title: "Versions shown as separate films", text: "Versions with sound details in their name, such as TrueHD 7.1 or DD5.1, could appear as separate films. They are now together as sources of the same film." },
+      { title: "Missing scores", text: "If one of the score services did not answer, Watchtivo remembered the incomplete result for days. It now tries again, and asks a second service only when a score is missing." },
+    ],
+  },
+  {
+    version: '1.25.0', date: '2026-12-22', title: "Four new settings pages",
+    intro: "Edit content, Downloads, Notifications and MDBList have a completely new design.",
+    added: [
+      { title: "Linking MDBList step by step", text: "Go to Settings, Watch status, MDBList. Open the website with one tap, copy your key and paste it into Watchtivo. Watchtivo checks the key first, so you know right away whether it works. After that the page shows which account is linked and how much of your daily limit is used, and you can unlink it there too. MDBList adds extra scores, such as the audience score." },
+      { title: "See what is planned", text: "Settings, Notifications now shows every reminder and every expected episode, with the day and time. Tap the cross next to a reminder to remove it. Expected episodes appear a little while after you open the app." },
+    ],
+    improved: [
+      { title: "Edit content", text: "Visible and hidden folders are now in two separate lists. Tap the red minus to hide a folder and the green plus to show it again. Drag the handle on the right to change the order, and tap a name to rename the folder. Leave the name empty to get the name from your playlist back. Search is behind the magnifying glass at the top." },
+      { title: "Downloads", text: "The film or episode that is being downloaded is shown large at the top, with the percentage and the size. Below it you find what is waiting, what did not work and what is ready to watch. Episodes of the same series are together: tap the series to see them. Tap Edit to remove downloads." },
+    ],
+  },
+  {
+    version: '1.24.2', date: '2026-12-22', title: "Calmer settings pages",
+    intro: "Three explanatory texts are gone from Settings, so the pages are shorter and easier to read.",
+    improved: [
+      { title: "Less text", text: "The notes at the bottom of Subtitles, below the sorting options for films and series in Content, and below Forced subtitles in Player have been removed. The settings themselves work the same as before." },
+    ],
+  },
+  {
+    version: '1.24.1', date: '2026-12-22', title: "Your sorting, everywhere",
+    intro: "The order you choose in Settings, Content is now used in every row, folder and list, for live tv, films and series.",
+    improved: [
+      { title: "New titles in every genre", text: "Watchtivo looks up the genre of the newest titles in your playlist, so they also show up in rows such as Action and Drama. This happens quietly after you open Films or Series, so the first time it can take a moment before a row is complete." },
+      { title: "New versions count as new", text: "When your playlist adds another version of a film you already had, for example in 4K, the film moves back to the front of Recently added." },
+    ],
+    fixed: [
+      { title: "Genres and streaming services ignored your sorting", text: "Rows such as Action and Netflix always showed the most popular titles first, whatever you had chosen. They now follow Settings, Content: recently added, name, year, rating or playlist order. The full list behind a row and the genres and studios in Search do the same. Trending and Continue watching keep their own order." },
+      { title: "Previous and next channel in the wrong order", text: "The player always used the order of the playlist. Previous and next now follow the list you started from, in the order you see there, including your favourites." },
+      { title: "Favourite films and series", text: "The Favourites folder on the page with all films or series did not follow the order chosen for favourites. Now it does." },
+    ],
+  },
+  {
+    version: '1.24.0', date: '2026-12-22', title: "More details in Choose source",
+    intro: "See which languages and subtitles a version has before you start it.",
+    added: [
+      { title: "Details per source", text: "Tap another source in Choose source and it folds open. For the best source, tap the i next to Play. You see the spoken languages, subtitles, picture format, frames per second, bit rate and duration. Watchtivo reads this from the file itself, so it can take a moment, and what is not in the file is left out. Subtitles that are part of the picture itself cannot be recognised." },
+    ],
+    improved: [
+      { title: "Starting another source", text: "Tapping another source no longer starts it right away. It opens the details first, with its own play button below, so you do not start the wrong version by accident." },
+    ],
+  },
+  {
+    version: '1.23.1', date: '2026-12-22', title: "Films, series and channels in the right place",
+    intro: "Folders are sorted into films, series and live tv more reliably, and channels no longer go missing from their folders.",
+    improved: [
+      { title: "One option less", text: "Episode information is gone from Settings, Appearance. Watchtivo always uses the best information available." },
+    ],
+    fixed: [
+      { title: "Series between films, and the other way round", text: "With playlists in M3U format, a series without a season and episode number in its name ended up under Films, together with its folder. A film with such a number ended up under Series. Watchtivo now looks at the address and at the rest of the folder, so each folder appears on the right page." },
+      { title: "Missing channels", text: "A channel that your provider puts in more than one folder was only shown in the first one, which could make folders disappear. It now appears in all of them. Folders whose name consists only of symbols are no longer merged." },
+      { title: "Incomplete refresh", text: "If a busy server did not send back a complete list, that part of your playlist could be empty afterwards. Watchtivo now tries again, and keeps what you already had if it still does not work." },
+    ],
+  },
+  {
+    version: '1.23.0', date: '2026-12-22', title: "IMDb and Rotten Tomatoes on posters",
+    intro: "Choose which score you want to see on the posters.",
+    added: [
+      { title: "More scores", text: "In Settings, Appearance, Poster view, Score you can now also choose IMDb or Rotten Tomatoes, next to TMDB. The score appears at the top right of a poster once that poster is on your screen, and Watchtivo remembers it, so it is there right away next time. Not every title has a score, and only a limited number of new scores can be fetched per day." },
+    ],
+  },
+  {
+    version: '1.22.1', date: '2026-12-22', title: "Cleaner theme page",
+    intro: "A small tidy-up in Settings.",
+    improved: [
+      { title: "Theme name only", text: "In Settings, Appearance, Colour theme you now only see the name of the theme, without a description below it." },
+    ],
+  },
+  {
+    version: '1.22.0', date: '2026-12-22', title: "Choose source, now with real quality",
+    intro: "The Choose source page shows only what matters: the title and clear icons for picture, sound and size.",
+    added: [
+      { title: "Quality from the file itself", text: "If your provider does not say what the quality is, Watchtivo now reads it from the start of the file. The resolution, HDR, sound and size can appear a moment later, one source at a time. If it cannot be read, that icon is left out." },
+    ],
+    improved: [
+      { title: "Only the title and icons", text: "Folder names, language codes and the playlist name are gone from Choose source. Every version shows the title of the film or episode with the same style of icons, and the other sources have their resolution in front." },
+    ],
+    fixed: [
+      { title: "Widescreen films rated too low", text: "Films in extra wide format were sometimes shown as 720p or 1080p, while they were really Full HD or 4K. Watchtivo now also looks at the width of the picture." },
+    ],
+  },
+  {
+    version: '1.21.1', date: '2026-12-22', title: "Loading icon in the right place",
+    intro: "A small correction on the Content page in Settings.",
+    fixed: [
+      { title: "Loading icon when refreshing", text: "If you tapped Refresh content or Refresh EPG in Settings, Content, the loading icon appeared next to both. You now only see it next to the one that is really being refreshed." },
+    ],
+  },
+  {
+    version: '1.21.0', date: '2026-12-22', title: "A new page for choosing a source",
+    intro: "If a film or episode is available more than once in your playlists, picking the right version is now quicker.",
+    improved: [
+      { title: "Best source on top", text: "Choose source now shows the version with the highest quality in a large card, with the picture of the film, the quality, sound, language and size. One tap on Play and it starts." },
+      { title: "Other sources below", text: "All other versions are listed underneath, with the quality in front of each one so you can compare them at a glance. They follow the order you set in Settings, Player. What your provider does not tell us is simply left out." },
+    ],
+  },
+  {
+    version: '1.20.4', date: '2026-12-22', title: "Safer Connections page",
+    intro: "One button less, so you cannot remove all your playlists by accident.",
+    improved: [
+      { title: "Remove everything is gone", text: "The button that removed all accounts at once has disappeared from Settings, Connections. To remove a playlist, open it and choose the remove button at the bottom." },
+    ],
+  },
+  {
+    version: '1.20.3', date: '2026-12-22', title: "Fewer choices, every channel visible",
+    intro: "Two tv guide options have been removed from Settings, and clearing the cache now stands out.",
+    improved: [
+      { title: "Channels without a tv guide", text: "All channels are now always shown, in their normal place, also when there is no programme information for them. The option for this in Settings, Content is gone, and so is shifting the tv guide by hours." },
+      { title: "Clear cache in red", text: "In Settings, Storage, the Clear cache button is now red, so you can see that it deletes something." },
+    ],
+  },
+  {
+    version: '1.20.2', date: '2026-12-22', title: "Tidier rows in Settings",
+    intro: "A tiny correction to how rows in Settings line up.",
+    improved: [
+      { title: "Text closer to the edge", text: "Texts on the right, such as Not linked in Watch status, now sit closer to the edge, together with the arrow. This applies to all rows in Settings." },
+      { title: "Less text under Downloads", text: "The explanation on the empty Downloads page in Settings is gone." },
+    ],
+  },
+  {
+    version: '1.20.1', date: '2026-12-22', title: "Watched checkmarks that make sense",
+    intro: "The watched checkmark is now simply part of Watchtivo, and it follows what you do.",
+    improved: [
+      { title: "Checkmark always on", text: "Everything you finish gets a checkmark on its poster. The switch for this in Settings, Appearance is gone, because it no longer needs one." },
+      { title: "Watch again", text: "Start something again that you already finished and its checkmark disappears, until you have watched it to the end once more." },
+      { title: "Checkmark for a whole series", text: "Once you have watched every episode of a series, the series itself gets a checkmark too. Watch again then starts at the first episode; before, it opened the last one." },
+      { title: "Trakt icon", text: "The logo now sits in the middle of its white circle." },
+    ],
+  },
+  {
+    version: '1.20.0', date: '2026-12-22', title: "A warm welcome and a livelier download button",
+    intro: "Watchtivo greets you when you choose your profile, and the download button moves while it works.",
+    added: [
+      { title: "Welcome back", text: "Choose your profile on Who's watching? and Watchtivo greets you by name while everything is getting ready. A brand new profile sees Welcome instead." },
+    ],
+    improved: [
+      { title: "Moving download button", text: "Tap the download icon and it turns into a ring that spins and fills up, with the percentage in the middle. If your provider does not say how big the file is, you see the number of MB instead." },
+      { title: "Progress for series", text: "On the page of a series the download button now also shows the progress of the episode that is being downloaded. Tap it to see all episodes." },
+    ],
+  },
+  {
+    version: '1.19.1', date: '2026-12-22', title: "Neater posters, icons and downloads",
+    intro: "A round of small corrections to posters, the download button and Settings.",
+    improved: [
+      { title: "Percentage in the download button", text: "While something is downloading, the button now shows how many percent is done, inside the ring that fills up." },
+      { title: "White service icons", text: "Trakt, MDBList and Simkl in Settings, Watch status now have matching round white icons." },
+      { title: "White star for scores", text: "If you show scores on posters, the star is now white instead of yellow." },
+      { title: "Less text in Settings", text: "Explanations you did not need are gone from Edit overview, from the episode options under Player and from the channel logo option." },
+    ],
+    fixed: [
+      { title: "Heart on trending posters", text: "The heart of a favourite stood above the trending number and pushed it down. It now sits below the number, for films and series." },
+      { title: "Icon in the download button", text: "The icon in the download button was not exactly in the middle. It is now." },
+    ],
+  },
+  {
+    version: '1.19.0', date: '2026-12-22', title: "Downloads and tidier settings",
+    intro: "Films and episodes now have their own download button, every playlist decides for itself when it refreshes, and Settings has been cleaned up.",
+    added: [
+      { title: "Download button", text: "On the page of a film or series there is now a download icon next to the heart. For a film it starts right away, and the ring around the icon shows how far it is. For a series Watchtivo first asks which episode you want. Tap the icon again to stop or remove a download. You find everything back in Settings, Downloads." },
+      { title: "Downloads wait for each other", text: "Choose several episodes and they are downloaded one after the other, because most providers allow only one connection at a time." },
+      { title: "Refresh the tv guide per playlist", text: "In Settings, Connections, open an account to choose separately how often the playlist and how often the tv guide (EPG) refresh by themselves." },
+    ],
+    improved: [
+      { title: "Refreshing content and tv guide are separate", text: "In Settings, Content, Refresh content now only updates your films, series and channels, so it finishes sooner. The tv guide has its own button below it." },
+      { title: "Player buttons", text: "The buttons for subtitles, sound, episodes, more options and full screen have new icons, for live tv as well as films and series." },
+      { title: "Shorter menu in the player", text: "Restart stream, Download and Speed are gone from the three dots menu, so you find what you need faster." },
+      { title: "Rewinding live tv", text: "You can go back to the moment you opened the channel, up to the maximum you set in Settings, Player. The button is dimmed when there is nothing to go back to. How far you can really go back in Expo Go depends on your provider." },
+      { title: "Tidier settings", text: "Options you did not need have been removed from Content, Storage, Player, Subtitles, Watch status, Appearance and Notifications. Trakt, MDBList and Simkl now show their own icons." },
+    ],
+  },
+  {
+    version: '1.18.1', date: '2026-12-22', title: "Calmer screen for new profiles",
+    intro: "A small update to the screen you see when a new profile has no playlist yet, and a clearer answer from the Chromecast button.",
+    improved: [
+      { title: "Screen for a new profile", text: "The profile picture and name at the top right have been removed, so all attention goes to adding a playlist. Do this later still takes you back to Who's watching?" },
+      { title: "Chromecast button in the player", text: "The controls for watching on a tv are ready, but Expo Go does not allow Chromecast. The button now tells you that it only works in Watchtivo's own app." },
+    ],
+  },
+  {
+    version: '1.18.0', date: '2026-12-22', title: "All settings and skip intro",
+    intro: "Settings has grown from a few choices to a complete set, series can skip their intro, and Watchtivo welcomes you with a wall of film posters.",
+    added: [
+      { title: "Skip intro", text: "During the intro of an episode a Skip intro button appears. In Settings, Player you can also let Watchtivo skip it by itself. The times come from TheIntroDB, a public list kept by viewers, so not every episode is covered." },
+      { title: "Next episode", text: "Near the end of an episode a Next episode button appears, and the next one starts by itself when the episode is over. You decide in Settings, Player whether and when this happens." },
+      { title: "Player settings", text: "Choose your player, the language for sound and subtitles, how many seconds you skip forward and back, how far back you can go in live tv, and the order of the buttons in the player by dragging them." },
+      { title: "Your own subtitle style", text: "Settings, Subtitles lets you choose the font, size, colour, background, outline and position, with a live example at the top. This applies to online subtitles for now; subtitles inside a stream follow the settings of your iPhone." },
+      { title: "Online subtitles", text: "Enter your own free key from OpenSubtitles in Settings, Subtitles. While watching a film or episode, tap the subtitle button and choose Search online." },
+      { title: "Downloads", text: "Keep a film or episode on your iPhone. Choose Download in the menu with the three dots on the page of a film, or in the player. You will find everything in Settings, Downloads. Keep Watchtivo open while it downloads." },
+      { title: "Arrange the tab bar", text: "In Settings, Appearance you can drag the tabs into your own order, remove them, or add Home and Search. You also choose which page the app opens on." },
+      { title: "Appearance", text: "Pick a colour theme, the language of titles and descriptions, 12 or 24 hour time, scores on posters, and how live tv looks." },
+      { title: "Content and sorting", text: "Shift the tv guide by a number of hours, choose how channels, titles and folders are sorted, hide channels without a guide, hide anime or adult folders, and collect all 24/7 channels in one folder." },
+      { title: "Storage", text: "See how much space Watchtivo uses and clear temporary files with one tap." },
+      { title: "Notifications for new episodes", text: "Turn on Expected episodes in Settings, Notifications to get a message on the day a new episode of a series you follow comes out." },
+      { title: "Favourite channels", text: "Press and hold a channel to add it to your favourites. They get their own row at the top of Live." },
+      { title: "New welcome screen", text: "The first time you open Watchtivo you see a slanted wall of film and series posters that slowly moves down. A new profile without a playlist gets its own version, and Do this later takes you back to Who's watching?" },
+    ],
+    improved: [
+      { title: "Background when choosing a profile", text: "The animation now keeps the soft picture background of the other pages instead of turning dark." },
+    ],
+    fixed: [
+      { title: "Same background on every page", text: "Live and Settings kept showing one old background because it was only updated by the Home tab, which is not in the tab bar. The background now follows the slideshow of the page you visited last." },
+    ],
+  },
+  {
+    version: '1.17.1', date: '2026-12-22', title: "Smoother profile animation",
+    intro: "Choosing a profile now runs smoothly from start to finish.",
+    fixed: [
+      { title: "Stutter when choosing a profile", text: "The animation could stutter because the app was loading your films, series and channels at the same moment. The animation now finishes first, Watchtivo then loads quietly behind it, and only moves on once everything is ready." },
+    ],
+  },
+  {
+    version: '1.17.0', date: '2026-12-22', title: "Movie characters and smoother motion",
+    intro: "The profile pictures are now all about movies, and the app moves more smoothly everywhere.",
+    added: [
+      { title: "Movie characters for your profile", text: "The older people have been replaced by 16 characters you know from the big screen, such as a dragon, a vampire, a pirate, a witch, a knight, a werewolf and an alien. The two older superheroes have made way for new heroes too. You choose a character when you create or edit a profile." },
+      { title: "Animation when you choose a profile", text: "Tap a profile on Who's watching? and the picture glides to the middle of the screen, lights up and takes you into the app." },
+    ],
+    improved: [
+      { title: "Movement throughout the app", text: "Posters, tiles and buttons gently give way when you touch them, rows and settings slide into view, menus open from the button you tapped and the heart jumps when you add a favourite. If Reduce Motion is on in the iPhone settings, everything stays calm." },
+      { title: "Icons in the profile menu", text: "Press and hold a profile on Who's watching? to see Edit, Log in automatically and Delete, now each with its own icon." },
+      { title: "Search always starts with something to see", text: "The genres, studios and trending titles stay visible when you tap the search field, until you start typing." },
+    ],
+    fixed: [
+      { title: "Empty screen after closing a search", text: "If you had searched for something and tapped the cross next to the search field, the screen stayed empty. You now go straight back to the start of the search page with the genres and studios." },
+    ],
+  },
+  {
+    version: '1.16.0', date: '2026-12-22', title: "New 3D avatars",
+    intro: "All profile pictures have been replaced by a new set of 28 characters in the style of an animated film, each designed especially for Watchtivo.",
+    added: [
+      { title: "Young and old", text: "Choose from 16 people of all ages, from children to grandparents, with their own hairstyles, glasses and clothes. You will find them when you create or edit a profile." },
+      { title: "Superheroes", text: "There are 12 heroes to choose from, including a masked grandpa, a hero with hair of fire, an astronaut and a friendly robot." },
+    ],
+    improved: [
+      { title: "Existing profiles are updated too", text: "If your profile already used an avatar, it now shows a character from the new set. Edit the profile to choose another one. Your own photos stay as they are." },
+      { title: "One place for your own photo", text: "The extra photo button between the avatars has been removed. Tap the camera at the top of the page to use a photo of your own." },
+    ],
+  },
+  {
+    version: '1.15.0', date: '2026-12-22', title: "TV guide per channel, with reminders",
+    intro: "While watching live TV you can now look up everything your channel broadcasts, day by day, and get a reminder before a programme starts.",
+    added: [
+      { title: "The full guide of your channel", text: "Open the three dots during live TV and choose “TV-gids”. You see what is on now and everything that follows. Use the buttons at the top to look at another day. How many days you can see depends on the TV guide of your provider." },
+      { title: "Read what a programme is about", text: "Tap a programme to open its description. For the programme that is on now, “Nu kijken” takes you back to the live picture." },
+      { title: "Reminders", text: "Tap “Herinnering” to get a notification five minutes before a programme starts. Tap it again to cancel. Has the programme already started? Then you are reminded the next time it is on. Watchtivo asks for permission to send notifications the first time." },
+    ],
+    improved: [
+      { title: "Smoother folder menu", text: "The panel behind the three lines on Films and Series now slides open without stuttering." },
+      { title: "Shorter folder menu", text: "“Overzicht” has been removed from the panel. Close the panel to return to the overview." },
+      { title: "No hearts in your favourites", text: "Posters in your list of favourites no longer show a heart, because everything there is already a favourite." },
+      { title: "Simpler profile pictures", text: "When you create or edit a profile, you choose an avatar or a photo of your own. The coloured circles are gone. A new profile starts with an avatar that nobody else is using." },
+    ],
+  },
+  {
+    version: '1.14.0', date: '2026-12-22', title: "All your playlist folders",
+    intro: "Every folder in your playlist is now within reach on Films and Series, and one new page lets you decide which folders you see, what they are called and in which order they appear.",
+    added: [
+      { title: "Folder menu on Films and Series", text: "Tap the three lines at the top left to open a panel with “Overzicht”, all films or series, “Verder Kijken”, “Trending” and “Favorieten”. Below that you will find every folder from your playlist. Tap a folder to see its titles and sort them by date added, name or rating." },
+      { title: "Edit your content in one place", text: "Go to “Instellingen”, “Inhoud” and then “Inhoud bewerken”. There are three tabs: “Live tv”, “Films” and “Series”. Tap a folder to show or hide it, or use “Alles tonen” and “Alles verbergen” to change them all at once." },
+      { title: "Rename and rearrange", text: "On the same page, tap the pencil to give a folder another name and drag the lines to move it. A red arrow appears next to a renamed folder; tap it to bring back the name from your playlist." },
+      { title: "Find a folder quickly", text: "Use the search field on “Inhoud bewerken” if your playlist has many folders. “Alles tonen” and “Alles verbergen” then apply only to the folders you found." },
+      { title: "Edit from the folder menu", text: "Press and hold a folder in the new menu to rename, move, hide or restore it, just like on the Live page." },
+    ],
+    improved: [
+      { title: "Hidden really means hidden", text: "Films and series that are only in hidden folders no longer appear anywhere in the app, including search, trending and the rows on Films and Series. Show the folder again to bring them back." },
+    ],
+  },
+  {
+    version: '1.13.0', date: '2026-12-22', title: "A new video player",
+    intro: "Watchtivo now has its own player, with one for films and series and one for live TV. The app also opens faster, because it shows what you saw last time while new content is being downloaded.",
+    added: [
+      { title: "A new look for films and series", text: "Large buttons to play, pause and skip 10 seconds, with the title and a timeline below. Drag along the timeline to jump to another moment. The controls disappear after a few seconds; tap the picture to bring them back." },
+      { title: "A player made for live TV", text: "See the channel, the current programme with a short description, how far along it is and what is on next. Go to the previous or next channel in the folder, or skip back 15 seconds if your provider supports it." },
+      { title: "Keep watching in a small window", text: "Tap the button at the top left while watching live TV to shrink the picture. The channel keeps playing while you use the rest of the app. Drag the window to move it, tap it to make it large again, or close it with the cross." },
+      { title: "TV guide while you watch", text: "Open the three dots during live TV and choose “TV-gids”. Tap another channel to switch to it straight away." },
+      { title: "Choose an episode from the player", text: "While watching a series, tap the episodes button to pick another episode or season. You do not have to leave the player first." },
+      { title: "More options", text: "Behind the three dots you can restart the stream, look up stream details, switch to another version of the same title or channel, set a sleep timer, choose how much is loaded ahead and change the picture size. For films and series you can also change the playback speed." },
+      { title: "Lock the controls", text: "Tap the padlock to prevent accidental taps. Tap the picture and then “Ontgrendelen” to use the controls again." },
+      { title: "Full screen", text: "Turn your phone, or tap the arrows at the bottom right, to watch in landscape." },
+    ],
+    improved: [
+      { title: "Faster start", text: "Films, series and the TV guide from your last visit appear as soon as the app opens. New content is downloaded in the background and replaces the old content when it is ready." },
+      { title: "Red heart for favourites", text: "On the page of a film or series, the heart turns red once you have added it to your favourites." },
+      { title: "Smaller menus", text: "All pop-up menus in the app are more compact, so they cover less of the screen." },
+    ],
+    fixed: [
+      { title: "Empty pages at startup", text: "Films and Series could stay empty until the playlist had been downloaded again, because your phone may clear temporary storage. Your content is now kept in a safer place, so it is still there the next time you open the app." },
+    ],
+  },
+  {
+    version: '1.12.5', date: '2026-12-22', title: "A smaller view menu",
+    intro: "The menu for choosing how channels are shown took up more of the screen than it needed to.",
+    improved: [
+      { title: "More room for your channels", text: "The menu at the top right of a Live folder, with “Lijst”, “Grid” and “TV-gids”, is now narrower and lower. It covers less of the channels behind it and works the same as before." },
+    ],
+  },
+  {
+    version: '1.12.4', date: '2026-12-22', title: "Back to all folders with one tap",
+    intro: "Tapping the folder name at the top of a Live folder used to open a menu with other folders. It now takes you straight back to the overview.",
+    improved: [
+      { title: "Tap the name to go back", text: "Open a folder on the Live page and tap its name at the top to return to the list with all your folders. This works in “Lijst”, “Grid” and “TV-gids”, and also in “Recent Bekeken” and “Recent Toegevoegd”. The back button at the top left still does the same." },
+    ],
+  },
+  {
+    version: '1.12.3', date: '2026-12-22', title: "Moving folders in place",
+    intro: "Rearranging the folders on the Live page now happens right in the list you already know, instead of in a layout that looked different.",
+    improved: [
+      { title: "Drag folders in the same list", text: "Press and hold a folder and choose “Verplaatsen”. Everything stays where it is and three small lines appear behind each folder. Drag a folder by those lines to move it, then tap “Gereed” at the top right." },
+      { title: "Your place in the list is kept", text: "With a long list of folders, you no longer jump back to the top when you start or finish moving." },
+      { title: "“Map herstellen” stands out", text: "This option, which brings back the original folder name from your playlist, is now shown in red together with its icon." },
+    ],
+  },
+  {
+    version: '1.12.2', date: '2026-12-22', title: "Cleaner channel logos",
+    intro: "Channel logos on the Live page were placed on a light box, which made them look like an icon inside another icon. You now see only the logo itself.",
+    improved: [
+      { title: "Just the logo", text: "The light box behind channel logos has been removed in “Lijst”, “Grid” and “TV-gids”, and in the channel search on the Live page." },
+      { title: "Larger logos", text: "Without the box there is more room, so logos are shown a little larger and are easier to recognise. A channel without a logo shows its name instead." },
+    ],
+  },
+  {
+    version: '1.12.1', date: '2026-12-22', title: "A calmer version page",
+    intro: "The version history was too busy to read comfortably. It now has a simpler layout that puts the text first.",
+    improved: [
+      { title: "One clear list", text: "The large coloured icons on the left are gone. You now see the version number and its date, with all versions together in one list." },
+      { title: "Easier to read", text: "Open a version to see its title and a short summary first, followed by everything that is new, improved or fixed." },
+    ],
+  },
+  {
+    version: '1.12.0', date: '2026-12-22', title: "A brand-new Live page",
+    intro: "Live TV has been rebuilt from the ground up. Browse the folders of your playlist, choose how you want to see your channels and arrange everything the way you like.",
+    added: [
+      { title: "Folders from your playlist", text: "The Live page now shows the name of your playlist with all its folders below it. Tap a folder to see its channels. With more than one playlist, each playlist has its own heading." },
+      { title: "Recently watched and recently added", text: "“Recent Bekeken” keeps the last 50 channels you opened, so you can quickly go back to them. “Recent Toegevoegd” shows the newest channels in your playlist. Both are always at the top of the page." },
+      { title: "Three ways to view your channels", text: "Use the button at the top right of a folder to switch between “Lijst”, “Grid” and “TV-gids”. List and grid show what is on now and how far along it is. Watchtivo remembers your choice for every folder." },
+      { title: "A full TV guide", text: "Scroll sideways to see what was on earlier and what is coming up, and up or down to move through the channels. Everything that has already been broadcast is shown in the colour of the channel logo. Tap a row to start watching that channel." },
+      { title: "Edit your folders", text: "Press and hold a folder to open “Bewerken”. You can rename it, drag it to another place, hide it, or use “Map herstellen” to bring back the original name from your playlist. Every profile has its own folder setup." },
+      { title: "Bring back hidden folders", text: "Press and hold any folder and choose “Verplaatsen”. Hidden folders are listed at the bottom, with a “Tonen” button next to each one." },
+      { title: "Search for channels only", text: "The search button on the Live page looks through your channels and leaves films and series out. Channels in hidden folders are not shown, and this also applies to the main search page." },
+      { title: "Switch folders quickly", text: "In the list or grid view, tap the folder name at the top to jump straight to another folder." },
+    ],
+    improved: [
+      { title: "A longer TV guide", text: "The guide now covers the next 18 hours instead of 12, and also keeps the past two hours." },
+      { title: "Clearing your history", text: "Clearing your watch history in “Instellingen” now also clears “Recent Bekeken”." },
+    ],
+  },
+  {
+    version: '1.11.0', date: '2026-12-22', title: "Version history, redesigned",
+    intro: "Release notes now live on a single page. Tap a version to expand it and read exactly what changed, without leaving the list.",
+    added: [
+      { title: "Expandable versions", text: "Every version has its own card that opens and closes with a tap. The latest version is already open when you arrive, and only one version is open at a time to keep the page easy to scan." },
+    ],
+    improved: [
+      { title: "Clearer release notes", text: "All notes have been rewritten in English. Each change now explains what is different, where to find it and why it matters." },
+      { title: "Simpler About page", text: "The link to the source code and the text below it have been removed." },
+    ],
+  },
+  {
+    version: '1.10.1', date: '2026-12-22', title: "More detailed release notes",
+    intro: "A small update that gives every version a proper description.",
+    improved: [
+      { title: "An introduction for every version", text: "Each version starts with a short summary, followed by a heading and an explanation for every change." },
+    ],
+  },
+  {
+    version: '1.10.0', date: '2026-12-22', title: "Clear error messages",
+    intro: "When a refresh failed, Watchtivo only said that it had failed. It now tells you what went wrong and offers the right next step.",
+    added: [
+      { title: "Know what went wrong", text: "Watchtivo recognises a missing internet connection, incorrect login details, an expired subscription, an empty playlist, a link that does not work and an outage at your provider. Each has its own message." },
+      { title: "Try again", text: "Tap “Opnieuw” to refresh only the playlist that failed. Playlists that were already refreshed are left alone, and your existing content stays available." },
+      { title: "Go straight to the account", text: "If your login details are wrong or your subscription has expired, “Bekijk” opens the settings of that account." },
+      { title: "Swipe to dismiss", text: "Swipe a message sideways or down to close it. Messages without a button disappear after five seconds." },
+      { title: "TV guide warnings", text: "You are now told when a playlist was refreshed but its TV guide could not be downloaded." },
+    ],
+    improved: [
+      { title: "Less waiting during an outage", text: "If a provider does not respond, Watchtivo no longer tries to download the TV guide for that playlist as well." },
+    ],
+  },
+  {
+    version: '1.9.1', date: '2026-12-22', title: "Status bar position",
+    intro: "A small visual adjustment to the bar that shows refresh progress.",
+    improved: [
+      { title: "Closer to the menu", text: "The bar sits slightly lower, so it covers less of the page behind it." },
+    ],
+  },
+  {
+    version: '1.9.0', date: '2026-12-22', title: "Version history",
+    intro: "See how Watchtivo has changed over time, from inside the app.",
+    added: [
+      { title: "Release notes in the app", text: "Open Instellingen → Over → Versie to see every version, with the newest at the top. Changes are grouped into new features, improvements and fixes." },
+    ],
+    improved: [
+      { title: "More compact status bar", text: "The refresh bar is now only as wide as its text and is centred on the screen, instead of filling the full width." },
+    ],
+  },
+  {
+    version: '1.8.1', date: '2026-12-22', title: "Animated status bar",
+    intro: "The refresh bar now moves in and out of view instead of appearing abruptly.",
+    improved: [
+      { title: "Slides into view", text: "When you open the app the page appears first. The bar then rises from behind the menu." },
+      { title: "Slides away when finished", text: "Once the refresh is complete, the bar moves down and fades out." },
+    ],
+  },
+  {
+    version: '1.8.0', date: '2026-12-22', title: "A simpler menu",
+    intro: "The menu has fewer tabs, and the app waits until you have picked a profile before it starts downloading.",
+    improved: [
+      { title: "Home tab removed", text: "Watchtivo now opens on Films. Films and Series each have their own slideshow, their own rows and their own “Bewerken” button for choosing those rows." },
+      { title: "Choose a profile first", text: "Nothing is downloaded while “Wie kijkt er?” is on screen. After you choose, only the playlists of that profile are refreshed." },
+      { title: "Complete slides only", text: "The slideshow skips titles that have no artwork or no description." },
+      { title: "One place for saved titles", text: "The separate save button and the “Mijn lijst” row are gone. Favourites now do that job, which also leaves room for a wider play button." },
+    ],
+    fixed: [
+      { title: "Language tags in titles", text: "With some playlists, tags such as NL and MULTI stayed in front of the title because an unusual separator was used. These separators are now recognised." },
+      { title: "Wrong video format", text: "The source list sometimes showed PNG as the video format. That was the embedded cover image, which is now ignored." },
+    ],
+  },
+  {
+    version: '1.7.0', date: '2026-12-22', title: "Choose your source",
+    intro: "Playlists often contain several versions of the same film or episode. You can now compare them and decide which one to play.",
+    added: [
+      { title: "Source list", text: "Press play to see all available versions from your playlists. If there is only one, it starts immediately." },
+      { title: "Technical details at a glance", text: "When the provider supplies it, each source shows its resolution, HDR, audio format such as Dolby Atmos, languages, video format and estimated file size." },
+      { title: "Streaming service label", text: "If Watchtivo recognises a service in your playlist, such as Netflix or Disney+, its name is shown above the title." },
+      { title: "Automatic selection", text: "Under Instellingen → Bronnen you can choose a source yourself every time, or let Watchtivo play the best quality or the first source. You can also change the sort order." },
+      { title: "Remembers your choice", text: "When you resume a film or series, Watchtivo uses the source you picked last time. You can switch this off." },
+    ],
+    improved: [
+      { title: "Cleaner titles", text: "Labels such as MULTI, 4K, HDR and Bioscoop are removed from titles. This also helps Watchtivo find the right artwork and information." },
+      { title: "Profiles first", text: "“Wie kijkt er?” is now the first thing you see. The main page no longer flashes by beforehand." },
+    ],
+    fixed: [
+      { title: "Missing background", text: "“Wie kijkt er?” had a plain dark background at launch. Watchtivo now remembers the last artwork and uses it there." },
+    ],
+  },
+  {
+    version: '1.6.0', date: '2026-12-22', title: "Cast pages and watched titles",
+    intro: "Information pages do more, and every actor has a page of their own.",
+    added: [
+      { title: "Cast pages", text: "Tap a cast member to see a photo, date and place of birth, a biography and all films and series in your playlists that they appear in." },
+      { title: "Mark as watched", text: "Use the three dots on an information page to mark a title as watched or unwatched. Watched titles get a tick on their poster." },
+      { title: "Watch again", text: "For a title you have watched, the play button changes to “Opnieuw kijken” and starts from the beginning." },
+      { title: "Choose your own background", text: "Under “Metadata aanpassen” you can pick different artwork for a film or series. It is used on the information page and in the slideshow." },
+    ],
+    improved: [
+      { title: "Accurate titles below posters", text: "Titles below posters now come from TMDB instead of your playlist. If TMDB does not know a title, the name from your playlist is shown." },
+      { title: "Tidier posters", text: "The watched tick is smaller, and the favourite heart is placed above the trending number." },
+    ],
+  },
+  {
+    version: '1.5.0', date: '2026-12-21', title: "Profiles",
+    intro: "Sharing Watchtivo with others? Everyone can now have a space of their own.",
+    added: [
+      { title: "Separate for everyone", text: "Each profile has its own playlists, page layout, favourites, watched titles and watch progress." },
+      { title: "Who is watching?", text: "Pick a profile when the app opens. Touch and hold a profile to edit it, delete it or sign in with it automatically from then on." },
+      { title: "24 avatars", text: "Choose from two sets of illustrated characters, including an astronaut, a pirate and a robot. You can also use your own photo or a plain colour." },
+      { title: "Reuse a playlist", text: "When you create a profile you can copy a playlist from another profile, including its login details and settings." },
+      { title: "Quick switching", text: "Tap your picture in the top right corner to switch profiles." },
+    ],
+    improved: [
+      { title: "More refresh options", text: "You can now also refresh manually, every 36 hours, or follow one general setting for all playlists." },
+    ],
+    fixed: [
+      { title: "Status bar flash", text: "The refresh bar appeared for a moment at launch even when there was nothing to refresh." },
+      { title: "Misaligned switches", text: "Switches in the settings were not lined up with their labels." },
+    ],
+  },
+  {
+    version: '1.4.1', date: '2026-12-21', title: "IMDb and Rotten Tomatoes scores",
+    intro: "Get a better idea of whether something is worth watching.",
+    added: [
+      { title: "More ratings", text: "IMDb and Rotten Tomatoes scores appear next to the TMDB score, both in the slideshow and on information pages, when they are available." },
+    ],
+    improved: [
+      { title: "Status bar in settings", text: "On screens without a menu, the refresh bar now sits at the very bottom." },
+    ],
+    fixed: [
+      { title: "Search showed unavailable titles", text: "Trending titles and genres were still shown in search after films and series had been switched off." },
+    ],
+  },
+  {
+    version: '1.4.0', date: '2026-12-21', title: "Accounts and TV guide",
+    intro: "All your playlists are managed in one place, each with its own settings.",
+    added: [
+      { title: "Account overview", text: "Under Instellingen → Verbindingen you can add Xtream and M3U playlists and see whether they are online." },
+      { title: "Account details", text: "For Xtream accounts you can see the status, expiry date, number of connections and how many channels, films and series are included." },
+      { title: "Choose what to show", text: "Switch live TV, films and series or the entire account on or off for each playlist." },
+      { title: "Your own TV guide sources", text: "Add extra XMLTV sources, or switch off the guide that comes with your playlist. Extra sources fill in channels that are missing." },
+      { title: "Refresh schedule per playlist", text: "Refresh a playlist at every launch, or every 4, 6, 8, 12 or 24 hours." },
+    ],
+    improved: [
+      { title: "Playlists combined", text: "If you have more than one playlist, their content is shown together." },
+      { title: "A menu that adapts", text: "Tabs without any content are hidden." },
+      { title: "Fresh content after switching on", text: "When you switch something back on, the playlist and TV guide are downloaded again right away." },
+    ],
+    fixed: [
+      { title: "Duplicate trending numbers", text: "Films and series were numbered separately, so every number appeared twice. The numbering now runs on." },
+      { title: "Hidden titles still visible", text: "Titles that had been switched off kept appearing in rows and under “Verder kijken”." },
+      { title: "Unnecessary message at launch", text: "The refresh bar appeared even when no playlist was due for a refresh." },
+    ],
+  },
+  {
+    version: '1.3.0', date: '2026-12-21', title: "Customise your pages",
+    intro: "Decide for yourself which rows appear on your pages.",
+    added: [
+      { title: "Edit your rows", text: "Tap “Bewerken” at the bottom of a page to switch general rows, genres and streaming services on or off." },
+      { title: "Rows per streaming service", text: "Add rows for services such as Netflix, Disney+ or HBO Max. They only contain titles that are in your own playlist." },
+      { title: "Recent searches", text: "Your last 12 searches are kept so you can repeat them with one tap. Touch and hold a search to remove it." },
+    ],
+    improved: [
+      { title: "Settings explained", text: "Every item in the settings has a short description." },
+      { title: "Full-screen results", text: "Pages opened from search now fill the entire screen." },
+      { title: "One trending row", text: "Trending films and trending series have been merged." },
+    ],
+    fixed: [
+      { title: "Black edges on tiles", text: "Some tiles on the edit page had black borders." },
+      { title: "Missing Paramount+ artwork", text: "The Paramount+ tile did not show an image." },
+    ],
+  },
+  {
+    version: '1.2.0', date: '2026-12-21', title: "Automatic refresh",
+    intro: "Watchtivo keeps your playlist up to date and shows you how far along it is.",
+    added: [
+      { title: "Refresh at launch", text: "Your playlist is updated first, followed by the TV guide. You can keep using the content from last time while this happens." },
+      { title: "Live progress", text: "A bar at the bottom shows what is being downloaded, with a percentage." },
+    ],
+    improved: [
+      { title: "Faster search", text: "Search opens immediately and slides up from the bottom of the screen." },
+    ],
+    fixed: [
+      { title: "TV guide got stuck", text: "Downloading a large TV guide could hang and never finish." },
+    ],
+  },
+  {
+    version: '1.1.0', date: '2026-12-21', title: "A new look",
+    intro: "A complete redesign with large artwork and translucent glass.",
+    added: [
+      { title: "Slideshow", text: "Trending titles from your playlist, shown with their logo, scores and a description." },
+      { title: "Detailed information pages", text: "Browse episodes per season, videos, cast, collections, similar titles and reviews." },
+      { title: "A new way to search", text: "Explore genres, film series, studios and award winners, or search by name." },
+    ],
+    improved: [
+      { title: "Glass design", text: "The menu, buttons and settings are translucent, with blurred artwork behind them." },
+      { title: "No more duplicates", text: "A title that appears in several qualities is only shown once." },
+      { title: "Better posters", text: "Posters come from TMDB. If none is available, the one from your playlist is used." },
+    ],
+    fixed: [
+      { title: "Artwork cut off", text: "Pulling the page down hid the top of the artwork. It now stretches along with your finger." },
+    ],
+  },
+  {
+    version: '1.0.0', date: '2026-12-21', title: "The first version",
+    intro: "Where Watchtivo began: your own playlist in one app.",
+    added: [
+      { title: "Films, series and live TV", text: "Watch everything from your own Xtream or M3U playlist." },
+      { title: "Continue watching", text: "Watchtivo remembers where you stopped." },
+      { title: "Favourites", text: "Save films, series and channels with a heart." },
+    ],
+  },
+];
+
+export const CURRENT_VERSION = RELEASES[0].version;
+
+export const releaseDate = (r: Release) =>
+  new Date(`${r.date}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });

@@ -1,0 +1,63 @@
+name: Expo update publiceren
+
+# Publiceert de Expo-app (map expo/) als update voor Expo Go, via GitHub Actions
+# in plaats van EAS Workflows (die gebruiken het beperkte CI-tegoed van Expo).
+# Nodig als repository-secret: EXPO_TOKEN (Expo access token), TMDB_KEY en OMDB_KEY (posters en scores).
+
+on:
+  push:
+    branches: [main]
+    paths: ['expo/**', '.github/workflows/eas-update.yml']
+  workflow_dispatch: {}
+
+concurrency:
+  group: eas-update
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Update publiceren
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: expo/package-lock.json
+
+      - name: Controleer EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::De secret EXPO_TOKEN ontbreekt. Voeg die toe onder Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Controleer de sleutels van TMDB en OMDb
+        env:
+          TMDB: ${{ secrets.TMDB_KEY }}
+          OMDB: ${{ secrets.OMDB_KEY }}
+        run: |
+          # Werkt een sleutel niet, dan niet publiceren: de vorige versie blijft dan gewoon staan
+          fout=0
+          TMDB="$(printf %s "$TMDB" | xargs)"; OMDB="$(printf %s "$OMDB" | xargs)"
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 -G https://api.themoviedb.org/3/configuration --data-urlencode "api_key=$TMDB")
+          [ "$code" = 200 ] && echo "::notice::TMDB_KEY werkt" || { echo "::error::TMDB_KEY werkt niet (antwoord $code, lengte ${#TMDB})"; fout=1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 -G https://www.omdbapi.com/ --data-urlencode "apikey=$OMDB" -d i=tt0111161)
+          [ "$code" = 200 ] && echo "::notice::OMDB_KEY werkt" || { echo "::error::OMDB_KEY werkt niet (antwoord $code, lengte ${#OMDB})"; fout=1; }
+          exit $fout
+
+      - name: Pakketten installeren
+        working-directory: expo
+        run: npm ci
+
+      - name: Update publiceren voor Expo Go
+        working-directory: expo
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PUBLIC_TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          EXPO_PUBLIC_OMDB_KEY: ${{ secrets.OMDB_KEY }}
+        run: npx --yes eas-cli@latest update --channel main --platform ios --message "Watchtivo update" --non-interactive
