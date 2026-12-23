@@ -70,7 +70,7 @@ export function ChannelMenu({ anchor, channel, programme, now, preview, shrink, 
     })) },
   };
   return (
-    <HoldMenu anchor={anchor} preview={preview} look="glass" shrink={shrink} levels={levels} onClose={onClose}
+    <HoldMenu anchor={anchor} preview={preview} shrink={shrink} levels={levels} onClose={onClose}
       cover={guide ? <ChannelGuide channel={channel} name={channel.name} now={now} onClose={onClose} onWatch={() => setTimeout(() => playChannel(channel), CLOSING + 250)} onReplay={(r) => setTimeout(() => play(r), CLOSING + 250)} /> : undefined} />
   );
 }

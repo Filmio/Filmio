@@ -199,6 +199,8 @@ export interface WatchProgress {
   position: number;
   duration: number;
   updatedAt: number;
+  /** Uit Verder kijken gehaald; komt terug zodra je weer verder kijkt */
+  dismissed?: boolean;
 }
 
 export interface PlaybackRequest {

@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { memo, type ReactNode, useCallback, useState, useRef } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Animated, Easing, FlatList, Modal, Pressable, ScrollView, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MediaCategory, PosterItem, Ratings } from '@/lib/types';
@@ -15,7 +16,7 @@ import { useScore } from '@/lib/scores';
 import { usePrefs } from '@/lib/prefs';
 import { avatarSource } from '@/lib/avatars';
 import { type Profile, profileColor, useMarks, useSettings } from '@/state/AppState';
-import { Bouncy, Dot, FadeIn, Pop, PopIn } from './motion';
+import { Bouncy, Dot, FadeIn, Pop, PopIn, reduceMotion } from './motion';
 import { useHoldMenu } from './HoldMenu';
 import { PosterMenu } from './PosterMenu';
 import { Theme } from './theme';
@@ -37,19 +38,19 @@ const liquidGlass = (() => {
 })();
 
 /** Glazen capsule: echte Liquid Glass op iOS 26, anders een blur zoals in het ontwerp. */
-export function Glass({ children, style, radius = 999 }: { children: ReactNode; style?: StyleProp<ViewStyle>; radius?: number }) {
+export function Glass({ children, style, radius = 999, clear }: { children: ReactNode; style?: StyleProp<ViewStyle>; radius?: number; /** Zonder kleur: de pagina schijnt er meer doorheen */ clear?: boolean }) {
   if (liquidGlass && glassModule) {
     const { GlassView } = glassModule;
     return (
-      <GlassView glassEffectStyle="regular" isInteractive tintColor="rgba(70,76,60,0.35)" style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>
+      <GlassView glassEffectStyle="regular" isInteractive={!clear} colorScheme="dark" tintColor={clear ? undefined : 'rgba(70,76,60,0.35)'} style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>
         {children}
       </GlassView>
     );
   }
   return (
     <View style={[{ borderRadius: radius, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' }, style]}>
-      <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(60,64,55,0.35)' }]} />
+      <BlurView intensity={clear ? 28 : 40} tint="dark" style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: clear ? 'rgba(255,255,255,0.09)' : 'rgba(60,64,55,0.35)' }]} />
       {children}
     </View>
   );
@@ -108,14 +109,88 @@ function Avatar({ size = 38, image }: { size?: number; image?: string | null }) 
   );
 }
 
+const MENU = { width: 250, title: 34, row: 44, line: 9, pad: 7 };
+
+/** Zoeken en profiel rechtsboven. Tik op je profiel en de knop groeit uit tot het menu om te wisselen; bij sluiten krimpt hij weer terug. */
 export function TopActionsBar() {
+  const settings = useSettings();
+  const { height: screenH } = useWindowDimensions();
+  const bar = useRef<any>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor>();
+  /** Het menu staat er: dan kan de knop eronder weg zonder flits */
+  const [over, setOver] = useState(false);
+  const v = useRef(new Animated.Value(0)).current;
+  const closing = useRef(false);
+
+  const open = () => bar.current?.measureInWindow((x: number, y: number, width: number, height: number) => {
+    if (!width) return;
+    Haptics.selectionAsync().catch(() => {});
+    closing.current = false;
+    v.setValue(0);
+    setAnchor({ x, y, width, height });
+  });
+  const grow = () => {
+    setOver(true);
+    // Breedte en hoogte veranderen echt mee, zodat het glas niet vervormt; dat kan alleen zonder native driver
+    Animated.spring(v, { toValue: 1, useNativeDriver: false, speed: reduceMotion() ? 1000 : 17, bounciness: reduceMotion() ? 0 : 5 }).start();
+  };
+  const close = (then?: () => void) => {
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(v, { toValue: 0, duration: reduceMotion() ? 0 : 240, easing: Easing.bezier(0.3, 0, 0.2, 1), useNativeDriver: false }).start(() => {
+      setOver(false);
+      setTimeout(() => { setAnchor(undefined); if (then) setTimeout(then, 60); }, 40);
+    });
+  };
+
+  const full = MENU.pad * 2 + MENU.title + settings.profiles.length * MENU.row + MENU.line + MENU.row;
+  const tall = anchor ? Math.min(full, screenH - anchor.y - 120) : full;
+  const between = (from: number, to: number) => v.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
+  const face = (
+    <>
+      <View style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="search" size={25} color="#fff" /></View>
+      <ProfileAvatar size={30} profile={settings.activeProfile} index={settings.profiles.indexOf(settings.activeProfile)} />
+    </>
+  );
+  const row = (key: string, icon: ReactNode, label: string, press: () => void, checked = false) => (
+    <Pressable key={key} onPress={press} accessibilityRole="button" accessibilityState={{ selected: checked }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 22, height: MENU.row, backgroundColor: pressed ? 'rgba(255,255,255,0.08)' : 'transparent' })}>
+      <View style={{ width: 25, alignItems: 'center' }}>{icon}</View>
+      <Text numberOfLines={1} style={{ color: '#fff', fontSize: 16, flex: 1 }}>{label}</Text>
+      {checked ? <Ionicons name="checkmark" size={17} color="#fff" /> : null}
+    </Pressable>
+  );
   return (
-    <Glass style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 6, paddingVertical: 6, gap: 22 }}>
-      <Pressable onPress={() => router.push('/search')} hitSlop={8} accessibilityLabel="Zoeken" style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name="search" size={25} color="#fff" />
-      </Pressable>
-      <ProfileButton />
-    </Glass>
+    <View ref={bar} collapsable={false} style={{ width: 106, height: 46 }}>
+      {over ? null : (
+        <Glass style={styles.bar}>
+          <Pressable onPress={() => router.push('/search')} hitSlop={8} accessibilityLabel="Zoeken" style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="search" size={25} color="#fff" />
+          </Pressable>
+          <Pressable onPress={() => (settings.showWhoOnStart ? open() : router.navigate('/settings'))} hitSlop={8} accessibilityLabel={`Profiel: ${settings.activeProfile.name}`}>
+            <ProfileAvatar size={30} profile={settings.activeProfile} index={settings.profiles.indexOf(settings.activeProfile)} />
+          </Pressable>
+        </Glass>
+      )}
+      <Modal visible={!!anchor} transparent animationType="none" onShow={grow} onRequestClose={() => close()}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityLabel="Sluiten" />
+        {anchor ? (
+          <Animated.View style={{ position: 'absolute', top: anchor.y, left: between(anchor.x, anchor.x + anchor.width - MENU.width), width: between(anchor.width, MENU.width), height: between(anchor.height, tall) }}>
+            <Glass clear radius={34} style={{ flex: 1 }}>
+              {/* Wat er op de knop stond, verdwijnt meteen; de namen komen erna */}
+              <Animated.View pointerEvents="none" style={[styles.bar, { position: 'absolute', right: 0, top: 0, opacity: v.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>{face}</Animated.View>
+              <Animated.View style={{ position: 'absolute', right: 0, top: 0, width: MENU.width, height: tall, paddingVertical: MENU.pad, opacity: v.interpolate({ inputRange: [0.35, 0.85], outputRange: [0, 1], extrapolate: 'clamp' }) }}>
+                <ScrollView scrollEnabled={tall < full} showsVerticalScrollIndicator={false}>
+                  <Text style={{ height: MENU.title, color: 'rgba(255,255,255,0.55)', fontSize: 13.5, fontWeight: '500', paddingHorizontal: 24, paddingTop: 11 }}>Profielen</Text>
+                  {settings.profiles.map((p, i) => row(p.id, <ProfileAvatar size={25} profile={p} index={i} />, p.name, () => close(() => settings.selectProfile(p.id)), p.id === settings.activeProfileID))}
+                  <View style={{ height: MENU.line, justifyContent: 'center', marginHorizontal: 24 }}><View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.25)' }} /></View>
+                  {row('manage', <Ionicons name="people-outline" size={20} color="#fff" />, 'Profielen beheren', () => close(() => router.push({ pathname: '/settings-page', params: { page: 'profielen' } })))}
+                </ScrollView>
+              </Animated.View>
+            </Glass>
+          </Animated.View>
+        ) : null}
+      </Modal>
+    </View>
   );
 }
 
@@ -126,42 +201,6 @@ export function ProfileAvatar({ profile, index = 0, size = 38 }: { profile: Prof
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: profileColor(profile, index), alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: '#fff', fontSize: size * 0.4, fontWeight: '600' }}>{(profile.name.trim()[0] ?? '?').toUpperCase()}</Text>
     </View>
-  );
-}
-
-/** Profielfoto rechtsboven: opent het menu om van profiel te wisselen. */
-function ProfileButton() {
-  const settings = useSettings();
-  const insets = useSafeAreaInsets();
-  const [open, setOpen] = useState(false);
-  const pick = (id: string) => { settings.selectProfile(id); setOpen(false); };
-  return (
-    <>
-      <Pressable onPress={() => (settings.showWhoOnStart ? setOpen(true) : router.navigate('/settings'))} accessibilityLabel={`Profiel: ${settings.activeProfile.name}`}>
-        <ProfileAvatar size={30} profile={settings.activeProfile} index={settings.profiles.indexOf(settings.activeProfile)} />
-      </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel="Sluiten" />
-        <View style={{ position: 'absolute', top: insets.top + 42, right: 16, width: 210, borderRadius: 26, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.12)' }}>
-          <Glass style={{ paddingVertical: 6, borderRadius: 26 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12.5, fontWeight: '500', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 2 }}>Profielen</Text>
-            {settings.profiles.map((p) => (
-              <Pressable key={p.id} onPress={() => pick(p.id)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 16, height: 38, backgroundColor: pressed ? 'rgba(255,255,255,0.08)' : 'transparent' })}>
-                <ProfileAvatar size={22} profile={p} index={settings.profiles.indexOf(p)} />
-                <Text numberOfLines={1} style={{ color: '#fff', fontSize: 14.5, flex: 1 }}>{p.name}</Text>
-                {p.id === settings.activeProfileID ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}
-              </Pressable>
-            ))}
-            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.15)', marginHorizontal: 18, marginVertical: 2 }} />
-            <Pressable onPress={() => { setOpen(false); router.push({ pathname: '/settings-page', params: { page: 'profielen' } }); }}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 16, height: 38, backgroundColor: pressed ? 'rgba(255,255,255,0.08)' : 'transparent' })}>
-              <View style={{ width: 22, alignItems: 'center' }}><Ionicons name="people-outline" size={17} color="#fff" /></View>
-              <Text style={{ color: '#fff', fontSize: 14.5 }}>Profielen beheren</Text>
-            </Pressable>
-          </Glass>
-        </View>
-      </Modal>
-    </>
   );
 }
 
@@ -288,13 +327,19 @@ export const PosterCard = memo(function PosterCard({ item, width = Theme.posterW
         ) : null}
     </>
   );
-  return (
-    <Bouncy onPress={() => openDetail(item)} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" style={{ width, opacity: dimsUnavailable && !subjectAvailable(item.subject) ? 0.55 : 1 }}>
-      <View ref={frame} collapsable={false} style={box}>{face}</View>
+  // Ingedrukt houden tilt de poster met zijn titel op
+  const card = (
+    <>
+      <View style={box}>{face}</View>
       {showPosterTitles ? (
         <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 13, fontWeight: '500', marginTop: 6 }}>{displayTitle}</Text>
       ) : null}
-      {menu.anchor ? <PosterMenu anchor={menu.anchor} item={item} poster={<View style={box}>{face}</View>} onClose={menu.close} /> : null}
+    </>
+  );
+  return (
+    <Bouncy onPress={() => openDetail(item)} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" style={{ width, opacity: dimsUnavailable && !subjectAvailable(item.subject) ? 0.55 : 1 }}>
+      <View ref={frame} collapsable={false} style={{ width, opacity: menu.anchor ? 0 : 1 }}>{card}</View>
+      {menu.anchor ? <PosterMenu anchor={menu.anchor} item={item} poster={<View style={{ width }}>{card}</View>} onClose={menu.close} /> : null}
     </Bouncy>
   );
 });
@@ -351,6 +396,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 const styles = StyleSheet.create({
+  bar: { width: 106, height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 14, paddingRight: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.10)' },
   chipLabel: { fontSize: 13, fontWeight: '900' },
   chipValue: { color: '#fff', fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },

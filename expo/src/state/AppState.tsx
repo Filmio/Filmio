@@ -740,6 +740,8 @@ interface UserDataValue {
   latestEpisode(seriesID: string): WatchProgress | undefined;
   /** Kijkpositie en vinkje van deze titels wissen; met seriesID ook van alle afleveringen die je begon */
   resetHistory(ids: string[], seriesID?: string): void;
+  /** Uit Verder kijken halen, met behoud van waar je was */
+  dismiss(id: string, seriesID?: string): void;
   toggleFavorite(id: string): void;
   /** Meer favorieten tegelijk toevoegen of weghalen (synchroniseren met MDBList) */
   changeFavorites(add: string[], remove: string[]): void;
@@ -787,7 +789,7 @@ function UserDataProvider({ children }: { children: ReactNode }) {
     const seen = new Set<string>();
     const out: WatchProgress[] = [];
     for (const p of Object.values(progress).sort((a, b) => b.updatedAt - a.updatedAt)) {
-      if (p.kind === 'live' || isFinished(p) || p.position <= 20) continue;
+      if (p.kind === 'live' || p.dismissed || isFinished(p) || p.position <= 20) continue;
       const key = p.seriesID ?? p.id;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -838,6 +840,13 @@ function UserDataProvider({ children }: { children: ReactNode }) {
         const next = new Set([...prev].filter((id) => !gone.has(id)));
         if (next.size === prev.size) return prev;
         writeJSON(k(Keys.watched), [...next]);
+        return next;
+      });
+    },
+    dismiss(id, seriesID) {
+      setProgress((prev) => {
+        const next = Object.fromEntries(Object.entries(prev).map(([key, p]) => [key, key === id || (seriesID && p.seriesID === seriesID) ? { ...p, dismissed: true } : p]));
+        writeJSON(k(Keys.progress), next);
         return next;
       });
     },

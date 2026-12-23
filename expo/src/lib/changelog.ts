@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.60.0', date: '2026-12-23', title: "New hold menus and profile menu",
+    intro: "The menus you get when you hold something are now clear glass and always open below it, and Continue watching has its own choices.",
+    added: [
+      { title: "More choices in Continue watching", text: "Hold a film or series under \"Verder kijken\". You can now go to its page, mark the episode or the whole series as watched, or choose \"Verwijder uit Verder kijken\". Removing it keeps the place where you stopped: it returns as soon as you continue watching." },
+      { title: "Profile button turns into the menu", text: "Tap your profile at the top right and the button itself grows into the list of profiles. Search and your picture disappear while it is open, and return when you close it." },
+    ],
+    improved: [
+      { title: "Clear glass", text: "The menus for posters, Continue watching and channels now let the page shine through, while the page behind them is darker so the text stays readable." },
+      { title: "Always below what you hold", text: "The menu now always opens below the poster or channel. If there is not enough room, the poster moves up with it. The title of a poster is lifted along with it too." },
+    ],
+  },
+  {
     version: '1.59.0', date: '2026-12-23', title: "Better live TV in the Watchtivo app",
     intro: "Both players in the Watchtivo app itself, the one you install through FlareStore, handle live TV better. In Expo Go nothing changes.",
     improved: [

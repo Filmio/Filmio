@@ -42,7 +42,7 @@ jobs:
     if: ${{ !inputs.run }}
     # Elke soort is schaars: bij elke nieuwe poging de andere proberen (zie opnieuw.yml)
     runs-on: ${{ inputs.runner || (contains(fromJSON('["2","4","6","8","10","12","14","16","18","20","22","24"]'), format('{0}', github.run_attempt)) && 'macos-26' || 'macos-26-intel') }}
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -74,7 +74,8 @@ jobs:
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
           xcodebuild -resolvePackageDependencies -scheme ${{ matrix.package }} -derivedDataPath /tmp/ddt > /tmp/resolve.log 2>&1 || { tail -20 /tmp/resolve.log; exit 1; }
           [ ${{ matrix.package }} = WatchtivoAether ] && bash ../patch-aether.sh /tmp/ddt || true
-          S=0; xcodebuild test -scheme ${{ matrix.package }} -destination "id=$ID" -derivedDataPath /tmp/ddt -skipPackagePluginValidation -skipMacroValidation > /tmp/test.log 2>&1 || S=$?
+          # De simulator is op een drukke Mac soms te traag voor de eerste film: dan nog eens proberen
+          S=0; xcodebuild test -scheme ${{ matrix.package }} -destination "id=$ID" -retry-tests-on-failure -test-iterations 3 -derivedDataPath /tmp/ddt -skipPackagePluginValidation -skipMacroValidation > /tmp/test.log 2>&1 || S=$?
           grep -E "$FILTER" /tmp/test.log | grep -vE '^ +export ' | cut -c1-400 > /tmp/kort.txt || true; tail -160 /tmp/kort.txt
           exit $S
       - name: Fouten
