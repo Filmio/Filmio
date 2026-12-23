@@ -1,14 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Easing, FlatList, Linking, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Easing, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clock, elapsed, timeRange } from '@/components/live/parts';
+import { remind } from '@/components/live/remind';
 import { BlurredBackdrop } from '@/components/MediaHome';
 import { useAmbientURL } from '@/components/settingsUI';
 import { Glass } from '@/components/ui';
-import { reminderKey, toggleReminder, useReminders } from '@/lib/reminders';
+import { reminderKey, useReminders } from '@/lib/reminders';
 import { canReplay, replayRequest } from '@/lib/catchup';
 import type { Channel, PlaybackRequest, Programme } from '@/lib/types';
 import { useLibrary } from '@/state/AppState';
@@ -35,12 +36,11 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
   const list = full?.length ? full : known ?? [];
 
   const today = dayStart(now);
-  // Altijd zeven dagen terug; vooruit zover als de aanbieder meestuurt. Via de datum, want met zomertijd duurt niet elke dag 24 uur
+  // Zeven dagen terug en twee vooruit. Via de datum, want met zomertijd duurt niet elke dag 24 uur
   const days = useMemo(() => {
     if (!list.length) return [];
-    const back = Array.from({ length: 8 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() - i); return d.getTime(); });
-    return [...new Set([...back, ...list.map((p) => dayStart(p.start)).filter((d) => d > today)])].sort((a, b) => a - b);
-  }, [list, today]);
+    return Array.from({ length: 10 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i - 7); return d.getTime(); });
+  }, [list.length > 0, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const [day, setDay] = useState(today);
   const label = (d: number) => {
     if (d === today) return 'Vandaag';
@@ -73,21 +73,15 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
     onPanResponderRelease: (_, g) => { if (g.dy > 110 || g.vy > 1) closeRef.current(); else Animated.spring(slide, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start(); },
   }));
 
-  const remind = async (p: Programme) => {
+  const setReminder = async (p: Programme) => {
     let target: Programme | undefined = p;
     // Al begonnen: herinneren aan de volgende keer dat dit programma komt
     if (p.start <= now) {
       target = list.find((x) => x.start > now && x.title === p.title);
       if (!target) { Alert.alert('Al begonnen', `"${p.title}" is al bezig en komt niet meer terug in de tv-gids van deze zender.`); return; }
     }
-    const result = await toggleReminder(reminderKey(channel.key ?? channel.id, target.start), target, name);
-    if (result === 'denied') {
-      Alert.alert('Meldingen staan uit', 'Sta meldingen toe in de instellingen van je iPhone om een herinnering te krijgen.', [
-        { text: 'Annuleren', style: 'cancel' }, { text: 'Instellingen', onPress: () => { Linking.openSettings().catch(() => {}); } },
-      ]);
-    } else if (result === 'disabled') Alert.alert('Herinneringen staan uit', 'Zet ze aan bij Instellingen → Meldingen.');
-    else if (result === 'failed') Alert.alert('Herinnering niet gelukt', 'Probeer het nog een keer.');
-    else if (result === 'on' && target !== p) Alert.alert('Herinnering ingesteld', `"${p.title}" komt terug op ${new Date(target.start).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })} om ${clock(target.start)}.`);
+    const result = await remind(reminderKey(channel.key ?? channel.id, target.start), target, name);
+    if (result === 'on' && target !== p) Alert.alert('Herinnering ingesteld', `"${p.title}" komt terug op ${new Date(target.start).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })} om ${clock(target.start)}.`);
   };
   const isOn = (p: Programme) => {
     const target = p.start <= now ? list.find((x) => x.start > now && x.title === p.title) : p;
@@ -129,7 +123,7 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
           ) : undefined}
           ListEmptyComponent={full === undefined && !known
             ? <ActivityIndicator color="#fff" style={{ marginTop: 70 }} />
-            : <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 16, textAlign: 'center', marginTop: 70 }}>{list.length ? (full === undefined ? 'Programma’s ophalen…' : day < today ? 'Je aanbieder heeft voor deze dag geen programma’s meer' : 'Geen programma’s op deze dag') : 'Deze zender heeft geen tv-gids'}</Text>}
+            : <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 16, textAlign: 'center', marginTop: 70 }}>{list.length ? (full === undefined ? 'Programma’s ophalen…' : day < today ? 'Je aanbieder heeft voor deze dag geen programma’s meer' : 'Voor deze dag zijn nog geen programma’s bekend') : 'Deze zender heeft geen tv-gids'}</Text>}
           renderItem={({ item: p }) => {
             const live = p.start <= now && p.stop > now;
             const expanded = open === p.start;
@@ -160,7 +154,7 @@ export function ChannelGuide({ channel, name, now, onWatch, onReplay, onClose }:
                     {past ? null : (
                       <View style={{ flexDirection: 'row', gap: 10 }}>
                         {live ? <Action icon="play" label="Nu kijken" onPress={() => { onWatch(); close(); }} /> : null}
-                        <Action icon={on ? 'notifications' : 'notifications-outline'} label={on ? 'Herinnering aan' : 'Herinnering'} onPress={() => remind(p)} />
+                        <Action icon={on ? 'notifications' : 'notifications-outline'} label={on ? 'Herinnering aan' : 'Herinnering'} onPress={() => setReminder(p)} />
                       </View>
                     )}
                   </View>

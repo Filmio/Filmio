@@ -54,9 +54,7 @@ function parseChannel(text: string, epgID: string): Programme[] {
     const title = decode(tagText(text, 'title', tagEnd, close) ?? '');
     if (stop > start && title) {
       const desc = decode((tagText(text, 'desc', tagEnd, close) ?? '').slice(0, 1500)).replace(/\s+/g, ' ');
-      const icon = text.indexOf('<icon', tagEnd);
-      const image = icon > 0 && icon < close ? text.slice(icon, close).match(/src="(https?:[^"]+)"/)?.[1] : undefined;
-      out.push({ start, stop, title, desc: desc || undefined, ...(image ? { image: decode(image) } : {}) });
+      out.push({ start, stop, title, desc: desc || undefined });
     }
     pos = close;
   }

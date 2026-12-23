@@ -11,10 +11,8 @@ import { Glass } from '@/components/ui';
 import { replayRequest } from '@/lib/catchup';
 import { useLogoHue } from '@/lib/logoColor';
 import { play, playChannel } from '@/lib/player';
-import { resolve } from '@/lib/tmdb';
+import { programmeImage } from '@/lib/tmdb';
 import type { Channel, PlaybackRequest, Programme } from '@/lib/types';
-import { groupKey, tmdbBackdrop } from '@/lib/utils';
-import { useLibrary } from '@/state/AppState';
 import { ChannelLogo, timeRange } from './parts';
 
 /** iOS opent niets boven een venster dat nog sluit */
@@ -22,41 +20,25 @@ const CLOSING = 400;
 const DAY = 864e5;
 const dayStart = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
 
-/** Beeld bij een programma: alleen als de titel precies klopt, anders staat er een verkeerde serie of film bij. */
-async function findImage(title: string): Promise<string | undefined> {
-  const wanted = groupKey(title);
-  if (!wanted) return undefined;
-  for (const kind of ['series', 'movie'] as const) {
-    const item = await resolve(undefined, title, undefined, kind);
-    if (item?.backdropPath && (groupKey(item.title) === wanted || groupKey(item.originalTitle) === wanted)) return tmdbBackdrop(item);
-  }
-  return undefined;
-}
-
 /** Venster van onderen met een uitzending die je kunt terugkijken: beeld, uitleg en afspelen. */
 export function ReplaySheet({ channel, programme, now, onClose }: { channel: Channel; programme: Programme; now: number; onClose(): void }) {
-  const library = useLibrary();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const hue = useLogoHue(channel.logoURL);
-  const [desc, setDesc] = useState(programme.desc);
-  const [image, setImage] = useState<string>();
+  // Alles is er al behalve het beeld; dat wordt meteen gezocht terwijl het venster opschuift
+  const [image, setImage] = useState(programme.image);
   const [guide, setGuide] = useState(false);
+  const search = () => { programmeImage(programme.title).then((found) => { if (alive.current) setImage(found); }); };
+  const alive = useRef(true);
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      // De bewaarde gids heeft de hele omschrijving, en soms een eigen beeld
-      const full = (await library.channelGuide(channel).catch(() => [])).find((p) => p.start === programme.start);
-      if (alive && full?.desc) setDesc(full.desc);
-      const found = full?.image ?? await findImage(programme.title);
-      if (alive) setImage(found);
-    })().catch(() => {});
-    return () => { alive = false; };
+    alive.current = true;
+    if (!programme.image) search();
+    return () => { alive.current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const slide = useRef(new Animated.Value(height)).current;
-  useEffect(() => { Animated.timing(slide, { toValue: 0, duration: reduceMotion() ? 0 : 360, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start(); }, [slide]);
+  useEffect(() => { Animated.timing(slide, { toValue: 0, duration: reduceMotion() ? 0 : 300, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start(); }, [slide]);
   const close = (then?: () => void) => Animated.timing(slide, { toValue: height, duration: 230, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => { onClose(); if (then) setTimeout(then, CLOSING); });
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -87,7 +69,7 @@ export function ReplaySheet({ channel, programme, now, onClose }: { channel: Cha
               <LinearGradient colors={hue === null ? ['#4a5152', '#23292a'] : [`hsl(${hue}, 38%, 38%)`, '#23292a']} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', paddingBottom: 24 }]}>
                 {image ? null : <ChannelLogo url={channel.logoURL} name={channel.name} width={132} height={78} />}
               </LinearGradient>
-              {image ? <Image source={image} style={[StyleSheet.absoluteFill, { bottom: 3 }]} contentFit="cover" transition={300} onError={() => setImage(undefined)} /> : null}
+              {image ? <Image source={image} style={[StyleSheet.absoluteFill, { bottom: 3 }]} contentFit="cover" transition={200} onError={() => { setImage(undefined); if (image === programme.image) search(); }} /> : null}
               <LinearGradient pointerEvents="none" colors={['rgba(35,41,42,0)', '#23292a', '#23292a']} locations={[0.35, 0.97, 1]} style={StyleSheet.absoluteFill} />
               <Pressable onPress={() => close()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Sluiten" style={{ position: 'absolute', right: 14, top: 14 }}>
                 <Glass style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={22} color="#fff" /></Glass>
@@ -97,7 +79,7 @@ export function ReplaySheet({ channel, programme, now, onClose }: { channel: Cha
               <Text numberOfLines={2} style={{ color: '#fff', fontSize: 23, lineHeight: 28, fontWeight: '700' }}>{programme.title}</Text>
               <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.62)', fontSize: 15, lineHeight: 20, marginTop: 4, fontVariant: ['tabular-nums'] }}>{channel.name} · {when}</Text>
               <ScrollView style={{ flexGrow: 0, flexShrink: 1, maxHeight: wide ? undefined : 200, marginTop: 12 }} showsVerticalScrollIndicator={false}>
-                <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: 15.5, lineHeight: 21 }}>{desc ?? 'Geen omschrijving beschikbaar.'}</Text>
+                <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: 15.5, lineHeight: 21 }}>{programme.desc ?? 'Geen omschrijving beschikbaar.'}</Text>
               </ScrollView>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
                 <Pressable onPress={() => start(replayRequest(channel, programme, when))} accessibilityRole="button"

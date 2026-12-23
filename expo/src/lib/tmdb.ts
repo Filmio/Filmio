@@ -2,7 +2,7 @@ import AsyncStorage from '@/lib/store';
 import type { MediaKind, Ratings, TMDBDetails, TMDBItem } from './types';
 import { OMDB_KEY, TMDB_KEY } from './keys';
 import { getPrefs } from './prefs';
-import { fetchWithTimeout, J, type Json, tmdbImage } from './utils';
+import { fetchWithTimeout, J, type Json, tmdbImage, normalize } from './utils';
 
 /** Taal van titels en beschrijvingen (Instellingen → Uiterlijk → Metadata-taal) */
 const language = () => getPrefs().metaLang;
@@ -161,6 +161,32 @@ export async function resolve(id: number | undefined, title: string, year: numbe
     return undefined;
   }
   return year ? resolve(undefined, title, undefined, kind) : undefined;
+}
+
+const programmeImages = new Map<string, Promise<string | undefined>>();
+/**
+ * Beeld bij een programma uit de tv-gids. Gidsen zetten vaak iets extra's bij de titel ("LIVE:", "(R)", een aflevering);
+ * dat gaat er eerst af. De gevonden titel moet wel kloppen, anders staat er een verkeerde serie of film bij.
+ */
+export function programmeImage(title: string): Promise<string | undefined> {
+  const clean = title.replace(/^\s*(live|nieuw|herhaling)\s*[:\-–]\s*/i, '').replace(/[[(][^\])]*[\])]/g, ' ').replace(/\b(s\d+\s*[·:]?\s*e\d+|afl(evering|\.)?\s*\d+|seizoen\s*\d+)\b.*$/i, '').replace(/\s+/g, ' ').trim();
+  const names = [...new Set([clean, clean.split(/\s+[-–|]\s+|:\s+/)[0]])].filter((n) => normalize(n).length > 2);
+  const key = names.join('|');
+  let found = programmeImages.get(key);
+  if (!found) {
+    found = (async () => {
+      for (const name of names) {
+        const wanted = normalize(name);
+        const list = results(await get('/search/multi', { language: language(), query: name })).slice(0, 8);
+        const same = (t: string) => { const k = normalize(t); return k === wanted || (Math.min(k.length, wanted.length) >= 6 && (k.startsWith(wanted) || wanted.startsWith(k)) && Math.min(k.length, wanted.length) / Math.max(k.length, wanted.length) > 0.6); };
+        const hit = list.find((i) => i.backdropPath && [i.title, i.originalTitle].some((t) => normalize(t) === wanted)) ?? list.find((i) => i.backdropPath && (same(i.title) || same(i.originalTitle)));
+        if (hit) return tmdbImage(hit.backdropPath, 'w780');
+      }
+      return undefined;
+    })().catch(() => { programmeImages.delete(key); return undefined; });
+    programmeImages.set(key, found);
+  }
+  return found;
 }
 
 /** IMDb, Rotten Tomatoes en Popcorn via MDBList. */

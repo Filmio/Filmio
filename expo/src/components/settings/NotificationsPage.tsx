@@ -5,7 +5,7 @@ import { Text } from '@/components/Text';
 import { SettingsCard, SettingsSwitch } from '@/components/settingsUI';
 import { askPermission, useEpisodeAlerts } from '@/lib/episodeAlerts';
 import { setPrefs, usePrefs } from '@/lib/prefs';
-import { cancelReminder, cancelReminders, useReminders } from '@/lib/reminders';
+import { cancelReminder, cancelReminders, nextDaily, useReminders } from '@/lib/reminders';
 import { posterFromSeries } from '@/lib/utils';
 import { useLibrary } from '@/state/AppState';
 
@@ -42,12 +42,12 @@ export function NotificationsPage() {
 
   const now = Date.now();
   const planned = [
-    ...Object.entries(reminders).filter(([, r]) => r.start > now).map(([key, r]) => {
+    ...Object.entries(reminders).filter(([, r]) => r.daily || r.start > now).map(([key, r]) => {
       if (r.episode) return { key, at: r.start, title: r.title ?? 'Serie', sub: [day(r.start), r.episode], art: r.art, fit: 'cover' as const, icon: 'albums-outline' as const, remove: () => { cancelReminder(key); } };
       const channelKey = key.slice(0, key.lastIndexOf('@'));
       const channel = library.snapshot.channels.find((c) => (c.key ?? c.id) === channelKey);
       const name = r.channel ?? channel?.name;
-      return { key, at: r.start, title: r.title ?? name ?? 'Programma', sub: [`${day(r.start)} ${clock(r.start)}`, r.title ? name : undefined], art: channel?.logoURL, fit: 'contain' as const, icon: 'tv-outline' as const, remove: () => { cancelReminder(key); } };
+      return { key, at: r.daily ? nextDaily(r.start) : r.start, title: r.title ?? name ?? 'Programma', sub: [`${r.daily ? 'Elke dag' : day(r.start)} ${clock(r.start)}`, r.title ? name : undefined], art: channel?.logoURL, fit: 'contain' as const, icon: 'tv-outline' as const, remove: () => { cancelReminder(key); } };
     }),
     ...(prefs.notifyEpisodes ? alerts : []).filter((a) => a.at > now).map((a) => {
       const series = library.series.find((s) => s.title === a.title);

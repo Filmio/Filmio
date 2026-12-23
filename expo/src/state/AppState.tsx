@@ -659,23 +659,26 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       if (!p || !s) return [];
       const kept = guideCache.current.get(channel.id);
       if (kept && Date.now() - kept.at < 10 * 60_000) return kept.list;
-      const file = channel.epgID ? await readGuide(guideURLs(p, s), channel.epgID) : [];
-      // Geen bestand (te groot of nog niet opgehaald): dan wat er al in de gids staat
-      const list = file.length ? file : (channel.epgID && epg[channel.epgID]) || [];
-      // Het gidsbestand begint meestal bij vandaag; de eerdere dagen geeft een Xtream-server per zender
-      const streamID = p.kind === 'xtream' ? channel.streamURL?.match(/\/(\d+)(?:\.\w+)?$/)?.[1] : undefined;
-      if (!streamID) return list;
-      try {
-        const own = await new XtreamClient(p.server, p.username, await loadPassword(p.id)).channelGuide(streamID);
-        const first = list[0]?.start ?? Infinity;
-        const last = list[list.length - 1]?.stop ?? Infinity;
-        const all = [...own.filter((x) => x.stop <= first), ...list, ...own.filter((x) => x.start >= last)];
+      const known = (channel.epgID && epg[channel.epgID]) || [];
+      const keep = (list: Programme[]) => {
         if (guideCache.current.size > 40) guideCache.current.clear();
-        guideCache.current.set(channel.id, { at: Date.now(), list: all });
-        return all;
-      } catch {
+        if (list.length) guideCache.current.set(channel.id, { at: Date.now(), list });
         return list;
+      };
+      const merge = (main: Programme[], extra: Programme[]) => {
+        const first = main[0]?.start ?? Infinity;
+        const last = main[main.length - 1]?.stop ?? Infinity;
+        return [...extra.filter((x) => x.stop <= first), ...main, ...extra.filter((x) => x.start >= last)];
+      };
+      // Een Xtream-server geeft de gids per zender, ook van eerdere dagen. Dat is veel sneller dan het hele gidsbestand doorzoeken
+      const streamID = p.kind === 'xtream' ? channel.streamURL?.match(/\/(\d+)(?:\.\w+)?$/)?.[1] : undefined;
+      let own: Programme[] = [];
+      if (streamID) {
+        try { own = await new XtreamClient(p.server, p.username, await loadPassword(p.id)).channelGuide(streamID); } catch { /* dan het bestand */ }
+        if (own.some((x) => x.start > Date.now() + 864e5)) return keep(own);
       }
+      const file = channel.epgID ? await readGuide(guideURLs(p, s), channel.epgID) : [];
+      return keep(merge(file.length ? file : known, own));
     },
     async refreshEPG() {
       if (loadingRef.current) return;

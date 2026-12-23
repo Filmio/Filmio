@@ -8,10 +8,10 @@ import { PopIn, reduceMotion } from './motion';
 import { Glass, type MenuAnchor } from './ui';
 
 const HEAD = 56;
-/** Poster: rustige ondergrond. Zender: smal en langwerpig, van licht doorzichtig glas */
+/** Poster: rustige ondergrond. Zender: smal en langwerpig, van puur glas zoals de andere menu's, met de pagina erachter maar licht gedimd */
 const LOOKS = {
   calm: { row: 40, tall: 40, pad: 12, width: 284, dim: 0.62, front: 'rgba(46,48,42,0.62)', back: 'rgba(46,48,42,0.35)', left: 24, icon: 28, gap: 12, font: 16, arrow: 17, right: 22 },
-  glass: { row: 43, tall: 58, pad: 14, width: 236, dim: 0.5, front: 'rgba(255,255,255,0.07)', back: 'rgba(255,255,255,0.03)', left: 24, icon: 24, gap: 11, font: 15.5, arrow: 15, right: 22 },
+  glass: { row: 43, tall: 58, pad: 14, width: 236, dim: 0.25, front: 'transparent', back: 'transparent', left: 24, icon: 24, gap: 11, font: 15.5, arrow: 15, right: 22 },
 } as const;
 /** Zoveel steekt een kaartje onder het volgende uit */
 const PEEK = 11;

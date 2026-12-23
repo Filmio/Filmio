@@ -6,7 +6,7 @@ import { getPrefs } from './prefs';
 
 /** Herinneringen voor programma's uit de tv-gids: een melding op het toestel zelf. */
 const KEY = 'watchtivo.reminders';
-let items: Record<string, { id: string; start: number; title?: string; channel?: string; /** Aflevering van een serie, bijvoorbeeld "S1 · E3" */ episode?: string; art?: string }> = {};
+let items: Record<string, { id: string; start: number; title?: string; channel?: string; /** Aflevering van een serie, bijvoorbeeld "S1 · E3" */ episode?: string; art?: string; /** Elke dag rond dezelfde tijd */ daily?: boolean }> = {};
 const listeners = new Set<() => void>();
 const set = (next: typeof items) => {
   items = next;
@@ -16,7 +16,7 @@ const set = (next: typeof items) => {
 const loaded = AsyncStorage.getItem(KEY).then((raw) => {
   if (!raw) return;
   // Herinneringen van programma's die al geweest zijn, opruimen
-  items = Object.fromEntries(Object.entries(JSON.parse(raw) as typeof items).filter(([, v]) => v.start > Date.now()));
+  items = Object.fromEntries(Object.entries(JSON.parse(raw) as typeof items).filter(([, v]) => v.daily || v.start > Date.now()));
   listeners.forEach((l) => l());
 }).catch(() => {});
 
@@ -28,10 +28,21 @@ if (Platform.OS !== 'web') {
 export const useReminders = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => items);
 export const reminderKey = (channelKey: string, start: number) => `${channelKey}@${start}`;
 
+type Result = 'on' | 'off' | 'denied' | 'failed' | 'disabled';
 const EARLY = 5 * 60_000;
+/** Elke dag op deze tijd; de datum doet er niet toe */
+export const dailyKey = (channelKey: string, start: number) => { const d = new Date(start); return `${channelKey}@dagelijks-${d.getHours()}:${d.getMinutes()}`; };
+/** Eerstvolgende keer van een dagelijkse herinnering. */
+export function nextDaily(start: number): number {
+  const d = new Date(start);
+  const now = new Date();
+  d.setFullYear(now.getFullYear(), now.getMonth(), now.getDate());
+  if (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
 
 /** Zet een herinnering aan of uit. Geeft terug wat er is gebeurd. */
-export async function toggleReminder(key: string, programme: { title: string; start: number }, channel: string): Promise<'on' | 'off' | 'denied' | 'failed' | 'disabled'> {
+export async function toggleReminder(key: string, programme: { title: string; start: number }, channel: string, daily = false): Promise<Result> {
   await loaded;
   const existing = items[key];
   if (existing) {
@@ -45,6 +56,15 @@ export async function toggleReminder(key: string, programme: { title: string; st
     let permission = await Notifications.getPermissionsAsync();
     if (!permission.granted && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } });
     if (!permission.granted) return 'denied';
+    if (daily) {
+      const at = new Date(programme.start - EARLY);
+      const id = await Notifications.scheduleNotificationAsync({
+        content: { title: 'Watchtivo', body: `Zet je klaar! ${programme.title} begint zo op ${channel}`, sound: true },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: at.getHours(), minute: at.getMinutes() },
+      });
+      set({ ...items, [key]: { id, start: programme.start, title: programme.title, channel, daily: true } });
+      return 'on';
+    }
     // Vijf minuten van tevoren; begint het eerder, dan bij de start
     const at = Math.max(programme.start - EARLY, Date.now() + 2000);
     const early = programme.start - at >= 60_000;
@@ -62,7 +82,6 @@ export async function toggleReminder(key: string, programme: { title: string; st
 /** Tekst van de melding bij een nieuwe aflevering (ontwerp D) */
 export const newEpisodeText = (series: string, season: number, episode: number) => `Popcorn klaar? Er is een nieuwe ${series} (S${season} · E${episode})`;
 
-type Result = 'on' | 'off' | 'denied' | 'failed' | 'disabled';
 export const episodeKey = (seriesID: number, season: number, number: number) => `tv${seriesID}-${season}-${number}@`;
 
 /** Herinnering op de dag dat een aflevering uitkomt, om 18:00. Is dat al voorbij, dan de volgende ochtend om 10:00. */

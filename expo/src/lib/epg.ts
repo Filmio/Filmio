@@ -63,12 +63,15 @@ export async function loadEPG(url: string, channelIDs: Set<string>, replayIDs: S
             const title = decode(text.slice(tStart, tEnd));
             if (title) {
               const item: Programme = { start, stop, title };
-              const d = start < now + 6 * 3600_000 && stop > now - BACK.normal ? text.indexOf('<desc', tEnd) : -1;
+              const d = start < now + 6 * 3600_000 ? text.indexOf('<desc', tEnd) : -1;
               if (d >= 0 && d < close) {
                 const dStart = text.indexOf('>', d) + 1;
                 const dEnd = text.indexOf('</desc>', dStart);
-                if (dEnd > dStart && dEnd < close) item.desc = decode(text.slice(dStart, Math.min(dEnd, dStart + 240))).replace(/\s+/g, ' ') || undefined;
+                if (dEnd > dStart && dEnd < close) item.desc = decode(text.slice(dStart, Math.min(dEnd, dStart + (stop < now ? 500 : 240)))).replace(/\s+/g, ' ') || undefined;
               }
+              // Beeld bij wat je kunt terugkijken, zodat het venster in de tv-gids meteen klaar is
+              const i = stop < now && replayIDs.has(channel) ? text.indexOf('<icon', tagEnd) : -1;
+              if (i >= 0 && i < close) { const image = attr(text.slice(i, text.indexOf('>', i)), 'src'); if (image?.startsWith('http')) item.image = decode(image); }
               (epg[channel] ??= []).push(item);
             }
           }

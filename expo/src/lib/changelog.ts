@@ -26,6 +26,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.52.0', date: '2026-12-23', title: "A faster TV guide with reminders",
+    intro: "Hold a programme in the TV guide to set a reminder, even one for every day. The guide scrolls more smoothly and the menus are see-through.",
+    added: [
+      { title: "Menu in the TV guide", text: "Hold a programme in the big TV guide on Live and the same menu opens as in the list. You can add the channel to your favorites, pick another source or change its name. If the programme can still be watched back, you can start it from here as well. Hold the logo on the left for the full guide of that channel." },
+      { title: "Reminder for one broadcast or for every day", text: "In that menu you choose \"Herinnering voor deze uitzending\" for a programme that is still to come, or \"Elke dag herinneren\" to get a notification every day five minutes before that time. That is useful for the news or a daily series. You find and remove your reminders in Settings under Notifications." },
+    ],
+    improved: [
+      { title: "Smoother TV guide", text: "The big TV guide opens faster and has much less to do while you scroll sideways." },
+      { title: "See-through menu", text: "The menu when you hold a channel is now made of the same clear glass as the other menus, and the page behind it is dimmed far less." },
+      { title: "Clear range of days", text: "The guide of a single channel now always shows seven days back and two days ahead. With an Xtream account it also opens faster, because the app only asks for that one channel." },
+    ],
+    fixed: [
+      { title: "Channel logo instead of a picture", text: "When you tapped a programme to watch it back, you often saw only the channel logo, and it took a long time to load. The app first searched the entire TV guide and gave up if the title was not exactly the same. It now looks for a picture right away and also understands titles with extra text, such as \"LIVE:\" or an episode number. If nothing is found, you still see the logo." },
+    ],
+  },
+  {
     version: '1.51.2', date: '2026-12-23', title: "Channel name first",
     intro: "In the list on Live the name of the channel is now at the top.",
     improved: [
