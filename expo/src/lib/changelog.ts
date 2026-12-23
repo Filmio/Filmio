@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.58.2', date: '2026-12-23', title: "One source plays right away",
+    intro: "No more window to choose a source when there is nothing to choose.",
+    fixed: [
+      { title: "\"Kies bron\" with only one source", text: "With the source choice set to \"Handmatig\", a film or episode with one source now always plays right away. Providers often put the same file in several folders, and the app counted those as different sources, so the window still appeared. Copies of the same file now count as one. The window only opens if there is a real choice." },
+    ],
+  },
+  {
     version: '1.58.1', date: '2026-12-23', title: "More line symbols no longer listed",
     intro: "A small follow-up for the list of hidden labels.",
     improved: [
