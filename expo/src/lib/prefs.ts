@@ -164,6 +164,8 @@ export const LANGUAGES: Language[] = [
   { code: 'zh', name: 'Chinees', test: /^(zh|zho|chi)\b|chinees|chinese/i },
 ];
 export const languageName = (code: string) => LANGUAGES.find((l) => l.code === code)?.name;
+/** Herkenning van een taal als tekst, voor de spelers in de eigen app. */
+export const languagePattern = (code: string) => LANGUAGES.find((l) => l.code === code)?.test.source ?? '';
 const isForced = (label: string) => /forced|geforceerd/i.test(label);
 
 /** Eerste spoor in deze taal; geforceerde ondertitels (alleen voor anderstalige stukjes) tellen apart. */

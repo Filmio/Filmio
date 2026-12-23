@@ -36,6 +36,9 @@ import { StreamInfoSheet } from './StreamInfoSheet';
 import { ENGINE_NAMES, type EngineID, type SurfaceHandle, type TrackState } from './types';
 
 const HIDE_AFTER = 4000;
+/** Valt een zender weg, dan zo lang wachten voor elke nieuwe poging; daarna pas een foutmelding */
+const REVIVE = [400, 1500, 4000, 8000];
+const REVIVE_WINDOW = 120_000;
 const BUFFERS = [0, 5, 10, 30, 60];
 const ASPECTS: [Aspect, string][] = [['contain', 'Origineel'], ['cover', 'Beeld vullen'], ['fill', 'Uitrekken']];
 const NO_TRACKS: TrackState = { audio: [], subtitles: [] };
@@ -136,7 +139,35 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   /** Laatste keer springen of pauzeren: laden daarna telt niet als haperen */
   const lastAction = useRef(Date.now());
 
+  // MARK: Weggevallen zender vanzelf opnieuw openen
+  /** Zender die al eens heeft gespeeld: die bestaat dus, en dan is opnieuw proberen zinvol */
+  const ran = useRef<string>(undefined);
+  const revivals = useRef<number[]>([]);
+  const reviving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Staat hij op pauze omdat jij dat wilde? */
+  const wantsPlay = useRef(true);
+  useEffect(() => () => clearTimeout(reviving.current), []);
+  /** false = vaak genoeg geprobeerd */
+  const revive = () => {
+    if (!live || casting) return false;
+    if (reviving.current) return true;
+    const recent = revivals.current.filter((t) => Date.now() - t < REVIVE_WINDOW);
+    if (recent.length >= REVIVE.length) return false;
+    setStatus('loading');
+    reviving.current = setTimeout(() => { revivals.current = [...recent, Date.now()]; restart(); }, REVIVE[recent.length]);
+    return true;
+  };
+
+  // MARK: Snel doorzappen: pas verbinden als je even blijft hangen
+  const [held, setHeld] = useState(false);
+  const lastZap = useRef(0);
+  const holding = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(holding.current), []);
+
   const reset = (startAt: number) => {
+    clearTimeout(reviving.current);
+    reviving.current = undefined;
+    wantsPlay.current = true;
     chosenTracks.current = { audio: false, subtitles: false };
     setStatus('loading'); setErrorText(undefined); setStarted(false); setPlaying(true); setCue(''); setTracks(NO_TRACKS);
     stalls.current = [];
@@ -158,6 +189,15 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     saveRef.current();
     last.current = { position: 0, duration: 0 };
     reset(next.startAt ?? 0);
+    ran.current = undefined;
+    revivals.current = [];
+    if (live) {
+      clearTimeout(holding.current);
+      const quick = Date.now() - lastZap.current < 900;
+      lastZap.current = Date.now();
+      setHeld(quick);
+      if (quick) holding.current = setTimeout(() => setHeld(false), 300);
+    }
     setTime({ position: next.startAt ?? 0, duration: 0 });
     setEngineIndex(0);
     setRequest(next);
@@ -202,11 +242,11 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     switchTo({ itemID: c.id, kind: 'live', url: c.streamURL, title: c.name, imageURL: c.logoURL, listID: request.listID });
   };
   // Zappen in dezelfde lijst en volgorde als waar je de zender koos
+  const chosen = useMemo(() => request.listID === 'all' ? allChannels(groups, choices.channelSort) : request.listID === 'favorites' ? favoriteChannels(groups, favorites, choices.channelFavSort) : groups.flatMap((g) => g.folders).find((f) => f.key === request.listID)?.channels, [groups, favorites, request.listID, choices.channelFavSort, choices.channelSort]);
   const zapList = useMemo(() => {
-    const chosen = request.listID === 'all' ? allChannels(groups, choices.channelSort) : request.listID === 'favorites' ? favoriteChannels(groups, favorites, choices.channelFavSort) : groups.flatMap((g) => g.folders).find((f) => f.key === request.listID)?.channels;
     const list = chosen?.some((c) => c.id === request.itemID) ? chosen : folder?.channels ?? [];
     return list.filter((c) => c.streamURL);
-  }, [groups, folder, favorites, request.listID, request.itemID, choices.channelFavSort, choices.channelSort]);
+  }, [chosen, folder, request.itemID]);
   const zap = (step: 1 | -1) => {
     const list = zapList;
     if (list.length < 2) return undefined;
@@ -289,7 +329,8 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const chosenTracks = useRef({ audio: false, subtitles: false });
   const onTracks = (t: TrackState) => {
     const next = { ...t };
-    if (!chosenTracks.current.audio && t.audio.length > 1) {
+    // AetherEngine meldt de sporen soms voordat hij weet welk er speelt; te vroeg kiezen laat hem de zender opnieuw laden
+    if (!chosenTracks.current.audio && t.audio.length > 1 && (t.audioID || engine !== 'aether')) {
       chosenTracks.current.audio = true;
       const track = findTrack(t.audio, choices.audioLang);
       if (track && track.id !== t.audioID) { surface.current?.selectAudio(track.id); next.audioID = track.id; }
@@ -347,23 +388,37 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     if (next === 'error' && casting) {
       setErrorText(message);
     } else if (next === 'error') {
+      const known = ran.current === request.itemID;
+      if (known && revive()) return;
       // Volgende speler proberen, vanaf waar je was
       if (engineIndex + 1 < engines.length) { restart(engineIndex + 1); return; }
+      // Vaak is de vorige zender op de server nog niet afgesloten: één keer opnieuw
+      if (!known && !revivals.current.length && (engine !== 'apple' || appleCanOpen(request.url)) && revive()) return;
       setErrorText(engine === 'apple' && !appleCanOpen(request.url)
         ? `Dit is een .${fileType(request.url)}-bestand. Dat speelt pas in de eigen Watchtivo-app, niet in Expo Go.`
         : message ?? 'Deze stream kan niet worden afgespeeld.');
       saveRef.current();
     } else if (next === 'loading' && started && Date.now() - lastAction.current > 5000) stalls.current.push(Date.now());
-    if (next === 'ready') { setStarted(true); openedAt.current ??= Date.now(); }
+    if (next === 'ready') { setStarted(true); ran.current = request.itemID; openedAt.current ??= Date.now(); }
     setStatus(next);
   };
+  // Blijft een zender hangen zonder foutmelding, dan niet eindeloos laten draaien
+  useEffect(() => {
+    if (!live || casting || held || status !== 'loading') return;
+    // AetherEngine probeert het zelf ook een tijdje
+    const patience = ran.current !== request.itemID ? 30_000 : engine === 'aether' ? 25_000 : 12_000;
+    const t = setTimeout(() => { if (wantsPlay.current && !reviving.current) onStatus('error', 'De zender reageert niet.'); }, patience);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, casting, held, status, engine, request.itemID, attempt]);
   const onTime = (position: number, duration: number) => {
     last.current = { position, duration };
-    if (!scrubbing) setTime({ position, duration });
+    // Bij live tv is er geen tijdbalk: één keer per seconde bijwerken is genoeg
+    if (!scrubbing) setTime((t) => (live && Math.floor(t.position) === Math.floor(position) ? t : { position, duration }));
     if (live) {
       const difference = Date.now() / 1000 - position;
       lag.current = Math.min(lag.current ?? difference, difference);
-      setBehind(difference - lag.current);
+      setBehind(Math.round(difference - lag.current));
     }
   };
   const seek = (seconds: number) => {
@@ -375,19 +430,22 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     touch();
   };
   /** Bij live tv niet verder terug dan de buffer (sinds je de zender opende, tot het ingestelde maximum), en niet verder vooruit dan nu. */
-  const skip = (seconds: number) => seek(time.position + (!live ? seconds : seconds > 0 ? Math.min(seconds, behind) : -Math.min(-seconds, Math.max(0, canBack))));
+  const skip = (seconds: number) => seek((live ? last.current.position : time.position) + (!live ? seconds : seconds > 0 ? Math.min(seconds, behind) : -Math.min(-seconds, Math.max(0, canBack))));
   const toggle = () => {
     lastAction.current = Date.now();
     if (playing) surface.current?.pause();
     else if (!live && time.duration && time.position > time.duration - 2) { surface.current?.seek(0); surface.current?.play(); }
     else surface.current?.play();
     setPlaying(!playing);
+    wantsPlay.current = !playing;
     touch();
   };
   const surfaceProps = {
     ref: surface, url, title: request.title, subtitle: live ? guide.now?.title : subtitle, artwork: request.imageURL, live, startAt: request.startAt ?? 0, aspect, prefs,
     onStatus, onPlaying: setPlaying, onTracks, onCue: setCue, onTime,
     onEnd: () => {
+      // Een zender houdt niet op: de verbinding is verbroken
+      if (live && revive()) return;
       setPlaying(false); saveRef.current();
       if (sleepAtEnd) leave(); else if (following && choices.autoNext) pickEpisode(following); else setVisible(true);
     },
@@ -457,7 +515,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <StatusBar hidden animated />
-      {status !== 'error' ? (casting ? <CastSurface key={surfaceKey} request={request} {...surfaceProps} /> : engine === 'apple' ? <AppleSurface key={surfaceKey} {...surfaceProps} /> : <NativeSurface key={surfaceKey} engine={engine} {...surfaceProps} />) : null}
+      {status !== 'error' && !held ? (casting ? <CastSurface key={surfaceKey} request={request} {...surfaceProps} /> : engine === 'apple' ? <AppleSurface key={surfaceKey} {...surfaceProps} /> : <NativeSurface key={surfaceKey} engine={engine} {...surfaceProps} />) : null}
       {cue ? (
         <View pointerEvents="none" style={[{ position: 'absolute', left: insets.left + 24, right: insets.right + 24, alignItems: 'center' }, cueStyle.position === 'middle' ? { top: 0, bottom: 0, justifyContent: 'center' }
           : cueStyle.position === 'top' ? { top: insets.top + (visible && !locked ? 76 : 16) + cueStyle.margin } : { bottom: insets.bottom + (visible && !locked ? 130 : 24) + (skipButton ? 52 : 0) + cueStyle.margin }]}>
@@ -499,7 +557,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
           <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700', marginTop: 10 }}>Afspelen mislukt</Text>
           <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 15, textAlign: 'center', marginTop: 6 }}>{errorText}</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-            <Pressable onPress={() => restart(0)} style={[styles.pill, { backgroundColor: '#fff' }]}><Text style={{ color: '#000', fontWeight: '700' }}>Opnieuw</Text></Pressable>
+            <Pressable onPress={() => { revivals.current = []; restart(0); }} style={[styles.pill, { backgroundColor: '#fff' }]}><Text style={{ color: '#000', fontWeight: '700' }}>Opnieuw</Text></Pressable>
             {casting ? <Pressable onPress={stopCast} style={[styles.pill, { backgroundColor: 'rgba(255,255,255,0.18)' }]}><Text style={{ color: '#fff', fontWeight: '700' }}>Op iPhone</Text></Pressable> : null}
             <Pressable onPress={leave} style={[styles.pill, { backgroundColor: 'rgba(255,255,255,0.18)' }]}><Text style={{ color: '#fff', fontWeight: '700' }}>Sluiten</Text></Pressable>
           </View>

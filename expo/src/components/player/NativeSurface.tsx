@@ -3,7 +3,7 @@ import AsyncStorage from '@/lib/store';
 import { type ComponentType, type Ref, useEffect, useImperativeHandle, useRef } from 'react';
 import { StyleSheet, type ViewProps } from 'react-native';
 import type { Aspect } from '@/lib/playerSession';
-import { getPrefs } from '@/lib/prefs';
+import { getPrefs, languagePattern } from '@/lib/prefs';
 import type { EngineID, PlayerTrack, StreamInfo, SurfaceProps } from './types';
 
 type NativeEngine = Exclude<EngineID, 'apple'>;
@@ -38,7 +38,7 @@ interface NativeEvent {
 }
 type NativeViewProps = ViewProps & {
   ref?: Ref<NativeHandle>;
-  source: { engine: NativeEngine; url: string; startAt: number; title: string; subtitle: string; live: boolean; buffer: number; hardware: boolean; deinterlace: boolean; asyncDecode: boolean; rewind: number };
+  source: { engine: NativeEngine; url: string; startAt: number; title: string; subtitle: string; live: boolean; buffer: number; hardware: boolean; deinterlace: boolean; asyncDecode: boolean; rewind: number; /** Taal van het geluid: de speler kiest die dan meteen, in plaats van later opnieuw te laden */ audioLang: string; audioPattern: string };
   aspect: Aspect;
   onEngineEvent(e: { nativeEvent: NativeEvent }): void;
 };
@@ -62,7 +62,7 @@ export function NativeSurface({ engine, ref, url, title, subtitle, live, startAt
   const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => { AsyncStorage.setItem(TRIAL, engine).catch(() => {}); return () => { clearTimeout(calm.current); endTrial(); }; }, [engine]);
   // Zelfde object houden, anders laadt de speler de film opnieuw
-  const source = useRef({ engine, url, startAt, title, subtitle: subtitle ?? '', live, buffer: prefs.buffer, hardware: prefs.hardware, deinterlace: prefs.deinterlace, asyncDecode: getPrefs().asyncDecode, rewind: getPrefs().liveRewind ? getPrefs().liveWindow * 60 : 0 }).current;
+  const source = useRef({ engine, url, startAt, title, subtitle: subtitle ?? '', live, buffer: prefs.buffer, hardware: prefs.hardware, deinterlace: prefs.deinterlace, asyncDecode: getPrefs().asyncDecode, rewind: getPrefs().liveRewind ? getPrefs().liveWindow * 60 : 0, audioLang: getPrefs().audioLang, audioPattern: languagePattern(getPrefs().audioLang) }).current;
   if (!NativeView) return null;
   return (
     <NativeView ref={view} style={StyleSheet.absoluteFill} source={source} aspect={aspect} onEngineEvent={({ nativeEvent: e }) => {

@@ -9,6 +9,10 @@ on:
       run:
         description: Nummer van een eerdere bouw; die app wordt dan alleen opnieuw klaargezet
         required: false
+      test:
+        description: Alleen de spelers controleren; er wordt geen app gebouwd of klaargezet
+        type: boolean
+        default: false
   # Alleen op verzoek van de gebruiker: een nieuw nummer in flarestore.txt start de bouw, een gewone push niet
   push:
     branches: [engines]
@@ -80,7 +84,7 @@ jobs:
     name: App bouwen
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
-    if: ${{ !inputs.run }}
+    if: ${{ !inputs.run && !inputs.test }}
     strategy:
       fail-fast: false
       matrix:
@@ -183,7 +187,7 @@ jobs:
   klaarzetten:
     name: Klaarzetten
     needs: [app]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.test }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -26,6 +26,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.49.0', date: '2026-12-23', title: "Live TV recovers by itself",
+    intro: "Channels open with less waiting, and a channel that drops out comes back without you doing anything.",
+    added: [
+      { title: "Automatic reconnect", text: "If a channel drops out or freezes, Watchtivo now reconnects by itself. It tries up to four times, with a little more time between each attempt. Only if that does not help do you see a message with a button to try again. This only applies to live TV." },
+    ],
+    improved: [
+      { title: "Faster channel opening", text: "Opening a channel used to make the app sort all your folders and channels again before the picture could start. It now uses the list that is already there. You notice this most with a large playlist." },
+      { title: "Smoother zapping", text: "If you skip through several channels quickly, only the one you stop at is loaded. Before, every channel in between was opened too, which slowed things down and could make your provider refuse the connection." },
+      { title: "Lighter on your iPhone", text: "While you watch live TV the screen is updated less often in the background, which leaves more power for the picture itself." },
+    ],
+    fixed: [
+      { title: "Endless loading circle", text: "If a channel stopped responding without an error, the loading circle could keep spinning forever. The app now notices this and tries again." },
+      { title: "Channel refused right after switching", text: "Some providers allow one connection at a time and refused the new channel because the previous one was not closed yet. The app now waits a moment and tries again before showing an error." },
+    ],
+  },
+  {
     version: '1.48.2', date: '2026-12-23', title: "Folders open smoothly",
     intro: "Opening a folder on Films or Series is now one calm movement, and the panel with folders is narrower and closes by itself when you leave the page.",
     improved: [
