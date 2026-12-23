@@ -67,7 +67,7 @@ export function LiveHeader({ title, chevron, open, view, right, onMenu, onBack, 
   const pill = useRef<any>(null);
   const openViews = () => pill.current?.measureInWindow((x: number, y: number, width: number, height: number) => onView?.({ x, y, width, height }));
   return (
-    <View style={{ paddingTop: insets.top, paddingHorizontal: Theme.pad, height: insets.top + 54 }}>
+    <View style={{ paddingTop: insets.top + 5, paddingHorizontal: Theme.pad, height: insets.top + 58 }}>
       <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {/* Even breed als de knoppen rechts, zodat de titel echt in het midden staat */}
         <View style={{ width: 90 }}>
@@ -77,7 +77,8 @@ export function LiveHeader({ title, chevron, open, view, right, onMenu, onBack, 
             <View style={{ alignSelf: 'flex-start' }}><RoundButton label="Terug" onPress={onBack}><Ionicons name="chevron-back" size={25} color="#fff" style={{ marginLeft: -3 }} /></RoundButton></View>
           ) : null}
         </View>
-        <View style={{ flex: 1, alignItems: 'center' }}>
+        {/* Met de mappen open geen titel, net als bij Films en Series */}
+        <View style={{ flex: 1, alignItems: 'center', opacity: open ? 0 : 1 }} pointerEvents={open ? 'none' : 'auto'} accessibilityElementsHidden={open}>
           <Pressable disabled={!onTitle} hitSlop={12} accessibilityRole={onTitle ? 'button' : 'header'} accessibilityLabel={onTitle ? `${title}, ${onBack ? 'terug' : 'mappen'}` : title} onPress={onTitle}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.6 : 1, maxWidth: '100%' })}>
             <Text numberOfLines={1} style={{ color: '#fff', fontSize: 20, fontWeight: '600', flexShrink: 1 }}>{title}</Text>
@@ -168,7 +169,7 @@ function Bar({ value, height }: { value: number; height: number }) {
 export const LIST_ROW = 90;
 
 /** Zender in de lijst: het programma van nu groot, met daaronder zender, tijd en hoever het is. */
-export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now, compact }: { channel: Channel; programme?: Programme; now: number; /** Smal naast de mappen: zonder tijd */ compact?: boolean }) {
+export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now }: { channel: Channel; programme?: Programme; now: number }) {
   const hold = useHoldFavorite(channel.id);
   const { hideChannelNames } = usePrefs();
   const nameless = hideChannelNames && !!channel.logoURL;
@@ -182,7 +183,7 @@ export const ChannelListRow = memo(function ChannelListRow({ channel, programme,
             <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18.5, lineHeight: 24, fontWeight: '600' }}>{programme.title}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               {nameless ? null : <ChannelName channel={channel} size={15} line={20} dim style={{ flexShrink: 1 }} />}
-              {compact && !nameless ? null : <Text numberOfLines={1} style={styles.time}>{timeRange(programme)}</Text>}
+              <Text numberOfLines={1} style={styles.time}>{timeRange(programme)}</Text>
             </View>
             <View style={{ marginTop: 6 }}><Bar value={elapsed(programme, now)} height={3} /></View>
           </>

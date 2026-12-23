@@ -244,8 +244,8 @@ export function openDetail(item: PosterItem | { subject: PosterItem['subject'] }
   router.push({ pathname: '/detail', params: { key: stash(item.subject), ...fullParam() } });
 }
 
-export function openList(title: string, items: PosterItem[], hideHeart = false) {
-  router.push({ pathname: '/list', params: { title, key: stash(items), ...(hideHeart ? { hideHeart: '1' } : {}), ...fullParam() } });
+export function openList(title: string, items: PosterItem[], hideHeart = false, /** Vanuit de balk met mappen: laten overvloeien */ flow = false) {
+  router.push({ pathname: '/list', params: { title, key: stash(items), ...(hideHeart ? { hideHeart: '1' } : {}), ...(flow ? { flow: '1' } : {}), ...fullParam() } });
 }
 
 export const PosterCard = memo(function PosterCard({ item, width = Theme.posterWidth, dimsUnavailable = false, hideHeart = false }: { item: PosterItem; width?: number; dimsUnavailable?: boolean; /** In Favorieten is een hartje overbodig */ hideHeart?: boolean }) {

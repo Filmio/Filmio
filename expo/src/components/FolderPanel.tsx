@@ -1,12 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, type GestureResponderEvent, Pressable, StyleSheet, View } from 'react-native';
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, FlatList, type GestureResponderEvent, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { askFolderName, FOLDER_MENU } from '@/components/folderMenu';
 import { reduceMotion } from '@/components/motion';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
 import { Glass, GlassMenu, type MenuAnchor } from '@/components/ui';
+import { useTabPlace } from '@/lib/activeTab';
 import { type MediaFolder, type MediaGroup, renameFolder, setFolderHidden } from '@/lib/live';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -19,16 +21,58 @@ type Item =
 /** Vaste hoogtes, zodat de lijst meteen bij de geopende map kan beginnen */
 const HEIGHT = { fixed: 52, folder: 68, line: 17, title: 50 } as const;
 
-/** De drie streepjes linksboven; wit zolang de mappen open zijn. */
+/** Doorzichtig glas voor de gekozen map en de geopende knop */
+const PLATE = { backgroundColor: 'rgba(255,255,255,0.17)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.32)' } as const;
+
+/** De drie streepjes linksboven; met een glazen vlak zolang de mappen open zijn. */
 export function FolderButton({ open, onPress }: { open: boolean; onPress(): void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={open ? 'Mappen sluiten' : 'Mappen openen'} accessibilityState={{ expanded: open }} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
       <Glass style={{ width: 46, height: 44, padding: open ? 4 : 0 }}>
-        <View style={{ flex: 1, alignSelf: 'stretch', borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: open ? '#fff' : 'transparent' }}>
-          <Ionicons name="menu" size={26} color={open ? '#111' : '#fff'} />
+        <View style={[{ flex: 1, alignSelf: 'stretch', borderRadius: 18, alignItems: 'center', justifyContent: 'center' }, open ? PLATE : null]}>
+          <Ionicons name="menu" size={26} color="#fff" />
         </View>
       </Glass>
     </Pressable>
+  );
+}
+
+/** Breedte van de balk; ernaast blijft een strook van de pagina te zien */
+export const panelWidth = (screen: number) => Math.min(250, screen - 90);
+/** Zo lang is je keuze te zien voordat de balk dichtschuift */
+export const PICK_DELAY = 150;
+
+/** De telefoon beweegt de balk zelf; de app hoeft ondertussen niets uit te rekenen. */
+export function slidePanel(progress: Animated.Value, open: boolean) {
+  Animated.timing(progress, { toValue: open ? 1 : 0, duration: reduceMotion() ? 0 : open ? 340 : 300, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start();
+}
+
+/** Ga je naar een andere pagina of een ander tabblad, dan is de balk bij terugkomst weer dicht. */
+export function useClosedAfterLeaving(tab: string, open: boolean, progress: Animated.Value, setOpen: (open: boolean) => void, elsewhere = false) {
+  const place = useTabPlace(tab);
+  const where = place === 'here' && elsewhere ? 'covered' : place;
+  useEffect(() => {
+    if (!open || where === 'here') return;
+    const reset = () => { progress.setValue(0); setOpen(false); };
+    if (where === 'away') return reset();
+    // Pas als de nieuwe pagina er helemaal overheen ligt, zodat je de balk niet ziet verspringen
+    const timer = setTimeout(reset, 700);
+    return () => clearTimeout(timer);
+  }, [open, where, progress, setOpen]);
+}
+
+/** Schuift de balk van links in beeld; tikken naast de balk sluit hem. Films, Series en Live gebruiken allemaal deze. */
+export function SlidingPanel({ open, width, progress, onClose, children }: { open: boolean; width: number; progress: Animated.Value; onClose(): void; children: ReactNode }) {
+  const top = useSafeAreaInsets().top + 58;
+  const translateX = useMemo(() => progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }), [progress, width]);
+  return (
+    <>
+      {open ? <Pressable style={[StyleSheet.absoluteFill, { left: width }]} onPress={onClose} accessibilityLabel="Mappen sluiten" /> : null}
+      <Animated.View pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+        style={{ position: 'absolute', top, bottom: 0, left: 0, width, transform: [{ translateX }] }}>
+        {children}
+      </Animated.View>
+    </>
   );
 }
 
@@ -107,7 +151,7 @@ const PanelRow = memo(function PanelRow({ id, name, icon, count, height, selecte
   id: string; name: string; icon?: IconName; count?: string; height: number; selected: boolean; onSelect(id: string): void;
   folder?: MediaFolder; onHold?(folder: MediaFolder, e: GestureResponderEvent): void;
 }) {
-  // De geopende map komt als wit vlak op
+  // De geopende map komt als glazen vlak op
   const pop = useRef(new Animated.Value(selected ? 1 : 0)).current;
   useEffect(() => {
     if (selected) Animated.spring(pop, { toValue: 1, speed: 20, bounciness: reduceMotion() ? 0 : 9, useNativeDriver: true }).start();
@@ -115,17 +159,17 @@ const PanelRow = memo(function PanelRow({ id, name, icon, count, height, selecte
   }, [selected, pop]);
   const scale = useMemo(() => pop.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] }), [pop]);
   const opacity = useMemo(() => pop.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), [pop]);
-  const color = selected ? '#111' : 'rgba(255,255,255,0.78)';
+  const color = selected ? '#fff' : 'rgba(255,255,255,0.78)';
   return (
     <Pressable onPress={() => onSelect(id)} onLongPress={folder && onHold ? (e) => onHold(folder, e) : undefined} delayLongPress={350}
       accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={count === undefined ? name : `${name}, ${count}`} accessibilityHint={folder ? 'Houd ingedrukt om te bewerken' : undefined}
       style={({ pressed }) => ({ height, paddingVertical: 3, paddingHorizontal: 7, opacity: pressed && !selected ? 0.55 : 1 })}>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 3, bottom: 3, left: 7, right: 7, borderRadius: 16, backgroundColor: '#fff', opacity, transform: [{ scale }] }} />
+      <Animated.View pointerEvents="none" style={[PLATE, { position: 'absolute', top: 3, bottom: 3, left: 7, right: 7, borderRadius: 16, opacity, transform: [{ scale }] }]} />
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 9 }}>
         {icon ? <Ionicons name={icon} size={19} color={color} /> : null}
         <View style={{ flex: 1 }}>
           <Text numberOfLines={2} style={{ color, fontSize: 17, lineHeight: 20, fontWeight: selected ? '700' : '500' }}>{name}</Text>
-          {count === undefined ? null : <Text numberOfLines={1} style={{ color: selected ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.48)', fontSize: 13.5, lineHeight: 17 }}>{count}</Text>}
+          {count === undefined ? null : <Text numberOfLines={1} style={{ color: selected ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.48)', fontSize: 13.5, lineHeight: 17 }}>{count}</Text>}
         </View>
       </View>
     </Pressable>

@@ -26,6 +26,56 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.49.0', date: '2026-12-23', title: "Live TV recovers by itself",
+    intro: "Channels open with less waiting, and a channel that drops out comes back without you doing anything.",
+    added: [
+      { title: "Automatic reconnect", text: "If a channel drops out or freezes, Watchtivo now reconnects by itself. It tries up to four times, with a little more time between each attempt. Only if that does not help do you see a message with a button to try again. This only applies to live TV." },
+    ],
+    improved: [
+      { title: "Faster channel opening", text: "Opening a channel used to make the app sort all your folders and channels again before the picture could start. It now uses the list that is already there. You notice this most with a large playlist." },
+      { title: "Smoother zapping", text: "If you skip through several channels quickly, only the one you stop at is loaded. Before, every channel in between was opened too, which slowed things down and could make your provider refuse the connection." },
+      { title: "Lighter on your iPhone", text: "While you watch live TV the screen is updated less often in the background, which leaves more power for the picture itself." },
+    ],
+    fixed: [
+      { title: "Endless loading circle", text: "If a channel stopped responding without an error, the loading circle could keep spinning forever. The app now notices this and tries again." },
+      { title: "Channel refused right after switching", text: "Some providers allow one connection at a time and refused the new channel because the previous one was not closed yet. The app now waits a moment and tries again before showing an error." },
+    ],
+  },
+  {
+    version: '1.48.2', date: '2026-12-23', title: "Folders open smoothly",
+    intro: "Opening a folder on Films or Series is now one calm movement, and the panel with folders is narrower and closes by itself when you leave the page.",
+    improved: [
+      { title: "A new animation when you open a folder", text: "Choose a folder in the panel on Films or Series and the page now blends in over it, after which the posters glide up row by row. The same goes for All films, All series, Continue watching, Trending and Favorites in that panel. Going back blends out just as calmly, and swiping back from the left edge still works." },
+      { title: "A narrower panel", text: "The panel with folders on Films, Series and Live takes up less of the screen, so you see more of the page next to it." },
+      { title: "The panel closes by itself", text: "If you leave the panel open and go to another page or another tab, it is closed again when you come back. This works on Films, Series and Live." },
+    ],
+    fixed: [
+      { title: "Opening a folder no longer stutters", text: "The panel used to slide shut to the left while the new page came in from the right, and at that same moment all titles were being looked up. That made the movement stutter, most of all with large folders. The page now opens first and the titles follow right after." },
+    ],
+  },
+  {
+    version: '1.48.1', date: '2026-12-23', title: "Glass instead of white",
+    intro: "The chosen folder in the panel on Live, Films and Series now has a calm glass look.",
+    improved: [
+      { title: "A softer look for the chosen folder", text: "The folder you have open used to be marked with a bright white block. It is now a see-through glass block with a thin edge and white letters, so the background shines through and it matches the other buttons in the app. The button with the three lines looks the same while the panel is open." },
+    ],
+  },
+  {
+    version: '1.48.0', date: '2026-12-23', title: "All channels in one place",
+    intro: "Live now has an overview with every channel you have, just like All films and All series.",
+    added: [
+      { title: "All channels on Live", text: "Open the panel on Live with the three lines at the top left and choose \"Alle zenders\" at the top. You then see the channels from all your folders together, as a list, as a grid or in the TV guide. Channels in folders you have hidden are left out, and a channel that is in several folders appears once. If you sort channels by name or number, that order applies to the whole overview. Going to the previous or next channel while watching follows the same order." },
+    ],
+  },
+  {
+    version: '1.47.2', date: '2026-12-23', title: "Live has the same panel as Films",
+    intro: "The panel with folders on Live now looks and moves exactly like the one on Films and Series.",
+    improved: [
+      { title: "One panel for Films, Series and Live", text: "Tap the three lines at the top left of Live and the same wide panel slides in, with your live TV folders in it. The channels move aside in one piece and are no longer squeezed next to the folders. Your choice pops up in white, after which the panel closes by itself. You can also close it by tapping next to it." },
+      { title: "Live opens with your channels", text: "Live now starts with the channels of the folder you used last, across the full width of the screen. The folders appear when you ask for them." },
+    ],
+  },
+  {
     version: '1.47.1', date: '2026-12-23', title: "The same folder panel everywhere",
     intro: "Films and Series now have the same folder panel as Live. On Live the folders close by themselves and all text is larger.",
     improved: [

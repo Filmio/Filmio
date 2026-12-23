@@ -13,6 +13,8 @@ import { keepUpright } from '@/lib/orientation';
 import { usePref } from '@/lib/prefs';
 import { AppProviders, useLibrary, useUserData, useWhoDone } from '@/state/AppState';
 
+const FLOW = { animation: 'fade', animationDuration: 340 } as const;
+
 export default function RootLayout() {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(Theme.background).catch(() => {});
@@ -35,11 +37,12 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="detail" />
-        <Stack.Screen name="browse" />
+        {/* Vanuit de balk met mappen: rustig in elkaar overvloeien. Schuiven botst met de balk, die de andere kant op beweegt */}
+        <Stack.Screen name="browse" options={FLOW} />
         <Stack.Screen name="edit-content" />
         <Stack.Screen name="settings-page" />
         <Stack.Screen name="edit-layout" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="list" />
+        <Stack.Screen name="list" options={({ route }) => ((route.params as { flow?: string } | undefined)?.flow ? FLOW : {})} />
         <Stack.Screen name="provider" />
         {/* Geen fullScreenModal: die blijft op iOS soms na het sluiten als leeg scherm over de app hangen */}
         <Stack.Screen name="search" options={{ animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />

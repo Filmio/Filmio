@@ -155,6 +155,7 @@ export function favoriteChannels(groups: LiveGroup[], favorites: ReadonlySet<str
 }
 
 function buildGroups(snapshot: LibrarySnapshot, playlists: Playlist[], s: Pick<LiveState, 'folders' | 'order'>): LiveGroup[] {
+  if (!playlists.length) return [];
   const byCategory = new Map<string, Channel[]>();
   const live = new Map(snapshot.categories.filter((c) => c.kind === 'live').map((c) => [c.id, c]));
   for (const c of snapshot.channels) {
@@ -184,15 +185,26 @@ function buildGroups(snapshot: LibrarySnapshot, playlists: Playlist[], s: Pick<L
   return groups;
 }
 
+/** Laatste uitkomst: Live en de speler vragen precies hetzelfde. Zo hoeft een zender openen niet te wachten op het uitzoeken van alle mappen. */
+let made: { from: unknown[]; groups: LiveGroup[] } | undefined;
 export function useLiveGroups(snapshot: LibrarySnapshot, playlists: Playlist[]): LiveGroup[] {
   const { folders, order } = useLiveState();
   const sort = usePref('channelFolderSort');
   const channelSort = usePref('channelSort');
-  return useMemo(() => buildGroups(snapshot, playlists, { folders, order }).map((g) => ({ ...g, folders: sortFolders(g.folders, sort).map((f) => ({ ...f, channels: sortChannels(f.channels, channelSort) })) })), [snapshot, playlists, folders, order, sort, channelSort]);
+  return useMemo(() => {
+    const from = [snapshot, playlists, folders, order, sort, channelSort];
+    if (made && made.from.every((x, i) => x === from[i])) return made.groups;
+    const groups = buildGroups(snapshot, playlists, { folders, order }).map((g) => ({ ...g, folders: sortFolders(g.folders, sort).map((f) => ({ ...f, channels: sortChannels(f.channels, channelSort) })) }));
+    if (playlists.length) made = { from, groups };
+    return groups;
+  }, [snapshot, playlists, folders, order, sort, channelSort]);
 }
 
 /** Alle zenders uit mappen die niet verborgen zijn. */
 export const visibleChannels = (groups: LiveGroup[]) => [...new Set(groups.flatMap((g) => g.folders.filter((f) => !f.hidden).flatMap((f) => f.channels)))];
+
+/** Voor 'Alle zenders': als één lijst in de gekozen volgorde, dus niet per map. */
+export const allChannels = (groups: LiveGroup[], sort: Prefs['channelSort']) => sortChannels(visibleChannels(groups), sort);
 
 export function recentlyWatched(channels: Channel[], recent: string[]): Channel[] {
   const byKey = new Map(channels.map((c) => [c.key, c]));

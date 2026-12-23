@@ -25,3 +25,5 @@ export const useTabActive = (tab: string) => useSyncExternalStore(subscribeTab, 
 export const useTabsOnTop = () => useSyncExternalStore(subscribeTab, () => !!active && !covered);
 /** Is dit tabblad gekozen én echt te zien? */
 export const useTabVisible = (tab: string) => useSyncExternalStore(subscribeTab, () => active === tab && !covered);
+/** Ben je op dit tabblad, ligt er een pagina overheen, of zit je op een ander tabblad? */
+export const useTabPlace = (tab: string) => useSyncExternalStore(subscribeTab, () => (!active || (active === tab && !covered) ? 'here' : active === tab ? 'covered' : 'away'));

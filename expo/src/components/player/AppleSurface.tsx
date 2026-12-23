@@ -15,7 +15,8 @@ export function AppleSurface({ ref, url, title, subtitle, artwork, live, startAt
   const didSeek = useRef(false);
   const [player] = useState(() => {
     const p = createVideoPlayer({ uri: url, metadata: { title, artist: subtitle, artwork } });
-    p.timeUpdateEventInterval = 0.25;
+    // Alleen de tijdbalk van films en series heeft de tijd vaker nodig
+    p.timeUpdateEventInterval = live ? 1 : 0.25;
     p.staysActiveInBackground = true;
     p.showNowPlayingNotification = true;
     p.play();
