@@ -87,8 +87,8 @@ export function ReplaySheet({ channel, programme, now, onClose }: { channel: Cha
               <LinearGradient colors={hue === null ? ['#4a5152', '#23292a'] : [`hsl(${hue}, 38%, 38%)`, '#23292a']} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', paddingBottom: 24 }]}>
                 {image ? null : <ChannelLogo url={channel.logoURL} name={channel.name} width={132} height={78} />}
               </LinearGradient>
-              {image ? <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} onError={() => setImage(undefined)} /> : null}
-              <LinearGradient pointerEvents="none" colors={['rgba(35,41,42,0)', '#23292a']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
+              {image ? <Image source={image} style={[StyleSheet.absoluteFill, { bottom: 3 }]} contentFit="cover" transition={300} onError={() => setImage(undefined)} /> : null}
+              <LinearGradient pointerEvents="none" colors={['rgba(35,41,42,0)', '#23292a', '#23292a']} locations={[0.35, 0.97, 1]} style={StyleSheet.absoluteFill} />
               <Pressable onPress={() => close()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Sluiten" style={{ position: 'absolute', right: 14, top: 14 }}>
                 <Glass style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={22} color="#fff" /></Glass>
               </Pressable>

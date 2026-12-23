@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.51.1', date: '2026-12-23', title: "Smoother picture in the watch-back window",
+    intro: "A small correction to the window for watching back a programme.",
+    fixed: [
+      { title: "Thin line under the picture", text: "In the window that opens when you tap a programme with a clock in the TV guide, a thin line could be seen where the picture ends. The picture now fades out evenly." },
+    ],
+  },
+  {
     version: '1.51.0', date: '2026-12-23', title: "Watch back from the TV guide",
     intro: "The big TV guide on Live now shows which programmes you can still watch, and lets you start them right there.",
     added: [
