@@ -4,7 +4,11 @@ run-name: ${{ github.event.head_commit.message || 'Nieuwe versie voor FlareStore
 # Bouwt de losse Watchtivo-app voor iPhone, met beide spelers en Chromecast erin. Zonder handtekening van Apple:
 # de app moet nog ondertekend worden voordat je hem kunt installeren.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Nummer van een eerdere bouw; die app wordt dan alleen opnieuw klaargezet
+        required: false
   # Alleen op verzoek van de gebruiker: een nieuw nummer in flarestore.txt start de bouw, een gewone push niet
   push:
     branches: [engines]
@@ -26,7 +30,7 @@ jobs:
   spelers:
     name: Spelers controleren
     # Allebei geslaagd op 22 december; alleen nog draaien als je de test zelf start
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !inputs.run
     runs-on: macos-26-intel
     timeout-minutes: 45
     strategy:
@@ -76,9 +80,7 @@ jobs:
     name: App bouwen
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
-    # Nodig om de app als release klaar te zetten en flarestore.json bij te werken
-    permissions:
-      contents: write
+    if: ${{ !inputs.run }}
     strategy:
       fail-fast: false
       matrix:
@@ -150,25 +152,6 @@ jobs:
           name: Watchtivo-${{ matrix.sdk }}-${{ matrix.nr }}
           path: /tmp/uit/*.ipa
           retention-days: 30
-      - name: Klaarzetten voor FlareStore
-        if: matrix.sdk == 'iphoneos'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 .github/flarestore.py /tmp/uit/Watchtivo-iphoneos.ipa /tmp/dd/Build/Products/Release-iphoneos/Watchtivo.app/Info.plist > /tmp/flarestore.json
-          V=$(python3 -c "import json; print(json.load(open('/tmp/flarestore.json'))['apps'][0]['versions'][0]['version'])")
-          cp /tmp/uit/Watchtivo-iphoneos.ipa /tmp/Watchtivo.ipa
-          gh release view "v$V" > /dev/null 2>&1 || gh release create "v$V" --target "$GITHUB_SHA" --title "Watchtivo $V" --notes "Zelf te ondertekenen, bijvoorbeeld met FlareStore."
-          gh release upload "v$V" /tmp/Watchtivo.ipa --clobber
-          OLD=$(gh api "repos/$GITHUB_REPOSITORY/contents/flarestore.json?ref=main" -q .sha 2>/dev/null || true)
-          python3 - "$V" "$OLD" > /tmp/put.json <<'EOF'
-          import base64, json, sys
-          who = {"name": "Watchtivo", "email": "Watchtivo@users.noreply.github.com"}
-          body = {"message": f"FlareStore: Watchtivo {sys.argv[1]}", "branch": "main", "author": who, "committer": who, "content": base64.b64encode(open("/tmp/flarestore.json", "rb").read()).decode()}
-          if len(sys.argv[2]) == 40: body["sha"] = sys.argv[2]
-          print(json.dumps(body))
-          EOF
-          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/flarestore.json" --input /tmp/put.json -q .commit.sha
       - name: Starten in de simulator
         if: matrix.sdk == 'iphonesimulator'
         working-directory: expo/ios
@@ -195,3 +178,43 @@ jobs:
         with:
           name: beeld
           path: /tmp/beeld
+
+  # Los van het bouwen: gaat hier iets mis, dan hoeft de app niet opnieuw gebouwd te worden
+  klaarzetten:
+    name: Klaarzetten
+    needs: [app]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Watchtivo-iphoneos-*
+          path: /tmp/uit
+          run-id: ${{ inputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Klaarzetten voor FlareStore
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Eén geslaagde bouw is genoeg
+          IPA=$(find /tmp/uit -name '*.ipa' | sort | tail -1)
+          [ -n "$IPA" ] || { echo "::error::Er is geen gebouwde app"; exit 1; }
+          unzip -p "$IPA" 'Payload/Watchtivo.app/Info.plist' > /tmp/Info.plist
+          python3 .github/flarestore.py "$IPA" /tmp/Info.plist > /tmp/flarestore.json
+          V=$(python3 -c "import json; print(json.load(open('/tmp/flarestore.json'))['apps'][0]['versions'][0]['version'])")
+          cp "$IPA" /tmp/Watchtivo.ipa
+          gh release view "v$V" > /dev/null 2>&1 || gh release create "v$V" --target main --title "Watchtivo $V" --notes "Zelf te ondertekenen, bijvoorbeeld met FlareStore."
+          gh release upload "v$V" /tmp/Watchtivo.ipa --clobber
+          OLD=$(gh api "repos/$GITHUB_REPOSITORY/contents/flarestore.json?ref=main" -q .sha 2>/dev/null || true)
+          python3 - "$V" "$OLD" > /tmp/put.json <<'EOF'
+          import base64, json, sys
+          who = {"name": "Watchtivo", "email": "Watchtivo@users.noreply.github.com"}
+          body = {"message": f"FlareStore: Watchtivo {sys.argv[1]}", "branch": "main", "author": who, "committer": who, "content": base64.b64encode(open("/tmp/flarestore.json", "rb").read()).decode()}
+          if len(sys.argv[2]) == 40: body["sha"] = sys.argv[2]
+          print(json.dumps(body))
+          EOF
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/flarestore.json" --input /tmp/put.json -q .commit.sha
