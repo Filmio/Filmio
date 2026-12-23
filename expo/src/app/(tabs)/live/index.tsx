@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Pressable, useWindowDimensions, View } from 'react-native';
-import { FolderPanel, type PanelButton, panelWidth, PICK_DELAY, slidePanel, SlidingPanel } from '@/components/FolderPanel';
+import { FolderPanel, type PanelButton, panelWidth, PICK_DELAY, slidePanel, SlidingPanel, useClosedAfterLeaving } from '@/components/FolderPanel';
 import { Guide } from '@/components/live/Guide';
 import { ChannelGridCard, ChannelListRow, GRID_GAP, LIST_ROW, LiveEmpty, LiveHeader, LiveScreen, useNow, ViewIcon } from '@/components/live/parts';
 import { ReorderFolders } from '@/components/live/ReorderFolders';
@@ -70,6 +70,7 @@ export default function LiveHome() {
   const [open, setOpen] = useState(false);
   const show = useCallback((next: boolean) => { slidePanel(slide, next); setOpen(next); }, [slide]);
   const close = useCallback(() => show(false), [show]);
+  useClosedAfterLeaving('live', open, slide, setOpen, !focused);
   /** De tv-gids gaat terug naar de weergave waar je vandaan kwam */
   const before = useRef<LiveView>('list');
   useEffect(() => { if (view !== 'guide') before.current = view; }, [view]);

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, useWindowDimensions, View } from 'react-native';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, FlatList, Pressable, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PosterItem } from '@/lib/types';
@@ -8,6 +8,7 @@ import { type Prefs, usePrefs } from '@/lib/prefs';
 import { sortTitles } from '@/lib/sortTitles';
 import { posterFromMovie, posterFromSeries } from '@/lib/utils';
 import { useLibrary, useUserData } from '@/state/AppState';
+import { reduceMotion } from './motion';
 import { Theme } from './theme';
 import { AmbientBackground, CategoryChips, FAVORITES_ID, PageHeader, PosterCard, ScreenHeader } from './ui';
 
@@ -23,10 +24,26 @@ export function useGridColumns() {
   return { columns, itemWidth };
 }
 
+/** Poster die bij het openen van de pagina zacht omhoog komt; elke rij iets later dan de vorige. Bij scrollen staat alles meteen stil. */
+function Arrive({ row, until, children }: { row: number; until: { current: number }; children: ReactNode }) {
+  const [moves] = useState(() => row < 7 && Date.now() < until.current);
+  const v = useRef(new Animated.Value(moves ? 0 : 1)).current;
+  useEffect(() => {
+    if (moves) Animated.timing(v, { toValue: 1, duration: 480, delay: row * 55, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [moves, row, v]);
+  const calm = reduceMotion();
+  const translateY = useMemo(() => v.interpolate({ inputRange: [0, 1], outputRange: [calm ? 0 : 34, 0] }), [v, calm]);
+  const scale = useMemo(() => v.interpolate({ inputRange: [0, 1], outputRange: [calm ? 1 : 0.95, 1] }), [v, calm]);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY }, { scale }] }}>{children}</Animated.View>;
+}
+
 export function PosterGrid({ items, header, footer, dimsUnavailable, hideHeart }: {
   items: PosterItem[]; header?: React.ReactElement; footer?: React.ReactElement; dimsUnavailable?: boolean; hideHeart?: boolean;
 }) {
   const { columns, itemWidth } = useGridColumns();
+  // Telt vanaf het moment dat de eerste posters er zijn
+  const until = useRef(0);
+  if (!until.current && items.length) until.current = Date.now() + 900;
   return (
     <FlatList
       key={columns}
@@ -40,9 +57,11 @@ export function PosterGrid({ items, header, footer, dimsUnavailable, hideHeart }
       initialNumToRender={18}
       windowSize={7}
       removeClippedSubviews
-      renderItem={({ item }) => (
+      renderItem={({ item, index }) => (
         <View style={{ width: itemWidth, gap: 6 }}>
-          <PosterCard item={item} width={itemWidth} dimsUnavailable={dimsUnavailable} hideHeart={hideHeart} />
+          <Arrive row={Math.floor(index / columns)} until={until}>
+            <PosterCard item={item} width={itemWidth} dimsUnavailable={dimsUnavailable} hideHeart={hideHeart} />
+          </Arrive>
         </View>
       )}
     />
@@ -60,7 +79,15 @@ export function LibraryBrowser({ kind, initialCategory, embedded, folder }: { ki
   const [own, setSort] = useState<Sort>();
   const sort: Sort = own ?? (category === FAVORITES_ID ? FAV_SORT[prefs.titleFavSort] : prefs.titleSort);
 
+  // Eerst de pagina met de titel tonen, dan pas alle titels uitzoeken: zo opent ook een grote map meteen
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
   const items = useMemo(() => {
+    if (!ready) return [];
     const filterAndSort = <T extends { id: string; categoryID?: string; added?: number; rating?: number; year?: number; title: string }>(list: T[]) => {
       let out = list;
       if (category === FAVORITES_ID) out = out.filter((x) => favorites.has(x.id));
@@ -77,14 +104,14 @@ export function LibraryBrowser({ kind, initialCategory, embedded, folder }: { ki
     return kind === 'movie'
       ? filterAndSort(library.movies).map((m) => posterFromMovie(m))
       : filterAndSort(library.series).map((s) => posterFromSeries(s));
-  }, [kind, library.snapshot, category, sort, favorites, folder?.categoryIDs]);
+  }, [ready, kind, library.snapshot, category, sort, favorites, folder?.categoryIDs]);
 
   const header = (
     <View style={{ gap: 16, paddingBottom: 4 }}>
       {embedded ? <PageHeader title={folder?.name ?? (kind === 'movie' ? 'Alle films' : 'Alle series')} top={insets.top} /> : <ScreenHeader title={kind === 'movie' ? 'Films' : 'Series'} top={insets.top} />}
       {folder ? null : <CategoryChips categories={[]} selection={category} onSelect={(c) => { setSort(undefined); setCategory(c); }} />}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Theme.pad }}>
-        <Text style={{ color: Theme.secondaryText, fontSize: 14, fontWeight: '500' }}>{items.length === 1 ? '1 titel' : `${items.length} titels`}</Text>
+        <Text style={{ color: Theme.secondaryText, fontSize: 14, fontWeight: '500' }}>{!ready ? ' ' : items.length === 1 ? '1 titel' : `${items.length} titels`}</Text>
         <Pressable onPress={() => setSort(NEXT_SORT[sort])} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} hitSlop={8}>
           <Ionicons name="swap-vertical" size={16} color="#fff" />
           <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>{SORT_LABEL[sort]}</Text>
@@ -93,7 +120,7 @@ export function LibraryBrowser({ kind, initialCategory, embedded, folder }: { ki
     </View>
   );
 
-  const empty = library.isLoading ? (
+  const empty = !ready ? undefined : library.isLoading ? (
     <ActivityIndicator color="#fff" style={{ marginTop: 60 }} />
   ) : items.length ? undefined : (
     <View style={{ alignItems: 'center', gap: 8, marginTop: 50, paddingHorizontal: 32 }}>

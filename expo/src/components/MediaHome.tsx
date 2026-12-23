@@ -330,16 +330,16 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   const openFixedRef = useRef((_: FixedFolder) => {});
   openFixedRef.current = (id: FixedFolder) => {
     if (id === 'all') router.push({ pathname: '/browse', params: { kind: kind === 'series' ? 'series' : 'movie' } });
-    else if (id === 'trending') openList('Trending', trendingAll);
+    else if (id === 'trending') openList('Trending', trendingAll, false, true);
     else if (id === 'favorites') {
-      openList('Favorieten', allFavorites, true);
+      openList('Favorieten', allFavorites, true, true);
     } else {
       const items = continueWatching.flatMap((p) => {
         if (kind === 'movie') { const m = library.snapshot.movies.find((x) => x.id === p.id); return m ? [posterFromMovie(m)] : []; }
         const x = library.snapshot.series.find((s) => s.id === p.seriesID);
         return x ? [posterFromSeries(x)] : [];
       });
-      openList('Verder Kijken', items);
+      openList('Verder Kijken', items, false, true);
     }
   };
   const openFixed = useCallback((id: FixedFolder) => openFixedRef.current(id), []);

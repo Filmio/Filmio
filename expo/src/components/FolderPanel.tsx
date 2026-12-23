@@ -8,6 +8,7 @@ import { reduceMotion } from '@/components/motion';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
 import { Glass, GlassMenu, type MenuAnchor } from '@/components/ui';
+import { useTabPlace } from '@/lib/activeTab';
 import { type MediaFolder, type MediaGroup, renameFolder, setFolderHidden } from '@/lib/live';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -37,13 +38,27 @@ export function FolderButton({ open, onPress }: { open: boolean; onPress(): void
 }
 
 /** Breedte van de balk; ernaast blijft een strook van de pagina te zien */
-export const panelWidth = (screen: number) => Math.min(300, screen - 90);
+export const panelWidth = (screen: number) => Math.min(250, screen - 90);
 /** Zo lang is je keuze te zien voordat de balk dichtschuift */
 export const PICK_DELAY = 150;
 
 /** De telefoon beweegt de balk zelf; de app hoeft ondertussen niets uit te rekenen. */
 export function slidePanel(progress: Animated.Value, open: boolean) {
   Animated.timing(progress, { toValue: open ? 1 : 0, duration: reduceMotion() ? 0 : open ? 340 : 300, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start();
+}
+
+/** Ga je naar een andere pagina of een ander tabblad, dan is de balk bij terugkomst weer dicht. */
+export function useClosedAfterLeaving(tab: string, open: boolean, progress: Animated.Value, setOpen: (open: boolean) => void, elsewhere = false) {
+  const place = useTabPlace(tab);
+  const where = place === 'here' && elsewhere ? 'covered' : place;
+  useEffect(() => {
+    if (!open || where === 'here') return;
+    const reset = () => { progress.setValue(0); setOpen(false); };
+    if (where === 'away') return reset();
+    // Pas als de nieuwe pagina er helemaal overheen ligt, zodat je de balk niet ziet verspringen
+    const timer = setTimeout(reset, 700);
+    return () => clearTimeout(timer);
+  }, [open, where, progress, setOpen]);
 }
 
 /** Schuift de balk van links in beeld; tikken naast de balk sluit hem. Films, Series en Live gebruiken allemaal deze. */

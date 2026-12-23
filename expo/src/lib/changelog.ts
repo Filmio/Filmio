@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.48.2', date: '2026-12-23', title: "Folders open smoothly",
+    intro: "Opening a folder on Films or Series is now one calm movement, and the panel with folders is narrower and closes by itself when you leave the page.",
+    improved: [
+      { title: "A new animation when you open a folder", text: "Choose a folder in the panel on Films or Series and the page now blends in over it, after which the posters glide up row by row. The same goes for All films, All series, Continue watching, Trending and Favorites in that panel. Going back blends out just as calmly, and swiping back from the left edge still works." },
+      { title: "A narrower panel", text: "The panel with folders on Films, Series and Live takes up less of the screen, so you see more of the page next to it." },
+      { title: "The panel closes by itself", text: "If you leave the panel open and go to another page or another tab, it is closed again when you come back. This works on Films, Series and Live." },
+    ],
+    fixed: [
+      { title: "Opening a folder no longer stutters", text: "The panel used to slide shut to the left while the new page came in from the right, and at that same moment all titles were being looked up. That made the movement stutter, most of all with large folders. The page now opens first and the titles follow right after." },
+    ],
+  },
+  {
     version: '1.48.1', date: '2026-12-23', title: "Glass instead of white",
     intro: "The chosen folder in the panel on Live, Films and Series now has a calm glass look.",
     improved: [
