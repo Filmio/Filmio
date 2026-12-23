@@ -1,7 +1,7 @@
 import type { MediaCategory } from './types';
 
 /**
- * Namen uit de playlist netjes tonen (Instellingen → Uiterlijk → Zenderlabels en categorieën verbergen).
+ * Namen uit de playlist netjes tonen (Instellingen → Uiterlijk → Namen opschonen).
  * Zonder eigen keuzes verandert er niets. De oorspronkelijke naam blijft altijd bewaard in `raw`, want genres, bronnen en zoeken kijken daar ook naar.
  */
 

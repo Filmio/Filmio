@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.55.0', date: '2026-12-23', title: "Kijkstatus redesigned",
+    intro: "The page for linking your watch history now looks like the rest of the app, and one setting has a clearer name.",
+    added: [
+      { title: "Update straight from Kijkstatus", text: "If MDBList is linked, Settings, \"Kijkstatus\" now has the button \"Nu bijwerken\". It fetches your favorites, progress and watched titles right away, so you no longer need to open the MDBList page first. You also see when it was last updated." },
+    ],
+    improved: [
+      { title: "Kijkstatus in the style of the app", text: "The large coloured cards are gone. What you have linked is at the top, and below it are the services that are still to come: Trakt and Simkl. If nothing is linked yet, all services are together in one card. The MDBList page has the same calm look." },
+      { title: "New name: Namen opschonen", text: "In Settings, Appearance, \"Zenderlabels en categorieën verbergen\" is now called \"Namen opschonen\", because it works for the names of both channels and folders. It works the same and your choices are kept." },
+    ],
+  },
+  {
     version: '1.54.2', date: '2026-12-23', title: "Only useful suggestions",
     intro: "The page where you hide pieces of text from names no longer suggests loose symbols and icons.",
     improved: [
