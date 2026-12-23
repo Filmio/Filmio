@@ -4,7 +4,7 @@ import { setPlayerProfile } from '@/lib/playerSession';
 import { setSourceProfile } from '@/lib/sources';
 import { channelCleaner, cleanCategories } from '@/lib/cleanNames';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { type EPG, loadEPG } from '@/lib/epg';
+import { type EPG, loadEPG, tidy } from '@/lib/epg';
 import { loadM3U, XtreamClient } from '@/lib/playlist';
 import { setMdblistMetadataKey } from '@/lib/tmdb';
 import { deleteLayouts, setLayoutProfile, startLayouts } from '@/lib/layout';
@@ -317,7 +317,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       try {
         show(label, 0);
         const part = await Promise.race([
-          loadEPG(jobs[i].url, jobs[i].ids, jobs[i].replay, (f) => { if (active) show(label, f); }, (text) => { saveGuide(jobs[i].url, text); }),
+          loadEPG(jobs[i].url, jobs[i].ids, jobs[i].replay, (f) => { if (active) show(label, f); }, (text) => { if (active) saveGuide(jobs[i].url, text); }, () => active),
           new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 90_000)),
         ]);
         // Eerdere bronnen gaan voor; latere vullen alleen ontbrekende zenders aan
@@ -668,7 +668,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       const merge = (main: Programme[], extra: Programme[]) => {
         const first = main[0]?.start ?? Infinity;
         const last = main[main.length - 1]?.stop ?? Infinity;
-        return [...extra.filter((x) => x.stop <= first), ...main, ...extra.filter((x) => x.start >= last)];
+        return tidy([...extra.filter((x) => x.stop <= first), ...main, ...extra.filter((x) => x.start >= last)]);
       };
       // Een Xtream-server geeft de gids per zender, ook van eerdere dagen. Dat is veel sneller dan het hele gidsbestand doorzoeken
       const streamID = p.kind === 'xtream' ? channel.streamURL?.match(/\/(\d+)(?:\.\w+)?$/)?.[1] : undefined;

@@ -2,6 +2,7 @@ import { resolutionName } from './probeParse';
 import AsyncStorage from '@/lib/store';
 import type { AccountInfo, Channel, StreamTech, Episode, LibrarySnapshot, MediaCategory, MediaKind, Movie, PlaylistKind, Programme, Series } from './types';
 import { m3uCatchup } from './catchup';
+import { tidy } from './epg';
 import type { FailureCode } from './refreshErrors';
 import { cleanTitle, fetchWithTimeout, J, type Json, normalize } from './utils';
 
@@ -195,7 +196,7 @@ export class XtreamClient {
       const title = fromBase64(J.str(o?.title));
       if (start && stop > start && title) out.push({ start, stop, title, desc: fromBase64(J.str(o?.description))?.replace(/\s+/g, ' ') });
     }
-    return out.sort((a, b) => a.start - b.start).filter((p, i, all) => !i || p.start !== all[i - 1].start);
+    return tidy(out);
   }
 
   /** Technische gegevens van een film (get_vod_info). */

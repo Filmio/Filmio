@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.53.1', date: '2026-12-23', title: "TV guide loads quickly again",
+    intro: "Fixes for the TV guide: it loads fast again, responds to your taps and no longer shows programmes on top of each other.",
+    improved: [
+      { title: "Short programmes are readable", text: "A block in the TV guide that is too small for the full time now shows only the start time, instead of a cut-off text." },
+      { title: "You see that your tap worked", text: "When you tap a channel in the TV guide, the row dims briefly and you feel a short tick." },
+    ],
+    fixed: [
+      { title: "TV guide took very long to load", text: "Since version 1.51.0 the app searched the entire TV guide again for every programme if your provider does not send pictures along. With a large guide that could take minutes, and the app hardly responded to taps in the meantime. It now only looks within the programme itself, and pauses often enough so you can keep using the app while the guide loads." },
+      { title: "Texts on top of each other", text: "Some providers send two guides for the same channel with slightly different times. Both were shown in the same place. The app now makes one tidy guide out of them, in the big TV guide and in the guide of a single channel." },
+    ],
+  },
+  {
     version: '1.53.0', date: '2026-12-23', title: "A new look for the TV guide",
     intro: "The big TV guide on Live is more compact and shows with a red line exactly where you are in time.",
     added: [

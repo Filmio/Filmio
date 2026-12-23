@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system';
-import { BACK, type EPG } from './epg';
+import { BACK, type EPG, tidy } from './epg';
 import { APP_NAME, OLD_NAME } from './store';
 import type { HeroEntry, PosterItem } from './types';
 
@@ -68,7 +68,7 @@ export async function readEPG(profileID: string): Promise<EPG | undefined> {
   const out: EPG = {};
   for (const [id, list] of Object.entries(epg)) {
     const rest = list.filter((p) => p.stop > past);
-    if (rest.length) out[id] = rest;
+    if (rest.length) out[id] = tidy(rest);
   }
   return Object.keys(out).length ? out : undefined;
 }

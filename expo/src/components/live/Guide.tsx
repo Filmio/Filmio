@@ -63,7 +63,7 @@ export function Guide({ channels, epg, now }: { channels: Channel[]; epg: EPG; n
 
   const [replay, setReplay] = useState<Picked>();
   const [held, setHeld] = useState<Held>();
-  const onReplay = useCallback((channel: Channel, programme: Programme) => { Haptics.selectionAsync().catch(() => {}); setReplay({ channel, programme }); }, []);
+  const onReplay = useCallback((channel: Channel, programme: Programme) => setReplay({ channel, programme }), []);
   const onHold = useCallback((h: Held) => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); setHeld(h); }, []);
   const minute = Math.floor(now / 60_000) * 60_000;
   const renderItem = useCallback(({ item }: { item: Channel }) => (
@@ -155,13 +155,13 @@ const TimeBar = memo(function TimeBar({ origin, track, width, bucket, now, scrol
 });
 
 /** Titel en tijd in een blok; met een klokje als je het kunt terugkijken. */
-function Info({ programme: p, strong, back, tight }: { programme: Programme; /** Wat er nu is, staat vet */ strong: boolean; back: boolean; tight: boolean }) {
+function Info({ programme: p, strong, back, tight, short }: { /** Alleen de begintijd, als er te weinig ruimte is */ short?: boolean; programme: Programme; /** Wat er nu is, staat vet */ strong: boolean; back: boolean; tight: boolean }) {
   return (
     <>
       <Text numberOfLines={1} style={{ color: '#fff', fontSize: 15.5, lineHeight: 20, fontWeight: strong ? '700' : '500' }}>{p.title}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 3 : 4 }}>
         {back ? <MaterialCommunityIcons name="history" size={tight ? 13 : 15} color="#fff" /> : null}
-        <Text numberOfLines={1} style={[styles.small, { flexShrink: 1 }, back && { color: 'rgba(255,255,255,0.85)' }, back && tight && { fontSize: 12.5, letterSpacing: -0.2 }]}>{timeRange(p)}</Text>
+        <Text numberOfLines={1} style={[styles.small, { flexShrink: 1 }, back && { color: 'rgba(255,255,255,0.85)' }, back && tight && { fontSize: 12.5, letterSpacing: -0.2 }]}>{short ? clock(p.start) : timeRange(p)}</Text>
       </View>
     </>
   );
@@ -189,6 +189,7 @@ const GuideRow = memo(function GuideRow({ channel, programmes, now, origin, widt
     return e.nativeEvent.pageX < CLIP ? undefined : placed.find((b) => x >= b.left && x < b.left + b.width + 3);
   };
   const press = (e: GestureResponderEvent) => {
+    Haptics.selectionAsync().catch(() => {});
     const hit = under(e);
     if (hit && canReplay(channel, hit.p, now)) onReplay(channel, hit.p); else playChannel(channel);
   };
@@ -202,7 +203,7 @@ const GuideRow = memo(function GuideRow({ channel, programmes, now, origin, widt
   };
 
   return (
-    <Pressable ref={row} onPress={press} onLongPress={hold} delayLongPress={350} accessibilityLabel={`${channel.name} afspelen`} accessibilityHint="Houd ingedrukt voor meer keuzes" style={{ height: ROW, width: FIRST + track }}>
+    <Pressable ref={row} onPress={press} onLongPress={hold} delayLongPress={350} accessibilityLabel={`${channel.name} afspelen`} accessibilityHint="Houd ingedrukt voor meer keuzes" style={({ pressed }) => ({ height: ROW, width: FIRST + track, opacity: pressed ? 0.7 : 1 })}>
       <Animated.View pointerEvents="none" style={{ width, height: CELL, transform: [{ translateX: scrollX }] }}>
         <View style={{ position: 'absolute', left: CLIP, right: 0, height: CELL, overflow: 'hidden' }}>
           <Animated.View style={{ width: track, height: CELL, marginLeft: FIRST - CLIP, transform: [{ translateX: shift }] }}>
@@ -216,7 +217,7 @@ const GuideRow = memo(function GuideRow({ channel, programmes, now, origin, widt
                 <View key={`${p.start}-${left}`} style={[styles.block, { left, width: w, backgroundColor: current ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.08)', opacity: past ? (back ? 0.8 : 0.5) : 1 }]}>
                   {w > 30 ? (
                     <Animated.View style={[styles.text, { width: w - 14 }, sticky ? { transform: [{ translateX: scrollX.interpolate({ inputRange: [left, left + w - 120], outputRange: [0, w - 120], extrapolate: 'clamp' }) }] } : null]}>
-                      <Info programme={p} strong={current} back={back} tight={w <= 130} />
+                      <Info programme={p} strong={current} back={back} tight={w <= 130} short={w < (back ? 108 : 98)} />
                     </Animated.View>
                   ) : null}
                 </View>
