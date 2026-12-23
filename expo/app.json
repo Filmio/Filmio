@@ -22,6 +22,11 @@
         },
         "UIBackgroundModes": [
           "audio"
+        ],
+        "NSLocalNetworkUsageDescription": "Watchtivo zoekt op je wifi naar tv's met Chromecast.",
+        "NSBonjourServices": [
+          "_googlecast._tcp",
+          "_CC1AD845._googlecast._tcp"
         ]
       }
     },
@@ -46,7 +51,16 @@
           "supportsBackgroundPlayback": true
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "17.4"
+          }
+        }
+      ],
+      "./plugins/withWatchtivoEngines"
     ],
     "experiments": {
       "typedRoutes": false

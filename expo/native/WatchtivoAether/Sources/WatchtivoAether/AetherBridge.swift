@@ -1,0 +1,228 @@
+import AetherEngine
+import AVKit
+import Combine
+import UIKit
+
+/// Brug tussen de app en AetherEngine. De app vindt deze klasse op naam en praat via Objective-C,
+/// meldingen gaan terug via NotificationCenter ("WatchtivoEngineEvent").
+@objc(WatchtivoAetherBridge)
+@MainActor
+public final class AetherBridge: NSObject {
+    /// AetherEngine is gemaakt om één keer te bestaan en steeds opnieuw te laden.
+    private static var shared: AetherEngine?
+    /// Bij zappen start de nieuwe speler voordat de oude weg is: alleen de laatste mag de engine stoppen.
+    private static weak var owner: AetherBridge?
+
+    private var engine: AetherEngine?
+    private let surface = AetherPlayerView(frame: .zero)
+    private var subscriptions = Set<AnyCancellable>()
+    private var loadTask: Task<Void, Never>?
+    private var isLive = false
+    private var lastCue = ""
+    /// Klein venster buiten de app, alleen bij live tv
+    private var pip: AVPictureInPictureController?
+    private weak var pipLayer: AVPlayerLayer?
+
+    @objc public override init() { super.init() }
+
+    @objc(attach:options:)
+    public func attach(_ container: UIView, options: NSDictionary) {
+        guard let text = options["url"] as? String, let url = URL(string: text) else {
+            send(["type": "status", "status": "error", "message": "Het adres van de stream is ongeldig."])
+            return
+        }
+        surface.frame = container.bounds
+        surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(surface)
+        do {
+            let engine = try Self.shared ?? AetherEngine()
+            Self.shared = engine
+            Self.owner = self
+            self.engine = engine
+            engine.nativeAudioSessionActivationEnabled = true
+            engine.bind(view: surface)
+            isLive = options["live"] as? Bool ?? false
+            let start = options["startAt"] as? Double ?? 0
+            var load = LoadOptions()
+            load.isLive = isLive
+            // Terugspoelen bij live tv, zo ver als ingesteld
+            if isLive, let rewind = options["rewind"] as? Double, rewind > 0 { load.dvrWindowSeconds = rewind }
+            send(["type": "status", "status": "loading"])
+            loadTask = Task { [weak self] in
+                do {
+                    try await engine.load(url: url, startPosition: start > 5 && self?.isLive == false ? start : nil, options: load)
+                } catch is CancellationError {
+                    return
+                } catch {
+                    guard let self, Self.owner === self else { return }
+                    self.send(["type": "status", "status": "error", "message": error.localizedDescription])
+                }
+            }
+            observe(engine)
+        } catch {
+            send(["type": "status", "status": "error", "message": error.localizedDescription])
+        }
+    }
+
+    private func observe(_ engine: AetherEngine) {
+        // Waarden van de vorige zender overslaan: dropFirst waar de eerste waarde nog van de oude stream kan zijn
+        engine.$playbackPhase.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] phase in
+            guard let self, Self.owner === self else { return }
+            switch phase {
+            case .playing:
+                if self.pip == nil || self.engine?.softwarePiPSource == nil { self.preparePip(software: self.engine?.softwarePiPSource) }
+                self.send(["type": "status", "status": "ready"])
+                self.send(["type": "playing", "playing": true])
+                self.sendTracks()
+            case .paused:
+                self.send(["type": "status", "status": "ready"])
+                self.send(["type": "playing", "playing": false])
+            case .loading, .rebuffering, .stalled:
+                self.send(["type": "status", "status": "loading"])
+            case .ended:
+                self.send(["type": "end"])
+            case .error:
+                self.send(["type": "status", "status": "error", "message": self.errorText])
+            default:
+                break
+            }
+        }.store(in: &subscriptions)
+        // Elke keer dat het beeld opnieuw wordt opgebouwd, hoort er een nieuw venster bij
+        engine.$softwarePiPSource.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] source in self?.preparePip(software: source) }.store(in: &subscriptions)
+        engine.clock.$currentTime.dropFirst().throttle(for: .milliseconds(500), scheduler: DispatchQueue.main, latest: true).sink { [weak self] time in
+            guard let self, Self.owner === self, let engine = self.engine else { return }
+            self.send(["type": "time", "position": time, "duration": self.isLive ? 0 : engine.duration])
+        }.store(in: &subscriptions)
+        engine.clock.$sourceTime.dropFirst().throttle(for: .milliseconds(100), scheduler: DispatchQueue.main, latest: true).sink { [weak self] time in
+            self?.updateCue(at: time)
+        }.store(in: &subscriptions)
+        engine.$audioTracks.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.sendTracks() }.store(in: &subscriptions)
+        engine.$subtitleTracks.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.sendTracks() }.store(in: &subscriptions)
+    }
+
+    /// Live tv speelt vanzelf in een klein venster verder als je naar je beginscherm gaat; films en series niet.
+    /// AetherEngine toont beeld op twee manieren (via de speler van Apple of zelf getekend), elk met een eigen venster.
+    private func preparePip(software source: SoftwarePiPSource?) {
+        guard isLive, Self.owner === self, let engine, AVPictureInPictureController.isPictureInPictureSupported() else { return }
+        if let source {
+            pipLayer = nil
+            pip = source.makePictureInPictureController()
+        } else if let layer = engine.nativePlayerLayer {
+            guard pip == nil || pipLayer !== layer else { return }
+            pipLayer = layer
+            pip = AVPictureInPictureController(playerLayer: layer)
+        } else {
+            pipLayer = nil
+            pip = nil
+        }
+        pip?.delegate = self
+        pip?.canStartPictureInPictureAutomaticallyFromInline = true
+    }
+
+    private var errorText: String {
+        if case .error(let message)? = engine?.state { return message }
+        return "AetherEngine kan deze stream niet afspelen."
+    }
+
+    private func label(_ track: TrackInfo) -> String {
+        let language = track.language.flatMap { Locale(identifier: "nl").localizedString(forLanguageCode: $0) }?.capitalized
+        let name = track.name.trimmingCharacters(in: .whitespaces)
+        if let language { return name.isEmpty || name.caseInsensitiveCompare(language) == .orderedSame ? language : "\(language) (\(name))" }
+        return name.isEmpty ? "Spoor \(track.id)" : name
+    }
+
+    private func sendTracks() {
+        guard Self.owner === self, let engine else { return }
+        send([
+            "type": "tracks",
+            "audio": engine.audioTracks.map { ["id": String($0.id), "label": label($0), "language": $0.language ?? ""] },
+            "subtitles": engine.subtitleTracks.map { ["id": String($0.id), "label": label($0), "language": $0.language ?? ""] },
+            "audioID": engine.activeAudioTrackIndex.map(String.init) ?? "",
+            "subtitleID": engine.isSubtitleActive ? engine.activeSubtitleTrackIndex.map(String.init) ?? "" : "",
+        ])
+    }
+
+    private func updateCue(at time: Double) {
+        guard Self.owner === self, let engine else { return }
+        var lines: [String] = []
+        if engine.isSubtitleActive {
+            for cue in engine.subtitleCues where cue.startTime <= time && cue.endTime > time {
+                switch cue.body {
+                case .text(let text): lines.append(text)
+                case .richText(let runs): lines.append(runs.map(\.text).joined())
+                default: break
+                }
+            }
+        }
+        let text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text != lastCue else { return }
+        lastCue = text
+        send(["type": "cue", "text": text])
+    }
+
+    @objc(command:value:)
+    public func command(_ name: NSString, value: NSString) {
+        guard Self.owner === self, let engine else { return }
+        switch name as String {
+        case "play": engine.play()
+        case "pause": engine.pause()
+        case "seek": let target = value.doubleValue; Task { await engine.seek(to: target) }
+        case "rate": engine.setRate(value.floatValue)
+        case "audio": engine.selectAudioTrack(index: value.integerValue)
+        case "subtitle": if value.length == 0 { engine.clearSubtitle() } else { engine.selectSubtitleTrack(index: value.integerValue) }
+        case "aspect": engine.videoGravity = value == "cover" ? .resizeAspectFill : value == "fill" ? .resize : .resizeAspect
+        default: break
+        }
+    }
+
+    @objc public func streamInfo() -> NSDictionary {
+        guard Self.owner === self, let engine else { return [:] }
+        var info: [String: Any] = [:]
+        if engine.sourceVideoWidth > 0 { info["width"] = Int(engine.sourceVideoWidth); info["height"] = Int(engine.sourceVideoHeight) }
+        if let fps = engine.sourceVideoFrameRate, fps > 0 { info["fps"] = fps }
+        if let codec = engine.sourceVideoCodecName { info["codec"] = codec }
+        switch engine.sourceVideoFormat {
+        case .sdr: info["range"] = "SDR"
+        case .hdr10: info["range"] = "HDR10"
+        case .hdr10Plus: info["range"] = "HDR10+"
+        case .dolbyVision: info["range"] = "Dolby Vision"
+        case .hlg: info["range"] = "HLG"
+        }
+        if engine.sourceVideoBitrate > 0 { info["bitrate"] = Double(engine.sourceVideoBitrate) }
+        else if let average = engine.liveTelemetry?.averageBitrateMbps { info["bitrate"] = average * 1_000_000 }
+        if let dropped = engine.liveTelemetry?.droppedFrameCount { info["dropped"] = dropped }
+        return info as NSDictionary
+    }
+
+    @objc public func stop() {
+        subscriptions.removeAll()
+        loadTask?.cancel()
+        if let pip {
+            pip.delegate = nil
+            if pip.isPictureInPictureActive { pip.stopPictureInPicture() }
+            if Self.owner === self { engine?.pictureInPictureActive = false }
+        }
+        pip = nil
+        if let engine {
+            engine.unbind(view: surface)
+            if Self.owner === self { engine.stop(); Self.owner = nil }
+        }
+        engine = nil
+        surface.removeFromSuperview()
+    }
+
+    private func send(_ event: [String: Any]) {
+        NotificationCenter.default.post(name: Notification.Name("WatchtivoEngineEvent"), object: self, userInfo: event)
+    }
+}
+
+extension AetherBridge: @preconcurrency AVPictureInPictureControllerDelegate {
+    private func pipActive(_ active: Bool) { if Self.owner === self { engine?.pictureInPictureActive = active } }
+
+    public func pictureInPictureControllerWillStartPictureInPicture(_: AVPictureInPictureController) { pipActive(true) }
+    public func pictureInPictureControllerDidStopPictureInPicture(_: AVPictureInPictureController) { pipActive(false) }
+    public func pictureInPictureController(_: AVPictureInPictureController, failedToStartPictureInPictureWithError _: Error) { pipActive(false) }
+    public func pictureInPictureController(_: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(true)
+    }
+}

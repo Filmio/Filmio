@@ -1,0 +1,230 @@
+import AVFoundation
+import AVKit
+import KSPlayer
+import UIKit
+
+/// KSPlayer 2.3.4 telt bij "beeld ontvlechten" met getallen die niet onder nul mogen komen, en stopt dan de hele app
+/// (KSOptions.swift regel 283). Hier dezelfde telling met gewone getallen.
+private final class SafeOptions: KSOptions {
+    /// Schakelaar Deinterlacing: uit = beeld nooit ontvlechten
+    var deinterlace = true
+
+    override func process(assetTrack: some MediaPlayerTrack) {
+        if deinterlace { super.process(assetTrack: assetTrack) }
+    }
+
+    private var counts = [VideoInterlacingType: Int]()
+
+    override func filter(log: String) {
+        guard autoDeInterlace, log.hasPrefix("Repeated Field:") else { return }
+        for part in log.split(separator: ",") {
+            let pair = part.split(separator: ":")
+            guard pair.count >= 2, pair[0].trimmingCharacters(in: .whitespaces) == "Multi frame",
+                  let type = VideoInterlacingType(rawValue: pair[1].trimmingCharacters(in: .whitespacesAndNewlines)) else { continue }
+            counts[type, default: 0] += 1
+            let tff = counts[.tff] ?? 0, bff = counts[.bff] ?? 0
+            let progressive = counts[.progressive] ?? 0, undetermined = counts[.undetermined] ?? 0
+            let found: VideoInterlacingType? = progressive - tff - bff > 100 ? .progressive
+                : bff - progressive > 100 ? .bff
+                : tff - progressive > 100 ? .tff
+                : undetermined - progressive - tff - bff > 100 ? .undetermined : nil
+            if let found {
+                videoInterlacingType = found
+                autoDeInterlace = false
+            }
+        }
+    }
+}
+
+/// Brug tussen de app en KSPlayer. Zelfde afspraken als de brug voor AetherEngine.
+@objc(WatchtivoKSBridge)
+@MainActor
+public final class KSBridge: NSObject, KSPlayerLayerDelegate {
+    private var layer: KSPlayerLayer?
+    private let subtitles = SubtitleModel()
+    private weak var container: UIView?
+    private var isLive = false
+    private var startAt = 0.0
+    private var gravity = UIView.ContentMode.scaleAspectFit
+    private var lastSent = 0.0
+    private var lastCue = ""
+
+    @objc public override init() { super.init() }
+
+    @objc(attach:options:)
+    public func attach(_ container: UIView, options: NSDictionary) {
+        guard let text = options["url"] as? String, let url = URL(string: text) else {
+            send(["type": "status", "status": "error", "message": "Het adres van de stream is ongeldig."])
+            return
+        }
+        self.container = container
+        isLive = options["live"] as? Bool ?? false
+        startAt = isLive ? 0 : options["startAt"] as? Double ?? 0
+
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        // Altijd de FFmpeg-speler van KSPlayer zelf gebruiken
+        KSOptions.firstPlayerType = KSMEPlayer.self
+        KSOptions.secondPlayerType = nil
+        KSOptions.canBackgroundPlay = true
+        let ks = SafeOptions()
+        ks.hardwareDecode = options["hardware"] as? Bool ?? true
+        ks.deinterlace = options["deinterlace"] as? Bool ?? true
+        // Bewust uit: dit meet alleen (ontvlechten gebeurt in process) en kan niet overweg met beeld van de videochip.
+        // De eerste keer mislukt het filter netjes, bij het tweede beeldje stopt dan de hele app. Alleen op een echte iPhone.
+        ks.autoDeInterlace = false
+        ks.asynchronousDecompression = options["asyncDecode"] as? Bool ?? true
+        ks.autoSelectEmbedSubtitle = false
+        if let buffer = options["buffer"] as? Double, buffer > 0 {
+            ks.preferredForwardBufferDuration = buffer
+            ks.maxBufferDuration = max(buffer * 2, 30)
+        }
+        if startAt > 5 { ks.startPlayTime = startAt }
+        // Live tv speelt vanzelf in een klein venster verder als je naar je beginscherm gaat; films en series niet
+        ks.canStartPictureInPictureAutomaticallyFromInline = isLive
+        send(["type": "status", "status": "loading"])
+        let layer = KSPlayerLayer(url: url, isAutoPlay: true, options: ks, delegate: self)
+        self.layer = layer
+        mount()
+    }
+
+    /// Het beeld van de speler in het scherm zetten.
+    private func mount() {
+        guard let container, let view = layer?.player.view, view.superview !== container else { return }
+        view.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: container.topAnchor), view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: container.leadingAnchor), view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+        ])
+    }
+
+    // MARK: Meldingen van KSPlayer
+
+    public func player(layer: KSPlayerLayer, state: KSPlayerState) {
+        guard layer === self.layer else { return }
+        switch state {
+        case .readyToPlay:
+            mount()
+            layer.player.contentMode = gravity
+            if let source = layer.player.subtitleDataSouce { subtitles.addSubtitle(dataSouce: source) }
+            sendTracks()
+        case .bufferFinished:
+            // KSPlayer kan het venster tussendoor opnieuw aanmaken, en dan is deze keuze weg
+            layer.player.pipController?.canStartPictureInPictureAutomaticallyFromInline = isLive
+            send(["type": "status", "status": "ready"])
+            send(["type": "playing", "playing": true])
+        case .paused:
+            send(["type": "status", "status": "ready"])
+            send(["type": "playing", "playing": false])
+        case .preparing, .buffering:
+            send(["type": "status", "status": "loading"])
+        default:
+            break
+        }
+    }
+
+    public func player(layer: KSPlayerLayer, currentTime: TimeInterval, totalTime: TimeInterval) {
+        guard layer === self.layer else { return }
+        if subtitles.subtitle(currentTime: currentTime) { sendCue() }
+        let now = CACurrentMediaTime()
+        guard now - lastSent >= 0.5 else { return }
+        lastSent = now
+        send(["type": "time", "position": currentTime, "duration": isLive || !totalTime.isFinite ? 0 : totalTime])
+    }
+
+    public func player(layer: KSPlayerLayer, finish error: Error?) {
+        guard layer === self.layer else { return }
+        if let error {
+            send(["type": "status", "status": "error", "message": error.localizedDescription])
+        } else {
+            send(["type": "end"])
+        }
+    }
+
+    public func player(layer _: KSPlayerLayer, bufferedCount _: Int, consumeTime _: TimeInterval) {}
+
+    private func sendCue() {
+        let text = subtitles.parts.compactMap { $0.text?.string }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text != lastCue else { return }
+        lastCue = text
+        send(["type": "cue", "text": text])
+    }
+
+    private func label(_ track: any MediaPlayerTrack) -> String {
+        let language = track.languageCode.flatMap { Locale(identifier: "nl").localizedString(forLanguageCode: $0) }?.capitalized
+        let name = track.name.trimmingCharacters(in: .whitespaces)
+        if let language { return name.isEmpty || name.caseInsensitiveCompare(language) == .orderedSame || name == track.languageCode ? language : "\(language) (\(name))" }
+        return name.isEmpty ? "Spoor \(track.trackID)" : name
+    }
+
+    private func sendTracks() {
+        guard let layer else { return }
+        let audio = layer.player.tracks(mediaType: .audio)
+        send([
+            "type": "tracks",
+            "audio": audio.map { ["id": String($0.trackID), "label": label($0), "language": $0.languageCode ?? ""] },
+            "subtitles": subtitles.subtitleInfos.map { info in ["id": info.subtitleID, "label": (info as? any MediaPlayerTrack).map(label) ?? info.name, "language": (info as? any MediaPlayerTrack)?.languageCode ?? ""] },
+            "audioID": audio.first { $0.isEnabled }.map { String($0.trackID) } ?? "",
+            "subtitleID": subtitles.selectedSubtitleInfo?.subtitleID ?? "",
+        ])
+    }
+
+    // MARK: Opdrachten van de app
+
+    @objc(command:value:)
+    public func command(_ name: NSString, value: NSString) {
+        guard let layer else { return }
+        switch name as String {
+        case "play": layer.play()
+        case "pause": layer.pause()
+        case "seek": layer.seek(time: value.doubleValue, autoPlay: layer.state != .paused) { _ in }
+        case "rate": layer.player.playbackRate = value.floatValue
+        case "audio":
+            if let track = layer.player.tracks(mediaType: .audio).first(where: { String($0.trackID) == value as String }) { layer.player.select(track: track) }
+            sendTracks()
+        case "subtitle":
+            subtitles.selectedSubtitleInfo = value.length == 0 ? nil : subtitles.subtitleInfos.first { $0.subtitleID == value as String }
+            if value.length == 0 { lastCue = ""; send(["type": "cue", "text": ""]) }
+            sendTracks()
+        case "aspect":
+            gravity = value == "cover" ? .scaleAspectFill : value == "fill" ? .scaleToFill : .scaleAspectFit
+            layer.player.contentMode = gravity
+        default: break
+        }
+    }
+
+    @objc public func streamInfo() -> NSDictionary {
+        guard let player = layer?.player else { return [:] }
+        var info: [String: Any] = [:]
+        let size = player.naturalSize
+        if size.width > 0 { info["width"] = Double(size.width); info["height"] = Double(size.height) }
+        if let video = player.tracks(mediaType: .video).first(where: { $0.isEnabled }) ?? player.tracks(mediaType: .video).first {
+            if video.nominalFrameRate > 0 { info["fps"] = Double(video.nominalFrameRate) }
+            if video.bitRate > 0 { info["bitrate"] = Double(video.bitRate) }
+            info["range"] = video.dynamicRange?.description ?? "SDR"
+            let code = video.codecType
+            let bytes = [24, 16, 8, 0].map { UInt8((code >> $0) & 255) }
+            let name = String(bytes: bytes, encoding: .ascii)?.trimmingCharacters(in: .whitespaces) ?? ""
+            info["codec"] = ["avc1": "h264", "hvc1": "hevc", "hev1": "hevc", "av01": "av1"][name] ?? name
+        }
+        if let live = player.dynamicInfo {
+            info["dropped"] = Int(live.droppedVideoFrameCount)
+            info["sync"] = live.audioVideoSyncDiff
+        }
+        return info as NSDictionary
+    }
+
+    @objc public func stop() {
+        guard let layer else { return }
+        self.layer = nil
+        layer.delegate = nil
+        layer.pause()
+        layer.stop()
+        layer.player.view?.removeFromSuperview()
+    }
+
+    private func send(_ event: [String: Any]) {
+        NotificationCenter.default.post(name: Notification.Name("WatchtivoEngineEvent"), object: self, userInfo: event)
+    }
+}
