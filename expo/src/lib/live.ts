@@ -16,6 +16,8 @@ export interface LiveState {
   order: Record<string, string[]>;
   /** Laatst bekeken zenders, nieuwste eerst */
   recent: string[];
+  /** Map (of vast onderdeel) die je het laatst open had */
+  folder?: string;
 }
 
 export interface LiveFolder {
@@ -96,6 +98,7 @@ const patchFolder = (key: string, patch: FolderPref) => update((s) => {
 });
 
 export const setLiveView = (view: LiveView) => update((s) => ({ ...s, view }));
+export const setLiveFolder = (folder: string) => update((s) => ({ ...s, folder }));
 export const renameFolder = (key: string, name: string | undefined) => patchFolder(key, { name: name?.trim() || undefined });
 export const setFolderHidden = (key: string, hidden: boolean) => patchFolder(key, { hidden: hidden || undefined });
 /** Zelf een volgorde maken zet de sortering van de mappen weer op handmatig. */

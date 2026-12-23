@@ -24,7 +24,7 @@ export const makeScroller = (scroll: RefObject<any>, y: RefObject<number>, size:
 });
 
 /** Mappen verslepen aan de greep rechts; bij de rand scrolt de lijst vanzelf mee. */
-export function ReorderFolders({ groups, header, offset: y }: { groups: LiveGroup[]; header: ReactNode; offset: RefObject<number> }) {
+export function ReorderFolders({ groups, offset: y }: { groups: LiveGroup[]; offset: RefObject<number> }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const scroll = useRef<any>(null);
   const [start] = useState(() => ({ x: 0, y: y.current }));
@@ -37,7 +37,6 @@ export function ReorderFolders({ groups, header, offset: y }: { groups: LiveGrou
     <ScrollView ref={scroll} scrollEnabled={!dragging} contentOffset={start} scrollEventThrottle={16} onScroll={(e) => { if (!dragging) y.current = Math.max(0, e.nativeEvent.contentOffset.y); }}
       onContentSizeChange={(_, h) => { size.current.content = h; }} onLayout={(e) => { size.current.view = e.nativeEvent.layout.height; }}
       contentContainerStyle={{ paddingBottom: Theme.tabBarSpace }}>
-      {header}
       {groups.map((g, i) => (
         <View key={g.playlistID}>
           {i ? <Text numberOfLines={1} style={{ color: '#fff', fontSize: 24, fontWeight: '700', paddingHorizontal: Theme.pad, paddingTop: 26, paddingBottom: 6 }}>{g.name}</Text> : null}

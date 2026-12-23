@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { memo, type ReactNode, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
@@ -57,23 +56,47 @@ export function RoundButton({ onPress, label, children }: { onPress(anchor: Menu
   );
 }
 
-/** Kop met terugknop links, titel in het midden (tikken gaat ook terug) en een knop rechts. */
-export function LiveHeader({ title, chevron, right }: { title: string; chevron?: boolean; right?: ReactNode }) {
+/** Kop: links de drie streepjes voor de mappen, in het midden de map, rechts zoeken en de weergave. */
+export function LiveHeader({ title, chevron, open, view, right, onMenu, onTitle, onSearch, onView }: {
+  title: string; /** Pijltje achter de titel: tikken gaat naar de lijst met mappen */ chevron?: boolean; open?: boolean; view?: LiveView; right?: ReactNode;
+  onMenu?(): void; onTitle?(): void; onSearch?(): void; onView?(anchor: MenuAnchor): void;
+}) {
   const insets = useSafeAreaInsets();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pill = useRef<any>(null);
+  const openViews = () => pill.current?.measureInWindow((x: number, y: number, width: number, height: number) => onView?.({ x, y, width, height }));
   return (
     <View style={{ paddingTop: insets.top, paddingHorizontal: Theme.pad, height: insets.top + 54 }}>
       <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 46 }}>
-          <RoundButton label="Terug" onPress={() => router.back()}><Ionicons name="chevron-back" size={25} color="#fff" style={{ marginLeft: -3 }} /></RoundButton>
+        {/* Even breed als de knoppen rechts, zodat de titel echt in het midden staat */}
+        <View style={{ width: 90 }}>
+          {onMenu ? (
+            <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel={open ? 'Mappen sluiten' : 'Mappen openen'} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+              <Glass style={{ width: 46, height: 44, padding: open ? 4 : 0 }}>
+                <View style={{ flex: 1, alignSelf: 'stretch', borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: open ? '#fff' : 'transparent' }}>
+                  <Ionicons name="menu" size={26} color={open ? '#111' : '#fff'} />
+                </View>
+              </Glass>
+            </Pressable>
+          ) : null}
         </View>
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Pressable hitSlop={12} accessibilityRole="button" accessibilityLabel={`${title}, terug naar alle mappen`} onPress={() => router.back()}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, opacity: pressed ? 0.6 : 1, maxWidth: '100%' })}>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 19, fontWeight: '600', flexShrink: 1 }}>{title}</Text>
-            {chevron ? <Ionicons name="chevron-forward" size={17} color="rgba(255,255,255,0.6)" /> : null}
+          <Pressable disabled={!onTitle} hitSlop={12} accessibilityRole={onTitle ? 'button' : 'header'} accessibilityLabel={onTitle ? `${title}, mappen` : title} onPress={onTitle}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.6 : 1, maxWidth: '100%' })}>
+            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, fontWeight: '600', flexShrink: 1 }}>{title}</Text>
+            {chevron ? <Ionicons name="chevron-down" size={16} color="rgba(255,255,255,0.65)" /> : null}
           </Pressable>
         </View>
-        <View style={{ width: 46 }}>{right}</View>
+        <View style={{ width: 90, alignItems: 'flex-end' }}>
+          {right ?? (
+            <View ref={pill} collapsable={false}>
+              <Glass style={{ width: 90, height: 44, flexDirection: 'row' }}>
+                <Pressable onPress={onSearch} accessibilityRole="button" accessibilityLabel="Zenders zoeken" style={styles.half}><Ionicons name="search" size={21} color="#fff" /></Pressable>
+                <Pressable onPress={openViews} accessibilityRole="button" accessibilityLabel="Weergave kiezen" style={styles.half}><ViewIcon view={view ?? 'list'} size={23} /></Pressable>
+              </Glass>
+            </View>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -119,13 +142,13 @@ export function streamBadge(name: string): string | undefined {
   return [quality, codec].filter(Boolean).join(' · ') || undefined;
 }
 
-function ChannelName({ channel, size, line, style }: { channel: Channel; size: number; line: number; style?: object }) {
+function ChannelName({ channel, size, line, dim, style }: { channel: Channel; size: number; line: number; /** Rustig, als tweede regel */ dim?: boolean; style?: object }) {
   const { streamBadge: badge } = usePrefs();
   const { favorites } = useUserData();
   const info = badge ? streamBadge(channel.raw ?? channel.name) : undefined;
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 7 }, style]}>
-      <Text numberOfLines={1} style={{ color: '#fff', fontSize: size, lineHeight: line, fontWeight: '600', flexShrink: 1 }}>{channel.name}</Text>
+      <Text numberOfLines={1} style={{ color: dim ? 'rgba(255,255,255,0.6)' : '#fff', fontSize: size, lineHeight: line, fontWeight: dim ? '500' : '600', flexShrink: 1 }}>{channel.name}</Text>
       {favorites.has(channel.id) ? <Ionicons name="heart" size={size * 0.68} color="#F0524C" /> : null}
       {info ? <View style={{ borderRadius: 5, paddingHorizontal: 5, height: 17, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' }}><Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '700' }}>{info}</Text></View> : null}
     </View>
@@ -145,24 +168,33 @@ function Bar({ value, height }: { value: number; height: number }) {
   );
 }
 
-export const LIST_ROW = 98;
+export const LIST_ROW = 78;
 
+/** Zender in de lijst: het programma van nu groot, met daaronder zender, tijd en hoever het is. */
 export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now }: { channel: Channel; programme?: Programme; now: number }) {
   const hold = useHoldFavorite(channel.id);
   const { hideChannelNames } = usePrefs();
+  const nameless = hideChannelNames && !!channel.logoURL;
   return (
     <Pressable onPress={() => playChannel(channel)} onLongPress={hold} accessibilityHint="Houd ingedrukt voor favoriet" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`}
       style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: 'rgba(255,255,255,0.07)' }]}>
-      <ChannelLogo url={channel.logoURL} name={channel.name} width={58} height={42} />
-      <View style={{ flex: 1, height: LIST_ROW, justifyContent: programme && !hideChannelNames ? 'flex-start' : 'center', paddingTop: programme && !hideChannelNames ? 10 : 0 }}>
-        {hideChannelNames && channel.logoURL ? null : <ChannelName channel={channel} size={19} line={26} />}
-        <Text numberOfLines={1} style={{ color: programme ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.45)', fontSize: 16, lineHeight: 21 }}>{programme?.title ?? 'Geen programma-informatie'}</Text>
+      <ChannelLogo url={channel.logoURL} name={channel.name} width={52} height={40} />
+      <View style={styles.listText}>
         {programme ? (
           <>
-            <Text style={styles.time}>{timeRange(programme)}</Text>
-            <View style={{ marginTop: 8 }}><Bar value={elapsed(programme, now)} height={3} /></View>
+            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 16, lineHeight: 21, fontWeight: '600' }}>{programme.title}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {nameless ? null : <ChannelName channel={channel} size={12.5} line={17} dim style={{ flexShrink: 1 }} />}
+              <Text numberOfLines={1} style={styles.time}>{timeRange(programme)}</Text>
+            </View>
+            <View style={{ marginTop: 6 }}><Bar value={elapsed(programme, now)} height={3} /></View>
           </>
-        ) : null}
+        ) : (
+          <>
+            {nameless ? null : <ChannelName channel={channel} size={16} line={21} />}
+            <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12.5, lineHeight: 17 }}>Geen programma-informatie</Text>
+          </>
+        )}
       </View>
     </Pressable>
   );
@@ -196,6 +228,8 @@ export function LiveEmpty({ icon, title, text }: { icon: keyof typeof Ionicons.g
 }
 
 const styles = StyleSheet.create({
-  listRow: { height: LIST_ROW, flexDirection: 'row', alignItems: 'center', gap: 16, paddingLeft: 18, paddingRight: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.16)' },
-  time: { color: 'rgba(255,255,255,0.45)', fontSize: 14, lineHeight: 18, fontVariant: ['tabular-nums'] },
+  half: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
+  listRow: { height: LIST_ROW, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 },
+  listText: { flex: 1, height: LIST_ROW, justifyContent: 'center', paddingRight: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.13)' },
+  time: { color: 'rgba(255,255,255,0.5)', fontSize: 12.5, lineHeight: 17, fontVariant: ['tabular-nums'] },
 });

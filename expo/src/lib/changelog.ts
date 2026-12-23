@@ -26,6 +26,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.47.0', date: '2026-12-23', title: "Live in a new look",
+    intro: "Folders and channels are now next to each other on one page, so you no longer have to go back and forth.",
+    added: [
+      { title: "Folders and channels side by side", text: "Open Live and you see your folders on the left and the channels of the open folder on the right. The open folder pops up in white. Tap another folder and its channels appear right away. Favorieten, Recent bekeken and Toegevoegd are at the top of the folders. Live opens with the folder you used last. Hold a folder to rename, move or hide it, just like before." },
+      { title: "More room with the three lines", text: "Tap the three lines at the top left to slide the folders away. The channels then use the full width of the screen. Tap again to bring the folders back." },
+    ],
+    improved: [
+      { title: "A new channel list", text: "This list replaces the old one. The programme that is on now is shown large, with the channel, the time and how far it has progressed below it. Search results use the same list." },
+      { title: "Back to your folders from Grid and TV-gids", text: "In Grid and TV-gids, tap the name of the folder at the top or the three lines. You return to the list with your folders open. Searching and choosing between Lijst, Grid and TV-gids are now together at the top right." },
+    ],
+    fixed: [
+      { title: "Background moves along again", text: "Since version 1.45.0 the blurred background on Live and Instellingen stood still, because the large pictures on Films and Series stopped as soon as you left those pages. They now continue while you are on Live or Instellingen, so the background changes along again." },
+    ],
+  },
+  {
     version: '1.46.1', date: '2026-12-23', title: "Safer behind the scenes",
     intro: "The access codes for posters and scores are no longer stored in the public files of the app.",
     improved: [
