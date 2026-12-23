@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Pressable, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, FlatList, Pressable, useWindowDimensions, View } from 'react-native';
 import { FolderPanel, type PanelButton, panelWidth, PICK_DELAY, slidePanel, SlidingPanel, useClosedAfterLeaving } from '@/components/FolderPanel';
 import { Guide } from '@/components/live/Guide';
 import { ChannelGridCard, ChannelListRow, GRID_GAP, LIST_ROW, LiveEmpty, LiveHeader, LiveScreen, useNow, ViewIcon } from '@/components/live/parts';
@@ -11,7 +11,7 @@ import { Rise } from '@/components/TabEnter';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
 import { Glass, GlassMenu, type MenuAnchor } from '@/components/ui';
-import { useTabVisible } from '@/lib/activeTab';
+import { useTabPlace, useTabVisible } from '@/lib/activeTab';
 import { nowAndNext } from '@/lib/epg';
 import { allChannels, favoriteChannels, type LiveView, recentlyAdded, recentlyWatched, setLiveFolder, setLiveView, useLiveGroups, useLiveState, visibleChannels } from '@/lib/live';
 import { useFreeRotation } from '@/lib/orientation';
@@ -61,6 +61,17 @@ export default function LiveHome() {
   // De tv-gids mag gekanteld worden, lijst en grid niet
   const focused = useIsFocused();
   const onTop = useTabVisible('live');
+  // Kom je van een ander tabblad of uit een andere app, dan begint de tv-gids weer bij nu
+  const away = useTabPlace('live') === 'away';
+  const [opened, setOpened] = useState(0);
+  const [guideFrom, setGuideFrom] = useState(() => Date.now());
+  const reopen = useCallback(() => {
+    setOpened((n) => n + 1);
+    // De gids loopt 18 uur vooruit: staat hij er al lang, dan helemaal opnieuw opbouwen
+    setGuideFrom((from) => (Date.now() - from > 6 * 3600_000 ? Date.now() : from));
+  }, []);
+  useEffect(() => { if (!away) reopen(); }, [away, reopen]);
+  useEffect(() => { const sub = AppState.addEventListener('change', (s) => { if (s === 'active') reopen(); }); return () => sub.remove(); }, [reopen]);
   useFreeRotation(focused && onTop && view === 'guide' && channels.length > 0);
 
   // MARK: Mappen open en dicht, net als bij Films en Series
@@ -124,7 +135,7 @@ export default function LiveHome() {
       <LiveHeader title={title} open={open} onMenu={view === 'guide' ? undefined : menu} onBack={view === 'guide' ? back : undefined} onTitle={view === 'list' ? menu : undefined}
         view={view} onSearch={() => router.push('/live/search')} onView={setViewMenu} />
       <Rise style={{ flex: 1 }}>
-        {view === 'guide' ? empty ?? <Guide key={id} channels={channels} epg={library.epg} now={now} /> : (
+        {view === 'guide' ? empty ?? <Guide key={`${id}|${guideFrom}`} channels={channels} epg={library.epg} now={now} opened={opened} /> : (
           <View style={{ flex: 1, overflow: 'hidden' }}>
             <Animated.View style={{ flex: 1, transform: [{ translateX: shift }] }}>
               <FadeIn key={`${view}-${id}`} distance={12} style={{ flex: 1 }}>

@@ -10,7 +10,8 @@ import { posterFromMovie, posterFromSeries } from '@/lib/utils';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { reduceMotion } from './motion';
 import { Theme } from './theme';
-import { AmbientBackground, CategoryChips, FAVORITES_ID, PageHeader, PosterCard, ScreenHeader } from './ui';
+import { AmbientBackground, CategoryChips, FAVORITES_ID, PageHeader, PosterCard } from './ui';
+import { ScreenHeader } from './TopActionsBar';
 
 type Sort = Prefs['titleSort'] | 'liked';
 const SORT_LABEL: Record<Sort, string> = { recent: 'Recent toegevoegd', az: 'A–Z', year: 'Jaar', rating: 'Beoordeling', playlist: 'Volgorde playlist', liked: 'Laatst toegevoegd' };

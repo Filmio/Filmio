@@ -82,6 +82,9 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
 }) {
   const [menu, setMenu] = useState<{ anchor: MenuAnchor; folder: MediaFolder }>();
   const list = useRef<FlatList<Item>>(null);
+  /** Map die net wordt verborgen */
+  const [leaving, setLeaving] = useState<string>();
+  const gone = useCallback((key: string) => { setFolderHidden(key, true); }, []);
   const items = useMemo<Item[]>(() => [
     ...fixed.map((b) => ({ type: 'fixed' as const, ...b })),
     { type: 'line', key: 'line' },
@@ -90,6 +93,7 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
       ...g.folders.filter((f) => !f.hidden).map((folder) => ({ type: 'folder' as const, key: folder.key, folder })),
     ]),
   ], [groups, fixed]);
+  useEffect(() => { if (leaving && !items.some((i) => i.key === leaving)) setLeaving(undefined); }, [items, leaving]);
   const offsets = useMemo(() => { let y = 6; return items.map((i) => { const at = y; y += HEIGHT[i.type]; return at; }); }, [items]);
   const hiddenOnly = !items.some((i) => i.type === 'folder') && groups.some((g) => g.folders.length);
 
@@ -110,7 +114,8 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
   const choose = (action: string) => {
     const folder = menu?.folder;
     if (!folder) return;
-    if (action === 'hide') setFolderHidden(folder.key, true);
+    // Eerst rustig dichtklappen; pas daarna echt verbergen, want dan bouwt de bibliotheek zich opnieuw op
+    if (action === 'hide') setTimeout(() => { Haptics.selectionAsync().catch(() => {}); setLeaving(folder.key); }, reduceMotion() ? 0 : 200);
     else if (action === 'reset') renameFolder(folder.key, undefined);
     else if (action === 'move') onMove();
     // Even wachten tot het menu dicht is, anders opent iOS het invoervenster niet
@@ -123,7 +128,7 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
         ref={list}
         data={items}
         keyExtractor={(i) => i.key}
-        extraData={selected}
+        extraData={`${selected}|${leaving}`}
         getItemLayout={(_, index) => ({ length: HEIGHT[items[index]?.type ?? 'folder'], offset: offsets[index] ?? 0, index })}
         initialNumToRender={16}
         windowSize={7}
@@ -139,7 +144,7 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
           if (item.type === 'line') return <View style={{ height: HEIGHT.line, justifyContent: 'center', paddingHorizontal: 16 }}><View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.2)' }} /></View>;
           if (item.type === 'title') return <Text numberOfLines={1} style={{ height: HEIGHT.title, paddingTop: 20, paddingHorizontal: 16, color: '#fff', fontSize: 17, fontWeight: '700' }}>{item.name}</Text>;
           if (item.type === 'fixed') return <PanelRow id={item.key} name={item.name} icon={item.icon} height={HEIGHT.fixed} selected={selected === item.key} onSelect={pick} />;
-          return <PanelRow id={item.key} name={item.folder.name} count={`${item.folder.count} ${unit[item.folder.count === 1 ? 0 : 1]}`} height={HEIGHT.folder} selected={selected === item.key} onSelect={pick} folder={item.folder} onHold={hold} />;
+          return <PanelRow id={item.key} name={item.folder.name} count={`${item.folder.count} ${unit[item.folder.count === 1 ? 0 : 1]}`} height={HEIGHT.folder} selected={selected === item.key} onSelect={pick} folder={item.folder} onHold={hold} leaving={leaving === item.key} onGone={gone} />;
         }}
       />
       <GlassMenu anchor={menu?.anchor} title="Bewerken" onClose={() => setMenu(undefined)} onSelect={choose} options={FOLDER_MENU} />
@@ -147,13 +152,19 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
   );
 });
 
-const PanelRow = memo(function PanelRow({ id, name, icon, count, height, selected, onSelect, folder, onHold }: {
+const PanelRow = memo(function PanelRow({ id, name, icon, count, height, selected, onSelect, folder, onHold, leaving, onGone }: {
   id: string; name: string; icon?: IconName; count?: string; height: number; selected: boolean; onSelect(id: string): void;
-  folder?: MediaFolder; onHold?(folder: MediaFolder, e: GestureResponderEvent): void;
+  folder?: MediaFolder; onHold?(folder: MediaFolder, e: GestureResponderEvent): void; /** Wordt net verborgen */ leaving?: boolean; onGone?(key: string): void;
 }) {
+  const fold = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!leaving) { fold.setValue(0); return; }
+    // De map schuift weg en vervaagt, en de mappen eronder sluiten aan
+    Animated.timing(fold, { toValue: 1, duration: reduceMotion() ? 0 : 420, easing: Easing.bezier(0.4, 0, 0.2, 1), useNativeDriver: false }).start(({ finished }) => { if (finished) onGone?.(id); });
+  }, [leaving, fold, id, onGone]);
   // De geopende map: alleen wit en vet, zonder vlak eromheen
   const color = selected ? '#fff' : 'rgba(255,255,255,0.7)';
-  return (
+  const row = (
     <Pressable onPress={() => onSelect(id)} onLongPress={folder && onHold ? (e) => onHold(folder, e) : undefined} delayLongPress={350}
       accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={count === undefined ? name : `${name}, ${count}`} accessibilityHint={folder ? 'Houd ingedrukt om te bewerken' : undefined}
       style={({ pressed }) => ({ height, paddingVertical: 3, paddingHorizontal: 7, opacity: pressed && !selected ? 0.55 : 1 })}>
@@ -165,5 +176,12 @@ const PanelRow = memo(function PanelRow({ id, name, icon, count, height, selecte
         </View>
       </View>
     </Pressable>
+  );
+  if (!leaving) return row;
+  return (
+    <Animated.View pointerEvents="none" style={{
+      overflow: 'hidden', height: fold.interpolate({ inputRange: [0, 0.35, 1], outputRange: [height, height, 0] }), opacity: fold.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp' }),
+      transform: [{ translateX: fold.interpolate({ inputRange: [0, 0.7], outputRange: [0, -90], extrapolate: 'clamp' }) }],
+    }}>{row}</Animated.View>
   );
 });

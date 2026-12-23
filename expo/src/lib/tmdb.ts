@@ -301,6 +301,25 @@ export function mergeRatings(base: Ratings, extra?: Ratings): Ratings {
 
 interface CastMember { id: number; name: string; character?: string; photoURL?: string }
 interface VideoItem { key: string; name: string; type: string; thumbnailURL: string; url: string }
+/** Minstens dit cijfer (van de 10), en genoeg tekst om iets te vertellen */
+const GOOD = 7;
+const LONG_ENOUGH = 120;
+/**
+ * Alleen goede recensies: een hoog cijfer en een echt verhaal. Reclame met links, spoilers en geschreeuw vallen af.
+ * TMDB kent geen geverifieerde recensies, dus daar kunnen we niet op kiezen.
+ */
+function bestReviews(list: ReviewItem[]): ReviewItem[] {
+  const authors = new Set<string>();
+  return list.filter((r) => {
+    if ((r.rating ?? 0) < GOOD || r.content.length < LONG_ENOUGH || authors.has(r.author)) return false;
+    if (/https?:|www\.|\.com\b/i.test(r.content) || /(?<!no |non-?|without )spoilers?(?![- ]free)/i.test(r.content)) return false;
+    const letters = r.content.replace(/[^a-z]/gi, '');
+    if (letters.replace(/[^A-Z]/g, '').length > letters.length * 0.4) return false;
+    authors.add(r.author);
+    return true;
+  }).slice(0, 10);
+}
+
 interface ReviewItem { id: string; author: string; date?: string; rating?: number; content: string }
 interface InfoRow { label: string; value: string; column: 0 | 1 }
 
@@ -399,7 +418,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
       }
     }
 
-    const reviews: ReviewItem[] = J.arr(reviewsJson.results).slice(0, 10).map((r) => {
+    const reviews: ReviewItem[] = bestReviews(J.arr(reviewsJson.results).map((r) => {
       const o = J.obj(r) ?? {};
       const details = J.obj(o.author_details);
       return {
@@ -407,9 +426,9 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
         author: J.str(details?.username) ?? J.str(o.author) ?? 'Anoniem',
         date: formatDate(J.str(o.created_at)),
         rating: J.num(details?.rating),
-        content: (J.str(o.content) ?? '').replace(/\s+/g, ' '),
+        content: (J.str(o.content) ?? '').replace(/\*\*|__|<[^>]+>/g, '').replace(/\s+/g, ' ').trim(),
       };
-    }).filter((r) => r.content);
+    }));
 
     const info: InfoRow[] = [{ label: 'Bron', value: 'Stream', column: 0 }];
     const add = (label: string, value: string | undefined, column: 0 | 1) => { if (value) info.push({ label, value, column }); };

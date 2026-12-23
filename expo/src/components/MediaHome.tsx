@@ -33,7 +33,8 @@ import { useTabActive, useTabsOnTop } from '@/lib/activeTab';
 import { Bouncy } from './motion';
 import { Rise, TabEnter } from './TabEnter';
 import { Theme } from './theme';
-import { Card, Glass, openDetail, openList, PageDots, PosterRow, ProgressBar, RatingChips, SectionHeader, TitleLogo, TopActionsBar } from './ui';
+import { Card, Glass, openDetail, openList, PageDots, PosterRow, ProgressBar, RatingChips, SectionHeader, TitleLogo } from './ui';
+import { TopActionsBar } from './TopActionsBar';
 
 // De typings van masked-view passen niet bij React 19; runtime werkt het gewoon.
 const MaskedView = MaskedViewBase as unknown as ComponentType<{ style?: StyleProp<ViewStyle>; maskElement: ReactElement; children?: ReactNode }>;

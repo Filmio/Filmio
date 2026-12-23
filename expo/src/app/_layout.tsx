@@ -11,6 +11,7 @@ import { planEpisodeAlerts } from '@/lib/episodeAlerts';
 import { MdbSync } from '@/lib/mdbSync';
 import { keepUpright } from '@/lib/orientation';
 import { usePref } from '@/lib/prefs';
+import { prepareSearch } from '@/lib/searchHome';
 import { AppProviders, useLibrary, useUserData, useWhoDone } from '@/state/AppState';
 
 const FLOW = { animation: 'fade', animationDuration: 340 } as const;
@@ -65,6 +66,7 @@ export default function RootLayout() {
       <CastBar />
       <GlobalToast />
       <EpisodeAlerts />
+      <SearchPrepare />
       <MdbSync />
     </AppProviders>
     <ProfileIntroHost />
@@ -82,6 +84,19 @@ function GlobalToast() {
   // Boven de tabbalk op de tabbladen, anders helemaal onderaan
   const onTab = ['/', '/films', '/series', '/find', '/settings'].includes(path) || path.startsWith('/live');
   return <RefreshToast overTabBar={onTab} lift={castBarShown(cast) ? 76 : 0} />;
+}
+
+/** Zet het overzicht van Zoeken op de achtergrond klaar, zodra de startpagina er staat. */
+function SearchPrepare() {
+  const library = useLibrary();
+  const ready = library.snapshot.loadedAt > 0 && library.homeReady;
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => { prepareSearch(library).catch(() => {}); }, 2500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, library.contentKey]);
+  return null;
 }
 
 /** Zet kort na het opstarten de meldingen voor nieuwe afleveringen klaar (Instellingen → Meldingen). */

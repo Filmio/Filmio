@@ -26,6 +26,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.61.0', date: '2026-12-24', title: "Smoother menus and a search that is ready",
+    intro: "New menus on the info page, a search page that is ready when you open it, and a TV guide that always starts at the current time.",
+    added: [
+      { title: "Menu for episodes", text: "Hold an episode on the page of a series. You can mark it as watched, mark it as unwatched, or download it. Before, holding an episode only switched the check mark." },
+      { title: "Hiding a folder is animated", text: "Hide a folder in the side bar of Films, Series or Live and it slides away, while the folders below move up. Before, it was gone at once." },
+    ],
+    improved: [
+      { title: "Search is ready right away", text: "Trending, genres and the other tiles with their pictures are now prepared shortly after you open the app, so you no longer see them load one by one when you open search." },
+      { title: "TV guide always starts at now", text: "Each time you open Live, or return to the app, the TV guide is back at the red line with the current time. Return from the player and the guide stays where you left it." },
+      { title: "Three dots on the info page", text: "The button at the top right now grows into the menu and shrinks back when you close it. \"Bron wijzigen\" has been removed from it: you choose a source when you start playing. The share button still opens the normal share window." },
+      { title: "Better reviews", text: "On the info page you only see reviews with a score of at least 7 out of 10 and enough text to be useful. Reviews with links, spoilers or a lot of capitals are left out, and each writer appears once." },
+      { title: "Titles and scores on posters", text: "Titles are now centred below the posters. If you show scores, IMDb or TMDB is written in front of the number, just like RT for Rotten Tomatoes." },
+    ],
+  },
+  {
     version: '1.60.0', date: '2026-12-23', title: "New hold menus and profile menu",
     intro: "The menus you get when you hold something are now clear glass and always open below it, and Continue watching has its own choices.",
     added: [
