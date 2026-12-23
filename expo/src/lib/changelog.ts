@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.56.1', date: '2026-12-23', title: "Calmer resolution label",
+    intro: "A small visual change in the window where you choose a source.",
+    improved: [
+      { title: "Resolution label without a white background", text: "In \"Kies bron\" the resolution, such as 1080p or 4K, is now a see-through label with a thin border, the same as the labels for HDR, sound and file size next to it." },
+    ],
+  },
+  {
     version: '1.56.0', date: '2026-12-23', title: "See how long live TV is paused",
     intro: "If you pause a channel, the bar at the bottom now shows how far you are behind the live broadcast.",
     added: [
