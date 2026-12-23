@@ -83,7 +83,7 @@ export default function LiveHome() {
   // Titel: vanuit grid naar de lijst met mappen, vanuit de tv-gids terug
   const back = () => { tap(); change(before.current, true); };
   const onTitle = () => (view === 'guide' ? back() : view === 'grid' ? (tap(), change('list', true)) : menu());
-  // Eerst komt je keuze wit op, dan schuift de balk vanzelf dicht
+  // Eerst licht je keuze op, dan schuift de balk vanzelf dicht
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(closing.current), []);
   const select = useCallback((next: string) => {

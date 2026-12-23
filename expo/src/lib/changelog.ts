@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.48.1', date: '2026-12-23', title: "Glass instead of white",
+    intro: "The chosen folder in the panel on Live, Films and Series now has a calm glass look.",
+    improved: [
+      { title: "A softer look for the chosen folder", text: "The folder you have open used to be marked with a bright white block. It is now a see-through glass block with a thin edge and white letters, so the background shines through and it matches the other buttons in the app. The button with the three lines looks the same while the panel is open." },
+    ],
+  },
+  {
     version: '1.48.0', date: '2026-12-23', title: "All channels in one place",
     intro: "Live now has an overview with every channel you have, just like All films and All series.",
     added: [

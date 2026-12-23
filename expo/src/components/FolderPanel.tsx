@@ -20,13 +20,16 @@ type Item =
 /** Vaste hoogtes, zodat de lijst meteen bij de geopende map kan beginnen */
 const HEIGHT = { fixed: 52, folder: 68, line: 17, title: 50 } as const;
 
-/** De drie streepjes linksboven; wit zolang de mappen open zijn. */
+/** Doorzichtig glas voor de gekozen map en de geopende knop */
+const PLATE = { backgroundColor: 'rgba(255,255,255,0.17)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.32)' } as const;
+
+/** De drie streepjes linksboven; met een glazen vlak zolang de mappen open zijn. */
 export function FolderButton({ open, onPress }: { open: boolean; onPress(): void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={open ? 'Mappen sluiten' : 'Mappen openen'} accessibilityState={{ expanded: open }} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
       <Glass style={{ width: 46, height: 44, padding: open ? 4 : 0 }}>
-        <View style={{ flex: 1, alignSelf: 'stretch', borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: open ? '#fff' : 'transparent' }}>
-          <Ionicons name="menu" size={26} color={open ? '#111' : '#fff'} />
+        <View style={[{ flex: 1, alignSelf: 'stretch', borderRadius: 18, alignItems: 'center', justifyContent: 'center' }, open ? PLATE : null]}>
+          <Ionicons name="menu" size={26} color="#fff" />
         </View>
       </Glass>
     </Pressable>
@@ -35,7 +38,7 @@ export function FolderButton({ open, onPress }: { open: boolean; onPress(): void
 
 /** Breedte van de balk; ernaast blijft een strook van de pagina te zien */
 export const panelWidth = (screen: number) => Math.min(300, screen - 90);
-/** Zo lang is je keuze wit te zien voordat de balk dichtschuift */
+/** Zo lang is je keuze te zien voordat de balk dichtschuift */
 export const PICK_DELAY = 150;
 
 /** De telefoon beweegt de balk zelf; de app hoeft ondertussen niets uit te rekenen. */
@@ -133,7 +136,7 @@ const PanelRow = memo(function PanelRow({ id, name, icon, count, height, selecte
   id: string; name: string; icon?: IconName; count?: string; height: number; selected: boolean; onSelect(id: string): void;
   folder?: MediaFolder; onHold?(folder: MediaFolder, e: GestureResponderEvent): void;
 }) {
-  // De geopende map komt als wit vlak op
+  // De geopende map komt als glazen vlak op
   const pop = useRef(new Animated.Value(selected ? 1 : 0)).current;
   useEffect(() => {
     if (selected) Animated.spring(pop, { toValue: 1, speed: 20, bounciness: reduceMotion() ? 0 : 9, useNativeDriver: true }).start();
@@ -141,17 +144,17 @@ const PanelRow = memo(function PanelRow({ id, name, icon, count, height, selecte
   }, [selected, pop]);
   const scale = useMemo(() => pop.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] }), [pop]);
   const opacity = useMemo(() => pop.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), [pop]);
-  const color = selected ? '#111' : 'rgba(255,255,255,0.78)';
+  const color = selected ? '#fff' : 'rgba(255,255,255,0.78)';
   return (
     <Pressable onPress={() => onSelect(id)} onLongPress={folder && onHold ? (e) => onHold(folder, e) : undefined} delayLongPress={350}
       accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={count === undefined ? name : `${name}, ${count}`} accessibilityHint={folder ? 'Houd ingedrukt om te bewerken' : undefined}
       style={({ pressed }) => ({ height, paddingVertical: 3, paddingHorizontal: 7, opacity: pressed && !selected ? 0.55 : 1 })}>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 3, bottom: 3, left: 7, right: 7, borderRadius: 16, backgroundColor: '#fff', opacity, transform: [{ scale }] }} />
+      <Animated.View pointerEvents="none" style={[PLATE, { position: 'absolute', top: 3, bottom: 3, left: 7, right: 7, borderRadius: 16, opacity, transform: [{ scale }] }]} />
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 9 }}>
         {icon ? <Ionicons name={icon} size={19} color={color} /> : null}
         <View style={{ flex: 1 }}>
           <Text numberOfLines={2} style={{ color, fontSize: 17, lineHeight: 20, fontWeight: selected ? '700' : '500' }}>{name}</Text>
-          {count === undefined ? null : <Text numberOfLines={1} style={{ color: selected ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.48)', fontSize: 13.5, lineHeight: 17 }}>{count}</Text>}
+          {count === undefined ? null : <Text numberOfLines={1} style={{ color: selected ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.48)', fontSize: 13.5, lineHeight: 17 }}>{count}</Text>}
         </View>
       </View>
     </Pressable>

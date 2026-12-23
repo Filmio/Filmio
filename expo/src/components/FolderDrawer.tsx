@@ -52,7 +52,7 @@ const DrawerFolders = memo(function DrawerFolders({ kind, onFixed, onClose }: { 
   const select = useCallback((id: string) => {
     Haptics.selectionAsync().catch(() => {});
     timers.current.forEach(clearTimeout);
-    // Eerst komt je keuze wit op, dan schuift de balk dicht en opent de pagina
+    // Eerst licht je keuze op, dan schuift de balk dicht en opent de pagina
     setPicked(id);
     timers.current = [
       setTimeout(() => {
