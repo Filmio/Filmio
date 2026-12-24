@@ -148,6 +148,9 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
             layer.player.contentMode = gravity
             if let source = layer.player.subtitleDataSouce { subtitles.addSubtitle(dataSouce: source) }
             sendTracks()
+            // Hoofdstukken uit het bestand: daar staat vaak in waar de intro zit
+            let chapters = layer.player.chapters
+            if !chapters.isEmpty { send(["type": "chapters", "chapters": chapters.map { ["title": $0.title, "start": $0.start, "end": $0.end] as [String: Any] }]) }
         case .bufferFinished:
             // KSPlayer kan het venster tussendoor opnieuw aanmaken, en dan is deze keuze weg
             layer.player.pipController?.canStartPictureInPictureAutomaticallyFromInline = isLive

@@ -86,6 +86,18 @@ public final class AetherBridge: NSObject {
         }
     }
 
+    /// De verbinding met de server wordt hersteld, maar zolang er nog voorraad is speelt het beeld gewoon door.
+    /// Alleen als die op is, staat het echt stil.
+    private func reportStall() {
+        guard let engine else { return }
+        if engine.isBuffering || (engine.state != .playing && engine.state != .paused) {
+            send(["type": "status", "status": "loading"])
+        } else {
+            send(["type": "status", "status": "ready"])
+            send(["type": "playing", "playing": engine.state == .playing])
+        }
+    }
+
     private func observe(_ engine: AetherEngine) {
         engine.liveSourceReset.receive(on: DispatchQueue.main).sink { [weak self] in self?.sourceLost() }.store(in: &subscriptions)
         // Waarden van de vorige zender overslaan: dropFirst waar de eerste waarde nog van de oude stream kan zijn
@@ -100,8 +112,10 @@ public final class AetherBridge: NSObject {
             case .paused:
                 self.send(["type": "status", "status": "ready"])
                 self.send(["type": "playing", "playing": false])
-            case .loading, .rebuffering, .stalled:
+            case .loading, .rebuffering:
                 self.send(["type": "status", "status": "loading"])
+            case .stalled:
+                self.reportStall()
             case .ended:
                 self.send(["type": "end"])
             case .error:
@@ -109,6 +123,15 @@ public final class AetherBridge: NSObject {
             default:
                 break
             }
+        }.store(in: &subscriptions)
+        engine.$isBuffering.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            guard let self, Self.owner === self, case .stalled? = self.engine?.playbackPhase else { return }
+            self.reportStall()
+        }.store(in: &subscriptions)
+        // Hoofdstukken uit het bestand: daar staat vaak in waar de intro zit
+        engine.$mediaChapters.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] list in
+            guard let self, Self.owner === self, !list.isEmpty else { return }
+            self.send(["type": "chapters", "chapters": list.map { ["title": $0.name, "start": $0.startSeconds, "end": $0.startSeconds + $0.durationSeconds] as [String: Any] }])
         }.store(in: &subscriptions)
         // Elke keer dat het beeld opnieuw wordt opgebouwd, hoort er een nieuw venster bij
         engine.$softwarePiPSource.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] source in self?.preparePip(software: source) }.store(in: &subscriptions)
