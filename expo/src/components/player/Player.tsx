@@ -48,6 +48,9 @@ const BUFFERS = [0, 5, 10, 30, 60];
 const ASPECTS: [Aspect, string][] = [['contain', 'Origineel'], ['cover', 'Beeld vullen'], ['fill', 'Uitrekken']];
 const NO_TRACKS: TrackState = { audio: [], subtitles: [] };
 
+/** Zo lang (ms) blijft het laadicoon bij live tv weg */
+const LIVE_LOADER_DELAY = 2500;
+
 /** Speler voor films, series en live tv, met eigen bediening boven op Apple, KSPlayer of AetherEngine. */
 export function Player({ request: first }: { request: PlaybackRequest }) {
   const live = first.kind === 'live';
@@ -489,6 +492,15 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, casting, held, status, engine, request.itemID, attempt]);
+  /** Een zender staat er meestal zo: het laadicoon komt bij live tv pas als het echt langer duurt */
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!live || status !== 'loading') return;
+    const t = setTimeout(() => setSlow(true), LIVE_LOADER_DELAY);
+    return () => clearTimeout(t);
+  }, [live, status, request.itemID]);
+  const showLoader = status === 'loading' && (!live || slow);
   /** Hoe vaak de tijd verder liep terwijl er nog "laden" stond */
   const moving = useRef({ position: -1, steps: 0 });
   const onTime = (position: number, duration: number) => {
@@ -670,7 +682,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
             <TopBar onLeave={leave} onLock={() => { setLocked(true); touch(); }} casting={casting} onCast={openCast} />
             {status !== 'error' ? (
-              <CenterButtons playing={playing} loading={status === 'loading'} live={live} back={live ? choices.liveStep : choices.back} forward={live ? choices.liveStep : choices.forward} showSkip={(ready || started) && (!live || (choices.liveRewind && !casting))} canForward={!live || behind > 5} canBack={canBack > 5}
+              <CenterButtons playing={playing} loading={started ? showLoader : status === 'loading'} live={live} back={live ? choices.liveStep : choices.back} forward={live ? choices.liveStep : choices.forward} showSkip={(ready || started) && (!live || (choices.liveRewind && !casting))} canForward={!live || behind > 5} canBack={canBack > 5}
                 onToggle={toggle} onSkip={skip} onPrevious={live ? zap(-1) : undefined} onNext={live ? zap(1) : undefined} />
             ) : null}
             {live
@@ -683,7 +695,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
 
       <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 : 14)} />
 
-      {status === 'loading' ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={68} /></View> : null}
+      {showLoader ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={68} /></View> : null}
       {status === 'error' ? (
         <View pointerEvents="box-none" style={[styles.center, { paddingHorizontal: 40 }]}>
           <Ionicons name="alert-circle" size={40} color="#FFA94D" />

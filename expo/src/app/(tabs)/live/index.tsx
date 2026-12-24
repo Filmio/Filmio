@@ -13,7 +13,7 @@ import { Theme } from '@/components/theme';
 import { Glass, GlassMenu, type MenuAnchor } from '@/components/ui';
 import { useTabPlace, useTabVisible } from '@/lib/activeTab';
 import { nowAndNext } from '@/lib/epg';
-import { allChannels, favoriteChannels, type LiveView, recentlyAdded, recentlyWatched, setLiveFolder, setLiveView, useLiveGroups, useLiveState, visibleChannels } from '@/lib/live';
+import { allChannels, favoriteChannels, type LiveView, recentlyAdded, recentlyWatched, setLiveFolder, useLiveGroups, useLiveState, visibleChannels } from '@/lib/live';
 import { useFreeRotation } from '@/lib/orientation';
 import { setLiveList } from '@/lib/player';
 import { usePref } from '@/lib/prefs';
@@ -31,7 +31,10 @@ const UNIT = ['zender', 'zenders'] as const;
 export default function LiveHome() {
   const library = useLibrary();
   const { width } = useWindowDimensions();
-  const { view, recent, folder: saved } = useLiveState();
+  const { view: startView, recent, folder: saved } = useLiveState();
+  /** Rechtsboven gekozen: geldt tot je naar een ander tabblad gaat. Daarna weer de startweergave uit Instellingen */
+  const [picked, setPicked] = useState<LiveView>();
+  const view = picked ?? startView;
   const groups = useLiveGroups(library.snapshot, library.playlists);
   const now = useNow();
   const favSort = usePref('channelFavSort');
@@ -70,7 +73,7 @@ export default function LiveHome() {
     // De gids loopt 18 uur vooruit: staat hij er al lang, dan helemaal opnieuw opbouwen
     setGuideFrom((from) => (Date.now() - from > 6 * 3600_000 ? Date.now() : from));
   }, []);
-  useEffect(() => { if (!away) reopen(); }, [away, reopen]);
+  useEffect(() => { if (away) setPicked(undefined); else reopen(); }, [away, reopen]);
   useEffect(() => { const sub = AppState.addEventListener('change', (s) => { if (s === 'active') reopen(); }); return () => sub.remove(); }, [reopen]);
   useFreeRotation(focused && onTop && view === 'guide' && channels.length > 0);
 
@@ -88,7 +91,7 @@ export default function LiveHome() {
   const change = (next: LiveView, folders = false) => {
     if (next === view) return;
     show(folders);
-    setLiveView(next);
+    setPicked(next);
   };
   const tap = () => { Haptics.selectionAsync().catch(() => {}); };
   const menu = () => { tap(); show(!open); };

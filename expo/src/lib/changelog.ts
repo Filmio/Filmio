@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.69.1', date: '2026-12-24', title: "Drag tabs into the bar, and calmer live TV",
+    intro: "You can now drag a tab back into the tab bar, Live always opens the way you chose in Settings, and the loading icon stays away when a channel starts quickly.",
+    improved: [
+      { title: "Loading icon only when it takes longer", text: "Channels usually start so quickly that the loading icon only flashed on screen for a moment. In the live player it now stays away and appears only if a channel needs more than two and a half seconds, both when you open or switch a channel and when the picture stalls along the way. Films and series still show the icon straight away." },
+    ],
+    fixed: [
+      { title: "Drag a tab into the tab bar", text: "In Settings → Appearance → Tab bar you could drag Search and other tabs out of the bar, but not back in: that only worked with a tap. Now you can drag them in as well. The other tabs make room, and a dashed box shows where the tab will land. Tapping still puts it at the end." },
+      { title: "Live opens in your own view again", text: "If you switched to the list, grid or TV guide with the button at the top right of Live, the app also changed your start view in Settings. That choice is now only for the moment: go to another tab and come back, and Live opens in the view you chose under Settings → Appearance. If you have used that button before, check once whether the start view there is still the one you want." },
+    ],
+  },
+  {
     version: '1.69.0', date: '2026-12-24', title: "Put your rows in your own order",
     intro: "You now decide in which order the rows appear on the Films and Series pages.",
     added: [

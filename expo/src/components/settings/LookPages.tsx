@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Animated, AppState, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { DragRow } from '@/components/DragRow';
@@ -203,11 +204,72 @@ export function ThemePage() {
 const Head = ({ text }: { text: string }) => <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 15, fontWeight: '600', letterSpacing: 2, paddingHorizontal: 20 }}>{text}</Text>;
 const box = { borderRadius: 30, padding: 12, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.08)' } as const;
 
+/** Onderdeel onder de balk: sleep het de balk in, of tik om het achteraan te zetten. */
+function TabChip({ tab, onMove, onDrop, onTap }: { tab: TabID; /** Midden van de knop, in het venster */ onMove(x: number, y: number): void; onDrop(): void; onTap(): void }) {
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const at = useRef(new Animated.ValueXY()).current;
+  const middle = useRef<{ x: number; y: number }>(undefined);
+  const [active, setActive] = useState(false);
+  const latest = useRef({ onMove, onDrop, onTap });
+  latest.current = { onMove, onDrop, onTap };
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => {
+      middle.current = undefined;
+      box.current?.measureInWindow((x, y, w, h) => { middle.current = { x: x + w / 2, y: y + h / 2 }; });
+      setActive(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    },
+    onPanResponderMove: (_, g) => {
+      at.setValue({ x: g.dx, y: g.dy });
+      if (middle.current) latest.current.onMove(middle.current.x + g.dx, middle.current.y + g.dy);
+    },
+    onPanResponderRelease: (_, g) => {
+      setActive(false);
+      if (Math.hypot(g.dx, g.dy) < 8) { at.setValue({ x: 0, y: 0 }); latest.current.onTap(); return; }
+      Animated.spring(at, { toValue: { x: 0, y: 0 }, useNativeDriver: false, speed: 20, bounciness: 4 }).start();
+      latest.current.onDrop();
+    },
+    onPanResponderTerminate: () => {
+      setActive(false);
+      Animated.spring(at, { toValue: { x: 0, y: 0 }, useNativeDriver: false }).start();
+      latest.current.onMove(-1000, -1000);
+    },
+  })).current;
+  return (
+    // De buitenste laag blijft liggen, zodat de plek klopt als je hem opnieuw vastpakt
+    <View ref={box} collapsable={false} style={{ zIndex: active ? 2 : 0 }}>
+      <Animated.View {...pan.panHandlers} accessible accessibilityRole="button" accessibilityLabel={`${TAB_ITEMS[tab].label} aan de balk toevoegen`} onAccessibilityTap={onTap}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 9, height: 42, borderRadius: 21, paddingHorizontal: 16, backgroundColor: active ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.12)', transform: [...at.getTranslateTransform(), { scale: active ? 1.08 : 1 }] }}>
+        <Ionicons name={TAB_ITEMS[tab].icon as 'home'} size={18} color="#fff" />
+        <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{TAB_ITEMS[tab].label}</Text>
+      </Animated.View>
+    </View>
+  );
+}
+
 export function TabsPage() {
   const { tabs } = usePrefs();
   const { width } = useWindowDimensions();
   const rest = ALL_TABS.filter((t) => t !== 'index' && !tabs.includes(t));
-  const size = Math.min(84, (Math.min(width, 720) - 32 - 24 - 12) / (tabs.length + 1));
+  /** Plek in de balk waar je een onderdeel boven houdt */
+  const [gap, setGap] = useState<number>();
+  const bar = useRef<ComponentRef<typeof View>>(null);
+  const dragging = useRef(false);
+  const sizeFor = (count: number) => Math.min(84, (Math.min(width, 720) - 32 - 24 - 12) / (count + 1));
+  const size = sizeFor(tabs.length + (gap === undefined ? 0 : 1));
+  const hover = (x: number, y: number) => { dragging.current = true; bar.current?.measureInWindow((bx, by, bw, bh) => {
+    if (!dragging.current) return;
+    // Zo breed is een vak als het nieuwe onderdeel erbij staat
+    const slot = sizeFor(tabs.length + 1);
+    const left = bx + bw / 2 - (slot * (tabs.length + 2)) / 2;
+    const over = y > by - 45 && y < by + bh + 12;
+    const next = over ? Math.max(0, Math.min(tabs.length, Math.floor((x - left) / slot))) : undefined;
+    if (next !== gap) { if (next !== undefined) Haptics.selectionAsync().catch(() => {}); setGap(next); }
+  }); };
+  const add = (t: TabID, index: number) => { dragging.current = false; setGap(undefined); setPrefs({ tabs: [...tabs.slice(0, index), t, ...tabs.slice(index)] }); };
   const item = (t: { label: string; icon: string }, dimmed?: boolean) => (
     <View style={{ alignItems: 'center', gap: 4, opacity: dimmed ? 0.4 : 1 }}>
       <Ionicons name={t.icon as 'home'} size={23} color="#fff" />
@@ -223,8 +285,8 @@ export function TabsPage() {
       <View style={{ gap: 10 }}>
         <Head text="TABBALK" />
         <View style={box}>
-          <View style={{ alignSelf: 'center', flexDirection: 'row', borderRadius: 32, paddingHorizontal: 6, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' }}>
-            <DragRow key={tabs.length} ids={tabs} size={size} height={62} onChange={(ids) => setPrefs({ tabs: ids as TabID[] })} onRemove={remove} render={(id) => item(TAB_ITEMS[id as TabID])} />
+          <View ref={bar} collapsable={false} style={{ alignSelf: 'center', flexDirection: 'row', borderRadius: 32, paddingHorizontal: 6, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' }}>
+            <DragRow key={tabs.length} ids={tabs} size={size} height={62} gap={gap} onChange={(ids) => setPrefs({ tabs: ids as TabID[] })} onRemove={remove} render={(id) => item(TAB_ITEMS[id as TabID])} />
             <View style={{ width: size, height: 62, alignItems: 'center', justifyContent: 'center' }}>{item({ label: 'Instellingen', icon: 'settings-sharp' }, true)}</View>
           </View>
         </View>
@@ -233,15 +295,11 @@ export function TabsPage() {
         <Head text="NIET IN DE BALK" />
         <View style={[box, { flexDirection: 'row', flexWrap: 'wrap', gap: 10, minHeight: 66 }]}>
           {rest.map((t) => (
-            <Pressable key={t} onPress={() => setPrefs({ tabs: [...tabs, t] })} accessibilityLabel={`${TAB_ITEMS[t].label} aan de balk toevoegen`}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 9, height: 42, borderRadius: 21, paddingHorizontal: 16, backgroundColor: pressed ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.12)' })}>
-              <Ionicons name={TAB_ITEMS[t].icon as 'home'} size={18} color="#fff" />
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{TAB_ITEMS[t].label}</Text>
-            </Pressable>
+            <TabChip key={t} tab={t} onMove={hover} onDrop={() => { if (gap !== undefined) add(t, gap); dragging.current = false; }} onTap={() => add(t, tabs.length)} />
           ))}
           {rest.length ? null : <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 15, padding: 10 }}>Alles staat in de balk.</Text>}
         </View>
-        <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14, paddingHorizontal: 20 }}>Sleep een item om het te verplaatsen. Sleep het omlaag om het uit de balk te halen, en tik hierboven om het terug te zetten.</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14, paddingHorizontal: 20 }}>Sleep onderdelen in, uit of binnen de balk.</Text>
       </View>
       <CenterButton label="Standaard herstellen" onPress={() => setPrefs({ tabs: TABS_DEFAULT, startPage: 'films' })} />
     </>
