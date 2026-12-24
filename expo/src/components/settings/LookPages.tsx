@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Loader } from '@/components/Loader';
@@ -10,7 +9,9 @@ import { channelCleaner, cleanCategories, loadHints, readyHints } from '@/lib/cl
 import type { LibrarySnapshot, MediaCategory } from '@/lib/types';
 import { setLiveView, useLiveState } from '@/lib/live';
 import { getPrefs, META_LANGUAGES, type Prefs, setPrefs, type TabID, TABS_DEFAULT, usePrefs } from '@/lib/prefs';
+import { clearTitles } from '@/lib/posters';
 import { ALL_TABS, TAB_ITEMS } from '@/lib/tabs';
+import { clearMetadata } from '@/lib/tmdb';
 import { useLibrary, useSettings } from '@/state/AppState';
 import { CenterButton } from './PlayerPages';
 
@@ -24,7 +25,7 @@ export function LookPage() {
     <>
       <SettingsCard title="Algemeen">
         <PickerRow label="App-taal" value="nl" options={[{ value: 'nl', label: 'Nederlands' }]} onChange={() => {}} />
-        <SettingsRow label="Metadata-taal" value={META_LANGUAGES.find((l) => l.value === prefs.metaLang)?.label} onPress={() => router.push({ pathname: '/settings-page', params: { page: 'taal', key: 'metaLang' } })} />
+        <PickerRow label="Metadata-taal" value={prefs.metaLang} options={META_LANGUAGES} onChange={(metaLang) => { if (metaLang === prefs.metaLang) return; setPrefs({ metaLang }); clearMetadata(); clearTitles(); }} />
         <PickerRow label="Metadata-bron" value={prefs.posterSource} onChange={set('posterSource')} options={[{ value: 'tmdb', label: 'TMDB' }, { value: 'playlist', label: 'Playlist' }]} />
         <PickerRow label="Opstartpagina" value={prefs.tabs.includes(prefs.startPage) ? prefs.startPage : prefs.tabs[0]} onChange={set('startPage')} options={prefs.tabs.map((t) => ({ value: t, label: TAB_ITEMS[t].label }))} />
         <PickerRow label="Tijdnotatie" value={prefs.clock} onChange={set('clock')} last options={[{ value: '24', label: '24-uurs (13:00)' }, { value: '12', label: '12-uurs (1:00 pm)' }]} />

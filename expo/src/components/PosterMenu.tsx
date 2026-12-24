@@ -75,8 +75,8 @@ export function PosterMenu({ anchor, item, poster, resume, onClose }: {
         { id: 'episode', label: 'Aflevering als\nbekeken markeren', tall: true, icon: icon('checkmark-circle-outline'), onPress: seen(resume, () => user.markWatched(resume.id)) },
         { id: 'series', label: 'Serie als bekeken\nmarkeren', tall: true, icon: icon('eye-outline'), onPress: seen(resume, markSeries) },
       ] : [{ id: 'movie', label: 'Als bekeken markeren', icon: icon('eye-outline'), onPress: seen(resume, () => user.markWatched(resume.id)) }]),
-      { id: 'dismiss', label: 'Verwijder uit\nVerder kijken', tall: true, icon: icon('remove-circle-outline'), onPress: then(() => user.dismiss(resume.id, resume.seriesID)) },
       resetOption,
+      { id: 'dismiss', label: 'Verwijder uit\nVerder kijken', tall: true, icon: icon('remove-circle-outline'), onPress: then(() => user.dismiss(resume.id, resume.seriesID)) },
     ] : [
       available
         ? { id: 'play', label: halfway ? 'Verder kijken' : watched ? 'Opnieuw kijken' : 'Afspelen', icon: icon('play-outline'), onPress: then(() => openPage(true)) }

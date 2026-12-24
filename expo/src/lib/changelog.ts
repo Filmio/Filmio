@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.65.1', date: '2026-12-24', title: "Quicker metadata language",
+    intro: "Small changes in Settings and in the menu under Continue watching.",
+    improved: [
+      { title: "Reset watch history has moved", text: "Hold a film or series in Continue watching. Reset watch history is now directly below Mark as watched, so the two choices about what you have seen are together." },
+      { title: "Metadata language opens as a menu", text: "Tap Metadata language in the appearance settings and the languages open in a small menu right there, just like App language. You no longer go to a separate page first." },
+      { title: "Button order looks familiar again", text: "Settings → Player → Button order has its earlier look back. Only the bar with the buttons has kept the clearer glass of the player." },
+    ],
+  },
+  {
     version: '1.65.0', date: '2026-12-24', title: "New loading icon and a better Choose source page",
     intro: "The app has its own loading icon, Choose source shows the logo of the film or series, and marking a series as watched now covers every episode.",
     added: [

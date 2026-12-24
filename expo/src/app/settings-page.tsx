@@ -25,7 +25,7 @@ const PAGES: Record<string, [title: string, page: ComponentType]> = {
   uiterlijk: ['Uiterlijk', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk indelen', TabsPage], labels: ['Zenderlabels en categorieën verbergen', LabelsPage], meldingen: ['Meldingen', NotificationsPage],
   taal: ['Taal', LanguagePage], groepen: ['Groepen', ComingSoon], premium: ['Watchtivo Premium', ComingSoon], over: ['', AboutPage], privacy: ['Privacy', PrivacyPage], bronnen: ['Bronnen en licenties', SourcesPage],
 };
-const LANGUAGE_TITLES: Record<string, string> = { audioLang: 'Audiotaal', subtitleLang: 'Ondertiteltaal', metaLang: 'Metadata-taal' };
+const LANGUAGE_TITLES: Record<string, string> = { audioLang: 'Audiotaal', subtitleLang: 'Ondertiteltaal' };
 
 export default function SettingsPage() {
   const { page = '', key = '' } = useLocalSearchParams<{ page: string; key?: string }>();
