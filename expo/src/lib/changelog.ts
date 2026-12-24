@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.68.0', date: '2026-12-24', title: "A neat card when there is no poster",
+    intro: "Films and series without a poster now get their own card, and the information window on Choose source sits right above the button.",
+    added: [
+      { title: "Popcorn card for missing posters", text: "If there is no poster for a film or series, not online and not in your playlist, you now see a glass card with popcorn, the title and the year. This also works when your playlist points to a picture that no longer exists. Before, you saw an empty box or only small grey text." },
+    ],
+    fixed: [
+      { title: "Posters that never came back", text: "If the connection dropped while the app was looking for a poster, it remembered that there was none and never tried again. It now tries again the next time you open the app, and also uses the other source if a picture cannot be loaded." },
+      { title: "Position of the information window", text: "Tap the i button next to a source on Choose source and the window now sits just above that button, for the first source and for the other sources. Before, it could end up in the wrong spot, because the app did not take into account that this page starts a little lower on the screen." },
+    ],
+  },
+  {
     version: '1.67.0', date: '2026-12-24', title: "MDBList stays up to date by itself",
     intro: "Titles you add to your watchlist on mdblist.com now show up in your Favourites without you having to do anything. Choose source also loads more calmly.",
     added: [

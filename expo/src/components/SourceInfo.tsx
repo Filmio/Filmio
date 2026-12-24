@@ -1,9 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { memo, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { languageName, usePrefs } from '@/lib/prefs';
 import type { SourceOption } from '@/lib/sources';
 import type { StreamTech } from '@/lib/types';
@@ -13,8 +12,6 @@ import { Glass, type MenuAnchor } from './ui';
 const WIDTH = 304;
 const ROW = 44;
 const PAD = 8;
-/** Ruimte tussen het knopje en het venster */
-const GAP = 10;
 
 interface Row { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; has?: boolean; /** Wat er wel is als jouw taal ontbreekt */ instead?: string }
 
@@ -28,7 +25,7 @@ function language(icon: Row['icon'], label: string, code: string, found: string[
   return { icon, label, value: wanted, has: false, instead: list };
 }
 
-interface Place { id: string; anchor: MenuAnchor }
+interface Place { id: string; /** Het knopje, gemeten vanaf de pagina zelf: die ligt als kaart lager dan de bovenkant van het scherm */ anchor: MenuAnchor; page: { width: number; height: number } }
 export interface InfoHandle { open(place: Place): void }
 
 /** Venster met de gegevens van een bron. Openen gaat via de ref, zodat de pagina eronder niet opnieuw getekend hoeft te worden. */
@@ -36,13 +33,11 @@ export const InfoWindow = memo(function InfoWindow({ ref, sources, checked }: { 
   const [place, setPlace] = useState<Place>();
   useImperativeHandle(ref, () => ({ open: setPlace }), []);
   const source = place && sources.find((o) => o.id === place.id);
-  return source ? <Panel anchor={place.anchor} tech={source.tech ?? {}} busy={!checked[source.id]} onClose={() => setPlace(undefined)} /> : null;
+  return source ? <Panel anchor={place.anchor} page={place.page} tech={source.tech ?? {}} busy={!checked[source.id]} onClose={() => setPlace(undefined)} /> : null;
 });
 
 /** Glazen venster bij het infoknopje, dat op dezelfde manier openveert als de keuzemenu's. Het knopje zelf blijft gewoon staan. */
-function Panel({ anchor, tech: t, busy, onClose }: { anchor: MenuAnchor; tech: StreamTech; busy: boolean; onClose(): void }) {
-  const { width: screenW, height: screenH } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
+function Panel({ anchor, page, tech: t, busy, onClose }: { anchor: MenuAnchor; page: Place['page']; tech: StreamTech; busy: boolean; onClose(): void }) {
   const { audioLang, subtitleLang } = usePrefs();
   const bits = t.sizeBytes && t.duration && t.duration > 60 ? (t.sizeBytes * 8) / t.duration / 1e6 : 0;
   const minutes = t.duration ? Math.round(t.duration / 60) : 0;
@@ -58,10 +53,13 @@ function Panel({ anchor, tech: t, busy, onClose }: { anchor: MenuAnchor; tech: S
   const note = busy ? 'Gegevens ophalen' : rows.length ? undefined : 'Geen informatie bekend';
   const full = PAD * 2 + rows.length * ROW + rows.filter((r) => r.instead).length * 18 + (note ? ROW : 0);
 
-  const width = Math.min(WIDTH, screenW - 36);
+  const width = Math.min(WIDTH, page.width - 36);
   const right = anchor.x + anchor.width;
   const left = Math.max(18, right - width);
-  const up = anchor.y - full - GAP > insets.top + 8 || anchor.y > screenH / 2;
+  // Hangt vlak boven het knopje. Om een klein icoon zit al ruimte, dus daar hoeft minder bij
+  const gap = anchor.height > 50 ? 10 : 2;
+  // Alleen helemaal bovenaan de pagina is er geen plaats: dan eronder
+  const up = anchor.y - full - gap > 8;
 
   // Komen de gegevens binnen terwijl het openstaat, dan groeit het venster rustig mee
   const size = useRef(new Animated.Value(full)).current;
@@ -71,10 +69,10 @@ function Panel({ anchor, tech: t, busy, onClose }: { anchor: MenuAnchor; tech: S
     before.current = full;
     Animated.timing(size, { toValue: full, duration: reduceMotion() ? 0 : 220, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
   }, [full, size]);
-  const edge = up ? { bottom: screenH - anchor.y + GAP } : { top: anchor.y + anchor.height + GAP };
+  const edge = up ? { bottom: page.height - anchor.y + gap } : { top: anchor.y + anchor.height + gap };
 
   return (
-    <Modal visible transparent animationType="fade" supportedOrientations={['portrait', 'landscape']} onRequestClose={onClose}>
+    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Informatie sluiten" />
       <PopIn origin={`${Math.round(anchor.x + anchor.width / 2 - left)}px ${up ? '100%' : '0%'}`} style={{ position: 'absolute', left, width, ...edge }}>
         <Animated.View style={{ height: size }}>
@@ -104,6 +102,6 @@ function Panel({ anchor, tech: t, busy, onClose }: { anchor: MenuAnchor; tech: S
         </Glass>
         </Animated.View>
       </PopIn>
-    </Modal>
+    </View>
   );
 }

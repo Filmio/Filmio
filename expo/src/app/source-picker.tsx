@@ -29,6 +29,8 @@ export default function SourcePickerScreen() {
   const [checked, setChecked] = useState<Record<string, true>>({});
   /** Het venster dat uit een infoknopje komt */
   const info = useRef<InfoHandle>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const root = useRef<any>(null);
   const [picture, setPicture] = useState(req?.imageURL);
   const [noLogo, setNoLogo] = useState(false);
 
@@ -92,7 +94,10 @@ export default function SourcePickerScreen() {
     // Pas openen als dit venster helemaal weg is
     setTimeout(() => o.play(), 500);
   };
-  const show = (id: string) => (anchor: MenuAnchor) => { info.current?.open({ id, anchor }); Haptics.selectionAsync().catch(() => {}); };
+  const show = (id: string) => (anchor: MenuAnchor) => root.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
+    info.current?.open({ id, anchor: { ...anchor, x: anchor.x - x, y: anchor.y - y }, page: { width: w, height: h } });
+    Haptics.selectionAsync().catch(() => {});
+  });
 
   const episode = best.episode?.match(/S(\d+): E(\d+)/);
   const under = episode ? `Seizoen ${episode[1]}, aflevering ${episode[2]}` : req.year ? String(req.year) : undefined;
@@ -104,7 +109,7 @@ export default function SourcePickerScreen() {
   const facts = factsOf(best);
 
   return (
-    <View style={{ flex: 1, backgroundColor: Theme.background }}>
+    <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: Theme.background }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <View style={{ height: tall }}>
           <Image source={large} placeholder={large === picture ? undefined : picture} placeholderContentFit="cover" style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={req.wide ? 'center' : 'top'} transition={250} />

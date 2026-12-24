@@ -4,12 +4,12 @@ import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { memo, type ReactNode, useCallback, useRef } from 'react';
+import { memo, type ReactNode, useCallback, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MediaCategory, PosterItem, Ratings } from '@/lib/types';
-import { stash, subjectAvailable } from '@/lib/utils';
+import { stash, subjectAvailable, tmdbYear } from '@/lib/utils';
 import { usePoster, usePosterTitle } from '@/lib/posters';
 import { useScore } from '@/lib/scores';
 import { usePrefs } from '@/lib/prefs';
@@ -208,11 +208,30 @@ export function openList(title: string, items: PosterItem[], hideHeart = false, 
   router.push({ pathname: '/list', params: { title, key: stash(items), ...(hideHeart ? { hideHeart: '1' } : {}), ...(flow ? { flow: '1' } : {}), ...fullParam() } });
 }
 
+/** Geen poster, niet bij de metadata en niet in de playlist: popcorn op glas met de titel en het jaar. */
+function NoPoster({ item, width }: { item: PosterItem; width: number }) {
+  const year = item.subject.movie?.year ?? item.subject.series?.year ?? tmdbYear(item.subject.tmdb);
+  const round = Math.round(width * 0.5);
+  const font = Math.max(12, Math.min(17, Math.round(width * 0.105)));
+  return (
+    <LinearGradient colors={['rgba(255,255,255,0.19)', 'rgba(255,255,255,0.06)']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }}
+      style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9, borderRadius: Theme.posterRadius, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.24)' }]}>
+      <View style={{ width: round, height: round, borderRadius: round / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.13)', marginBottom: Math.round(width * 0.09) }}>
+        <MaterialCommunityIcons name="popcorn" size={Math.round(round * 0.58)} color="#fff" />
+      </View>
+      <Text numberOfLines={3} style={{ color: '#fff', fontSize: font, lineHeight: Math.round(font * 1.25), fontWeight: '700', textAlign: 'center' }}>{item.title}</Text>
+      {year ? <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: font - 1, marginTop: 3 }}>{year}</Text> : null}
+    </LinearGradient>
+  );
+}
+
 const SCORE_NAMES = { none: '', imdb: 'IMDb', tmdb: 'TMDB', rt: 'RT' };
 export const PosterCard = memo(function PosterCard({ item, width = Theme.posterWidth, dimsUnavailable = false, hideHeart = false }: { item: PosterItem; width?: number; dimsUnavailable?: boolean; /** In Favorieten is een hartje overbodig */ hideHeart?: boolean }) {
   const { favorites, watched } = useMarks();
   const { showPosterTitles } = useSettings();
-  const poster = usePoster(item);
+  /** Playlists verwijzen vaak naar een plaatje dat niet meer bestaat: dan het volgende proberen */
+  const [broken, setBroken] = useState<string[]>([]);
+  const poster = usePoster(item, broken);
   const displayTitle = usePosterTitle(item, showPosterTitles);
   const isFavorite = !hideHeart && favorites.has(item.id);
   const { posterScore } = usePrefs();
@@ -224,12 +243,8 @@ export const PosterCard = memo(function PosterCard({ item, width = Theme.posterW
   const face = (
     <>
         {poster ? (
-          <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} recyclingKey={item.id} />
-        ) : poster === undefined ? null : (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 10 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600', textAlign: 'center' }}>{item.title}</Text>
-          </View>
-        )}
+          <Image source={poster} onError={() => setBroken((b) => (b.includes(poster) ? b : [...b, poster]))} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} recyclingKey={item.id} />
+        ) : poster === undefined ? null : <NoPoster item={item} width={width} />}
         <View style={{ position: 'absolute', top: 6, left: 9, gap: 2, alignItems: 'flex-start' }}>
           {/* Hartje onder het trending-nummer */}
           {item.rank ? <Text style={styles.rank}>{item.rank}</Text> : null}
