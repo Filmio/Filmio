@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { tvdbReady } from '@/lib/tvdb';
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, AppState, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Loader } from '@/components/Loader';
+import { tvdbReady } from '@/lib/tvdb';
 import { Text } from '@/components/Text';
 import { DragRow } from '@/components/DragRow';
 import { openSettingsPage, PickerRow, SettingsCard, SettingsRow, SwitchRow } from '@/components/settingsUI';
@@ -28,8 +28,9 @@ export function LookPage() {
       <SettingsCard title="Algemeen">
         <PickerRow label="App-taal" value="nl" options={[{ value: 'nl', label: 'Nederlands' }]} onChange={() => {}} />
         <PickerRow label="Metadata-taal" value={prefs.metaLang} options={META_LANGUAGES} onChange={(metaLang) => { if (metaLang === prefs.metaLang) return; setPrefs({ metaLang }); clearMetadata(); clearTitles(); }} />
-        <PickerRow label="Metadata-bron" value={prefs.posterSource === 'tvdb' && !tvdbReady ? 'tmdb' : prefs.posterSource} onChange={(posterSource) => { if (posterSource === prefs.posterSource) return; setPrefs({ posterSource }); clearMetadata(); }}
-          options={[{ value: 'tmdb', label: 'TMDB' }, ...(tvdbReady ? [{ value: 'tvdb' as const, label: 'TheTVDB' }] : []), { value: 'playlist', label: 'Playlist' }]} />
+        <PickerRow label="Metadata-bron" value={prefs.posterSource} onChange={set('posterSource')} options={[{ value: 'tmdb', label: 'TMDB' }, { value: 'playlist', label: 'Provider' }]} />
+        <PickerRow label="Afleveringsgegevens" value={tvdbReady ? prefs.episodeSource : 'tmdb'} onChange={(episodeSource) => { if (episodeSource === prefs.episodeSource) return; setPrefs({ episodeSource }); clearMetadata(); }}
+          options={[{ value: 'tmdb', label: 'TMDB' }, ...(tvdbReady ? [{ value: 'tvdb' as const, label: 'TheTVDB' }] : [])]} />
         <PickerRow label="Opstartpagina" value={prefs.tabs.includes(prefs.startPage) ? prefs.startPage : prefs.tabs[0]} onChange={set('startPage')} options={prefs.tabs.map((t) => ({ value: t, label: TAB_ITEMS[t].label }))} />
         <PickerRow label="Tijdnotatie" value={prefs.clock} onChange={set('clock')} last options={[{ value: '24', label: '24-uurs (13:00)' }, { value: '12', label: '12-uurs (1:00 pm)' }]} />
       </SettingsCard>

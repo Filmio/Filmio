@@ -112,8 +112,7 @@ export function uniqueBy<T>(items: T[], key: (t: T) => string): T[] {
 
 // MARK: TMDB-helpers
 
-/** Van TMDB komt alleen het laatste stuk van het adres, van TheTVDB het hele adres */
-export const tmdbImage = (path: string | undefined, size: string) => (path?.startsWith('http') ? path : path ? `https://image.tmdb.org/t/p/${size}${path}` : undefined);
+export const tmdbImage = (path: string | undefined, size: string) => (path ? `https://image.tmdb.org/t/p/${size}${path}` : undefined);
 export const tmdbPoster = (t?: TMDBItem) => tmdbImage(t?.posterPath, 'w342');
 export const tmdbBackdrop = (t?: TMDBItem) => tmdbImage(t?.backdropPath, 'w1280');
 export const tmdbYear = (t?: TMDBItem) => (t?.releaseDate && t.releaseDate.length >= 4 ? Number(t.releaseDate.slice(0, 4)) : undefined);

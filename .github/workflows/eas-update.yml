@@ -63,7 +63,7 @@ jobs:
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 -H 'Content-Type: application/json' -d "{\"apikey\":\"$TVDB\"}" https://api4.thetvdb.com/v4/login)
             [ "$code" = 200 ] && echo "::notice::TVDB_KEY werkt" || { echo "::error::TVDB_KEY werkt niet (antwoord $code, lengte ${#TVDB})"; fout=1; }
           else
-            echo "::notice::TVDB_KEY ontbreekt, TheTVDB is niet te kiezen"
+            echo "::notice::TVDB_KEY ontbreekt, TheTVDB is niet te kiezen voor afleveringen"
           fi
           exit $fout
 

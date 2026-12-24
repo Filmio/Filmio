@@ -20,7 +20,6 @@ import { useLiveGroups } from '@/lib/live';
 import { getPrefs } from '@/lib/prefs';
 import { prepareSearch, tileImages, useSearchHome } from '@/lib/searchHome';
 import * as TMDB from '@/lib/tmdb';
-import { withTVDB } from '@/lib/tvdb';
 import type { Movie, PosterItem, Series, TMDBItem } from '@/lib/types';
 import { normalize, posterFromMovie, posterFromSeries, tmdbBackdrop, tmdbYear } from '@/lib/utils';
 import { useLibrary } from '@/state/AppState';
@@ -107,7 +106,7 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
     const isMovie = top.id.startsWith('movie-');
     const item = isMovie ? posterFromMovie(top as Movie) : posterFromSeries(top as Series);
     setBest({ item });
-    TMDB.resolve(top.tmdbID, top.title, top.year, isMovie ? 'movie' : 'series').then(withTVDB).then((tmdb) => {
+    TMDB.resolve(top.tmdbID, top.title, top.year, isMovie ? 'movie' : 'series').then((tmdb) => {
       if (!cancelled && tmdb) setBest({ item: { ...item, subject: { ...item.subject, tmdb } }, tmdb });
     });
     return () => { cancelled = true; };

@@ -152,7 +152,7 @@ export function SourcesPage() {
     <>
       <SettingsCard title="Gegevens">
         {link('TMDB', 'Films en series', 'https://www.themoviedb.org')}
-        {tvdbReady ? link('TheTVDB', 'Films en series', 'https://thetvdb.com') : null}
+        {tvdbReady ? link('TheTVDB', 'Afleveringen', 'https://thetvdb.com') : null}
         {link('OMDb', 'Scores', 'https://www.omdbapi.com')}
         {link('MDBList', 'Scores en lijsten', 'https://mdblist.com')}
         {link('Trakt', 'Kijkgeschiedenis', 'https://trakt.tv')}

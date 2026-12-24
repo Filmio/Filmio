@@ -58,7 +58,9 @@ export interface Prefs {
   subtitleStyle: SubtitleStyle;
   // Uiterlijk
   metaLang: string;
-  posterSource: 'tmdb' | 'tvdb' | 'playlist';
+  posterSource: 'tmdb' | 'playlist';
+  /** Titels, beschrijvingen en beelden van afleveringen */
+  episodeSource: 'tmdb' | 'tvdb';
   startPage: TabID;
   clock: '24' | '12';
   tabs: TabID[];
@@ -82,7 +84,7 @@ const DEFAULTS: Prefs = {
   engineLive: 'auto', engineVOD: 'auto', audioLang: '', subtitles: 'vod', subtitleLang: '', forced: false, asyncDecode: true,
   tools: TOOLS_DEFAULT, autoNext: true, nextButton: true, nextBefore: 0, skipIntro: true, autoSkipIntro: false, back: 10, forward: 10,
   liveRewind: true, liveWindow: 60, liveStep: 15, subtitleStyle: SUBTITLE_DEFAULT,
-  metaLang: 'nl-NL', posterSource: 'tmdb', startPage: 'films', clock: '24', tabs: TABS_DEFAULT,
+  metaLang: 'nl-NL', posterSource: 'tmdb', episodeSource: 'tmdb', startPage: 'films', clock: '24', tabs: TABS_DEFAULT,
   hideChannelNames: false, rawLogos: true,
   posterScore: 'none',
   hiddenLabels: [], hiddenFolderLabels: [], engineOnce: true,
@@ -109,6 +111,8 @@ export async function loadPrefs(id: string) {
     for (const k of Object.keys(saved)) if (!(k in DEFAULTS)) delete (saved as Record<string, unknown>)[k];
     // De speler van Apple is geen keuze meer
     for (const k of ['engineLive', 'engineVOD'] as const) if ((saved[k] as string) === 'apple' || !saved.engineOnce) delete saved[k];
+    // In 1.79.0 was TheTVDB nog een metadata-bron; nu is het een keuze voor afleveringen
+    if ((saved.posterSource as string) === 'tvdb') { delete saved.posterSource; saved.episodeSource = 'tvdb'; }
     // Zenders en mappen hadden eerst samen één lijst
     if (saved.hiddenLabels && !saved.hiddenFolderLabels) saved.hiddenFolderLabels = saved.hiddenLabels;
     for (const k of ['hiddenLabels', 'hiddenFolderLabels'] as const) if (saved[k] && !ownChoice(saved[k])) delete saved[k];

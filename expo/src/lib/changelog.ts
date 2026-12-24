@@ -26,6 +26,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.80.0', date: '2026-12-24', title: "Choose where episode information comes from",
+    intro: "TheTVDB is now a separate choice for episodes, and Metadata-bron is simple again.",
+    added: [
+      { title: "Afleveringsgegevens", text: "Go to Settings → Uiterlijk. Right below Metadata-bron you now find Afleveringsgegevens, where you choose TMDB or TheTVDB. This decides where the titles, descriptions, pictures and dates of episodes come from, on the page of a series, in the player and when downloading. If TheTVDB does not have something, you see what TMDB has." },
+    ],
+    improved: [
+      { title: "Metadata-bron: TMDB or Provider", text: "Metadata-bron now only has TMDB and Provider. Provider was called Playlist before and uses the posters of your own provider. Had you already chosen TheTVDB there? Then it is now set for episodes automatically, and the posters come from TMDB again." },
+    ],
+  },
+  {
     version: '1.79.0', date: '2026-12-24', title: "TheTVDB as a source for posters and descriptions",
     intro: "You can now choose where posters, pictures and descriptions come from: TMDB, TheTVDB or your playlist.",
     added: [

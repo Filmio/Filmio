@@ -240,8 +240,6 @@ export interface TMDBItem {
   voteAverage: number;
   releaseDate?: string;
   genreIDs?: number[];
-  /** Teksten en beelden komen van TheTVDB; het nummer blijft dat van TMDB */
-  source?: 'tvdb';
 }
 
 export interface TMDBDetails {

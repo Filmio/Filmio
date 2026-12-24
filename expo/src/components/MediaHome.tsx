@@ -11,7 +11,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { play, requestFromProgress } from '@/lib/player';
 import { getSourcePrefs } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
-import { usesTVDB, withTVDB } from '@/lib/tvdb';
 import {
   type HeroEntry, type Movie, type PosterItem, progressFraction, remainingMinutes, type Series, type TMDBItem, type WatchProgress,
 } from '@/lib/types';
@@ -159,16 +158,16 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       const complete = (e: HeroEntry) => !!e.imageURL && !!e.overview?.trim();
       const picked = available.filter((e) => !!e.imageURL).slice(0, 16);
       // Staan er al slides, dan pas wisselen als de nieuwe helemaal compleet zijn (met logo en scores)
-      setHero((prev) => (prev.length || usesTVDB() ? prev : picked.filter(complete).slice(0, 10)));
+      setHero((prev) => (prev.length ? prev : picked.filter(complete).slice(0, 10)));
 
       const enriched = await Promise.all(picked.map(async (entry) => {
-        const tmdb = await withTVDB(entry.subject.tmdb!);
+        const tmdb = entry.subject.tmdb!;
         const [details, extra] = await Promise.all([TMDB.detailsOrUndefined(tmdb), TMDB.extraRatings(tmdb.id, tmdb.mediaType)]);
         return {
-          ...entry, title: tmdb.title, imageURL: tmdbBackdrop(tmdb), subject: { ...entry.subject, tmdb },
+          ...entry,
           logoURL: details?.logoURL,
           meta: metaLine(entry.year, details, entry.kind),
-          overview: tmdb.overview || details?.overview || '',
+          overview: entry.overview || details?.overview || '',
           ratings: TMDB.mergeRatings(entry.ratings, extra),
         };
       }));
@@ -186,7 +185,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library.snapshot.movies, settings.mdblistKey, kind, prefs.metaLang, prefs.posterSource]);
+  }, [library.snapshot.movies, settings.mdblistKey, kind, prefs.metaLang]);
 
   useEffect(() => { if (heroIndex >= hero.length && heroIndex > 0) setHeroIndex(Math.max(0, hero.length - 1)); }, [hero.length, heroIndex]);
 

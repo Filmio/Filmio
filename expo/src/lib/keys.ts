@@ -5,6 +5,6 @@
 export const TMDB_KEY = (process.env.EXPO_PUBLIC_TMDB_KEY ?? '').trim();
 /** Nummer waarmee Watchtivo zich bij Trakt meldt (geen geheim); zonder dit nummer staat Trakt op "Binnenkort" */
 export const TRAKT_ID = (process.env.EXPO_PUBLIC_TRAKT_ID ?? '').trim();
-/** Sleutel van TheTVDB (GitHub: TVDB_KEY); zonder deze sleutel is TheTVDB niet te kiezen als metadata-bron */
+/** Sleutel van TheTVDB (GitHub: TVDB_KEY); zonder deze sleutel is TheTVDB niet te kiezen bij Afleveringsgegevens */
 export const TVDB_KEY = (process.env.EXPO_PUBLIC_TVDB_KEY ?? '').trim();
 export const OMDB_KEY = (process.env.EXPO_PUBLIC_OMDB_KEY ?? '').trim();

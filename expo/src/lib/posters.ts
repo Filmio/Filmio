@@ -2,19 +2,16 @@ import AsyncStorage from '@/lib/store';
 import { useEffect, useState } from 'react';
 import * as TMDB from './tmdb';
 import type { PosterItem } from './types';
-import { getPrefs, usePref } from './prefs';
-import { tvdbPoster, tvdbReady, usesTVDB } from './tvdb';
+import { usePref } from './prefs';
 import { subjectKind, tmdbPoster } from './utils';
 
 /**
- * Posters komen van TMDB of TheTVDB (Instellingen → Uiterlijk → Metadata-bron). Hebben die geen poster, dan gebruiken we die van de playlist.
+ * Posters komen altijd van TMDB. Alleen als TMDB geen poster heeft, gebruiken we die van de playlist.
  * Resultaten worden onthouden (ook tussen app-starts) zodat we TMDB niet steeds opnieuw vragen.
  */
 const STORAGE_KEY = 'watchtivo.tmdbPosters.v1';
 const memory = new Map<string, string>(); // item-id -> poster-url ('' = geen TMDB-poster)
 const pending = new Map<string, Promise<string>>();
-/** Elke bron onthoudt zijn eigen posters */
-const memoryKey = (id: string) => (getPrefs().posterSource === 'tvdb' && tvdbReady ? `tvdb|${id}` : id);
 let loaded = false;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let active = 0;
@@ -52,24 +49,21 @@ function limited<T>(task: () => Promise<T>): Promise<T> {
 
 async function lookup(item: PosterItem): Promise<string> {
   await loadPromise;
-  const key = memoryKey(item.id);
-  const cached = memory.get(key);
+  const cached = memory.get(item.id);
   if (cached !== undefined) return cached;
-  const existing = pending.get(key);
+  const existing = pending.get(item.id);
   if (existing) return existing;
   const kind = subjectKind(item.subject);
   const source = item.subject.movie ?? item.subject.series;
-  /** Was TheTVDB niet bereikbaar, dan nu die van TMDB tonen, maar het de volgende keer opnieuw proberen */
-  let final = true;
   const task = limited(async () => {
-    const tmdb = item.subject.tmdb ?? await TMDB.resolve(source?.tmdbID, source?.title ?? item.title, source?.year, kind);
+    const tmdb = await TMDB.resolve(source?.tmdbID, source?.title ?? item.title, source?.year, kind);
     if (tmdb?.title) { titles.set(item.id, tmdb.title); scheduleTitleSave(); }
-    return (tmdb && usesTVDB() ? await tvdbPoster(tmdb).catch(() => { final = false; return undefined; }) : undefined) ?? tmdbPoster(tmdb) ?? '';
+    return tmdbPoster(tmdb) ?? '';
   }).catch(() => '');
-  pending.set(key, task);
+  pending.set(item.id, task);
   const url = await task;
-  pending.delete(key);
-  if (final) memory.set(key, url);
+  pending.delete(item.id);
+  memory.set(item.id, url);
   scheduleSave();
   return url;
 }
@@ -77,25 +71,22 @@ async function lookup(item: PosterItem): Promise<string> {
 /** Geeft de TMDB-poster, of de playlist-poster als TMDB er geen heeft. `undefined` = nog aan het laden. */
 export function usePoster(item: PosterItem, /** Plaatjes die niet te laden waren */ broken: string[] = []): string | undefined | null {
   const fits = (x?: string) => (x && !broken.includes(x) ? x : undefined);
-  const source = usePref('posterSource');
-  const other = source === 'tvdb' && tvdbReady;
-  const own = fits(source === 'playlist' ? item.subject.movie?.posterURL ?? item.subject.series?.posterURL : undefined);
-  // Met TheTVDB als bron telt een poster van TMDB pas mee als TheTVDB er geen heeft
-  const direct = other && item.subject.tmdb?.source !== 'tvdb' ? undefined : tmdbPoster(item.subject.tmdb);
-  const initial = direct ?? (loaded ? memory.get(memoryKey(item.id)) : undefined);
+  const own = fits(usePref('posterSource') === 'playlist' ? item.subject.movie?.posterURL ?? item.subject.series?.posterURL : undefined);
+  const direct = tmdbPoster(item.subject.tmdb);
+  const initial = direct ?? (loaded ? memory.get(item.id) : undefined);
   const [url, setUrl] = useState<string | undefined>(initial);
 
   useEffect(() => {
     if (own) return;
     if (direct) { setUrl(direct); return; }
     let cancelled = false;
-    const cached = loaded ? memory.get(memoryKey(item.id)) : undefined;
+    const cached = loaded ? memory.get(item.id) : undefined;
     if (cached !== undefined) { setUrl(cached); return; }
     if (!TMDB.hasTMDBKey()) { setUrl(''); return; }
     setUrl(undefined);
     lookup(item).then((u) => { if (!cancelled) setUrl(u); });
     return () => { cancelled = true; };
-  }, [item.id, direct, own, other]);
+  }, [item.id, direct, own]);
 
   if (own) return own;
   if (url === undefined) return undefined;
