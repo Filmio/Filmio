@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.75.1', date: '2026-12-24', title: "Start watching sooner",
+    intro: "Setting up a new profile is one question shorter.",
+    improved: [
+      { title: "Linking accounts moved out of the start", text: "The question about linking Trakt or MDBList is no longer part of setting up a profile. After choosing your subtitles you go straight into the app. You can still link both at any time in Settings → Kijkstatus." },
+    ],
+  },
+  {
     version: '1.75.0', date: '2026-12-24', title: "Pick your languages with one tap",
     intro: "The questions about audio and subtitles for a new profile are clearer and quicker, and there are more languages to choose from.",
     added: [

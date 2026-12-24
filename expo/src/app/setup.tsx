@@ -7,15 +7,12 @@ import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { playProfileIntro } from '@/components/ProfileIntro';
 import { SettingsCard, SettingsRow } from '@/components/settingsUI';
-import { linkStatus, ServiceRow } from '@/components/settings/ServiceRow';
 import { Segments, SetupStep, useFilmPicture } from '@/components/SetupStep';
 import { SubtitleText } from '@/components/SubtitleText';
 import { LANGUAGES, languageName, setPrefs, setSubtitleStyle, type SubtitleStyle, usePrefs } from '@/lib/prefs';
-import { mdbSync, traktSync } from '@/lib/syncs';
-import { traktReady, useTrakt } from '@/lib/trakt';
 import { markWhoDone, profileColor, useSettings } from '@/state/AppState';
 
-type Step = 'audio' | 'subtitles' | 'style' | 'link';
+type Step = 'audio' | 'subtitles' | 'style';
 
 /** De taal van de iPhone staat bij de ondertiteling bovenaan en vast aangevinkt. */
 const phoneLanguage = () => {
@@ -49,8 +46,7 @@ export default function SetupScreen() {
   const [subs, setSubs] = useState(prefs.subtitleLang || phone);
   const [ending, setEnding] = useState(false);
 
-  const all: Step[] = ['audio', 'subtitles', 'style', 'link'];
-  const steps = all.filter((s) => s !== 'style' || subs);
+  const steps: Step[] = ['audio', 'subtitles', 'style'];
   const at = steps.indexOf(step);
   const before = first ? 2 : 0;
   const go = (to: number) => { Haptics.selectionAsync().catch(() => {}); setFrom(to > at ? 1 : -1); setStep(steps[to]); };
@@ -64,15 +60,15 @@ export default function SetupScreen() {
       onCovered: () => { if (router.canDismiss()) router.dismissAll(); router.replace('/'); },
     });
   };
-  const frame = { step: before + all.indexOf(step) + 1, total: before + all.length, from, onBack: at > 0 ? () => go(at - 1) : first ? undefined : null };
+  const frame = { step: before + at + 1, total: before + steps.length, from, onBack: at > 0 ? () => go(at - 1) : first ? undefined : null };
 
-  /** Een tik zet het vinkje, en daarna komt vanzelf de volgende vraag. */
-  const pick = (save: () => void, next: Step) => {
+  /** Een tik zet het vinkje, en daarna komt vanzelf de volgende vraag. Zonder ondertiteling is er niets meer te vragen. */
+  const pick = (save: () => void, next?: Step) => {
     if (picked.current) return;
     picked.current = true;
     Haptics.selectionAsync().catch(() => {});
     save();
-    setTimeout(() => { picked.current = false; setFrom(1); setStep(next); }, 260);
+    setTimeout(() => { picked.current = false; if (!next) { finish(); return; } setFrom(1); setStep(next); }, 260);
   };
   const saveSubs = (code: string) => setPrefs(code ? { subtitleLang: code, subtitles: prefs.subtitles === 'off' ? 'vod' : prefs.subtitles } : { subtitleLang: '', subtitles: 'off' });
 
@@ -82,12 +78,12 @@ export default function SetupScreen() {
     </SetupStep>
   );
   if (step === 'subtitles') return (
-    <SetupStep key={step} {...frame} title="Standaard ondertiteling" text={`De taal van de tekst bij films en series.\n${LATER}`} onSkip={() => { saveSubs(subs); go(at + 1); }}>
-      <LanguageList top={[phone, '']} none="Geen ondertiteling" value={subs} onChange={(code) => pick(() => { setSubs(code); saveSubs(code); }, code ? 'style' : 'link')} />
+    <SetupStep key={step} {...frame} title="Standaard ondertiteling" text={`De taal van de tekst bij films en series.\n${LATER}`} onSkip={() => { saveSubs(subs); if (subs) go(at + 1); else finish(); }}>
+      <LanguageList top={[phone, '']} none="Geen ondertiteling" value={subs} onChange={(code) => pick(() => { setSubs(code); saveSubs(code); }, code ? 'style' : undefined)} />
     </SetupStep>
   );
-  if (step === 'style') return (
-    <SetupStep key={step} {...frame} title="Stijl van ondertitels" text={`Zo staan de ondertitels in beeld.\n${LATER}`} button="Volgende" onSkip={() => go(at + 1)} onNext={() => go(at + 1)}>
+  return (
+    <SetupStep key={step} {...frame} title="Stijl van ondertitels" text={`Zo staan de ondertitels in beeld.\n${LATER}`} button="Beginnen met kijken" busy={ending} onNext={finish}>
       <Sample text={SAMPLE[subs] ?? SAMPLE.nl} style={prefs.subtitleStyle} />
       <Segments label="Grootte" value={String(prefs.subtitleStyle.size)} options={SIZES} onChange={(size) => setSubtitleStyle({ size: Number(size), system: false })} />
       <Segments label="Stijl" value={lookOf(prefs.subtitleStyle)} onChange={(look) => setSubtitleStyle({ ...LOOKS[look], system: false })}
@@ -95,7 +91,6 @@ export default function SetupScreen() {
       <Segments label="Tonen bij" value={prefs.subtitles === 'off' ? undefined : prefs.subtitles} onChange={(subtitles) => setPrefs({ subtitles })} options={[{ value: 'vod', label: 'Films en series' }, { value: 'live', label: 'Live tv' }, { value: 'always', label: 'Altijd' }]} />
     </SetupStep>
   );
-  return <LinkStep key={step} frame={frame} busy={ending} onDone={finish} />;
 }
 
 /** Bovenaan de meest gekozen antwoorden, daaronder alle andere talen op alfabet. */
@@ -122,21 +117,3 @@ function Sample({ text, style }: { text: string; style: SubtitleStyle }) {
     </LinearGradient>
   );
 }
-
-function LinkStep({ frame, busy, onDone }: { frame: Pick<Parameters<typeof SetupStep>[0], 'step' | 'total' | 'from' | 'onBack'>; busy: boolean; onDone(): void }) {
-  const { mdblistKey, activeProfileID } = useSettings();
-  const trakt = useTrakt(activeProfileID);
-  const mdb = mdbSync.useStatus();
-  const tr = traktSync.useStatus();
-  const open = (page: string) => router.push({ pathname: '/settings-page', params: { page } });
-  const linked = !!mdblistKey || !!trakt.link;
-  return (
-    <SetupStep {...frame} title="Overal verder kijken?" text={`Koppel je account bij Trakt of MDBList.\n${LATER}`} button={linked ? 'Beginnen met kijken' : 'Later doen'} busy={busy} onNext={onDone}>
-      <SettingsCard>
-        {traktReady ? <ServiceRow service="trakt" {...(trakt.link ? pickStatus(tr) : { status: 'Koppelen' })} onPress={() => open('trakt')} /> : null}
-        <ServiceRow service="mdblist" {...(mdblistKey ? pickStatus(mdb) : { status: 'Koppelen' })} onPress={() => open('mdblist')} last />
-      </SettingsCard>
-    </SetupStep>
-  );
-}
-const pickStatus = (s: Parameters<typeof linkStatus>[0]) => { const { text, dot } = linkStatus(s, s.busy); return { status: text, dot }; };
