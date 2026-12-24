@@ -29,9 +29,30 @@ export default function BackdropPickerScreen() {
   const tile = (Math.min(width, 900) - 32 - gap * (cols - 1)) / cols;
   const choose = (url?: string) => { setCustomBackdrop(key, url); router.back(); };
 
-  const Tile = ({ url, label, selected }: { url?: string; label?: string; selected: boolean }) => (
-    <Pressable onPress={() => choose(label ? undefined : url)} accessibilityLabel={label ?? 'Achtergrond kiezen'}
-      style={{ width: tile, height: tile * 1.45, borderRadius: 14, overflow: 'hidden', backgroundColor: Theme.card, borderWidth: selected ? 3 : 0, borderColor: '#5B9BFF' }}>
+  return (
+    <View style={{ flex: 1, backgroundColor: '#1c1c1e' }}>
+      <View style={{ height: 64, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
+        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>Achtergrond kiezen</Text>
+        <Pressable onPress={() => router.back()} accessibilityLabel="Sluiten" style={{ position: 'absolute', left: 16 }}>
+          <Glass style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="close" size={22} color="#fff" />
+          </Glass>
+        </Pressable>
+      </View>
+      <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap, paddingHorizontal: 16, paddingBottom: insets.bottom + 30, maxWidth: 900, alignSelf: 'center' }}>
+        <Tile url={auto} label="Automatisch" selected={!current} width={tile} onPress={() => choose()} />
+        {images?.map((url) => <Tile key={url} url={url} selected={current === url} width={tile} onPress={() => choose(url)} />)}
+      </ScrollView>
+      {images === undefined ? <Loader style={{ position: 'absolute', top: 140, alignSelf: 'center' }} /> : null}
+      {images && !images.length ? <Text style={{ color: Theme.secondaryText, textAlign: 'center', position: 'absolute', top: 160, alignSelf: 'center' }}>Geen andere achtergronden gevonden.</Text> : null}
+    </View>
+  );
+}
+
+function Tile({ url, label, selected, width, onPress }: { url?: string; label?: string; selected: boolean; width: number; onPress(): void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={label ?? 'Achtergrond kiezen'}
+      style={{ width, height: width * 1.45, borderRadius: 14, overflow: 'hidden', backgroundColor: Theme.card, borderWidth: selected ? 3 : 0, borderColor: '#5B9BFF' }}>
       {url ? <Image source={url.replace('/w1280/', '/w500/')} style={{ flex: 1 }} contentFit="cover" transition={200} /> : null}
       {label ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)', paddingVertical: 5 }}>
@@ -44,24 +65,5 @@ export default function BackdropPickerScreen() {
         </View>
       ) : null}
     </Pressable>
-  );
-
-  return (
-    <View style={{ flex: 1, backgroundColor: '#1c1c1e' }}>
-      <View style={{ height: 64, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
-        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>Achtergrond kiezen</Text>
-        <Pressable onPress={() => router.back()} accessibilityLabel="Sluiten" style={{ position: 'absolute', left: 16 }}>
-          <Glass style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="close" size={22} color="#fff" />
-          </Glass>
-        </Pressable>
-      </View>
-      <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap, paddingHorizontal: 16, paddingBottom: insets.bottom + 30, maxWidth: 900, alignSelf: 'center' }}>
-        <Tile url={auto} label="Automatisch" selected={!current} />
-        {images?.map((url) => <Tile key={url} url={url} selected={current === url} />)}
-      </ScrollView>
-      {images === undefined ? <Loader style={{ position: 'absolute', top: 140, alignSelf: 'center' }} /> : null}
-      {images && !images.length ? <Text style={{ color: Theme.secondaryText, textAlign: 'center', position: 'absolute', top: 160, alignSelf: 'center' }}>Geen andere achtergronden gevonden.</Text> : null}
-    </View>
   );
 }

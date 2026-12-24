@@ -1,10 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native';
 import { Loader } from '@/components/Loader';
-import { Text } from '@/components/Text';
+import { usePlaylistForm } from '@/components/PlaylistForm';
 import { SettingsCard, SettingsField, SettingsRow, SettingsScreen } from '@/components/settingsUI';
+import { SetupStep } from '@/components/SetupStep';
 import { keepForSetup } from '@/lib/firstSetup';
 import { checkPlaylist } from '@/lib/playlist';
 import type { PlaylistKind } from '@/lib/types';
@@ -17,85 +17,44 @@ export default function AddPlaylistScreen() {
   const settings = useSettings();
   /** Eerste keer openen: eerst nog het profiel instellen, daarna pas laden */
   const first = library.playlists.length === 0 && settings.profiles.length === 1 && settings.profiles[0].name === NEW_PROFILE_NAME;
-  const [kind, setKind] = useState<PlaylistKind>(params.kind ?? 'xtream');
   const [name, setName] = useState('');
-  const [server, setServer] = useState('');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const form = usePlaylistForm(params.kind);
 
-  const valid = server.trim().length > 0 && (kind === 'm3u' || (username.trim().length > 0 && password.length > 0));
-
-  const connect = async () => {
-    if (!valid || busy) return;
-    setBusy(true);
-    setError(undefined);
-    let host = kind === 'xtream' ? 'Xtream' : 'M3U';
-    const m = server.trim().match(/^(?:https?:\/\/)?([^/:?#]+)/i);
-    if (m) host = m[1];
-    try {
-      const playlist = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        name: name.trim() || host,
-        kind,
-        server: server.trim(),
-        username: username.trim(),
-      };
-      if (first) {
-        await checkPlaylist(kind, playlist.server, playlist.username, password);
+  if (first) return (
+    <SetupStep step={1} total={5} from={0} title="Voeg je playlist toe" button="Verbinden" disabled={!form.valid} busy={form.busy}
+      onNext={() => form.connect(async (playlist, password) => {
+        await checkPlaylist(playlist.kind, playlist.server, playlist.username, password);
         keepForSetup(playlist, password);
-        setBusy(false);
         router.push({ pathname: '/new-profile', params: { setup: '1' } });
-        return;
-      }
-      await library.addPlaylist(playlist, password);
-      setBusy(false);
-      if (library.playlists.length === 0) router.replace('/');
-      else if (router.canGoBack()) router.dismissTo({ pathname: '/settings-page', params: { page: 'verbindingen' } });
-      else router.replace('/');
-    } catch (e) {
-      setBusy(false);
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
+      })}>
+      {form.kinds}
+      <SettingsCard>{form.fields}</SettingsCard>
+      {form.warning}
+    </SetupStep>
+  );
+
+  const add = () => form.connect(async (playlist, password) => {
+    await library.addPlaylist(playlist, password);
+    if (library.playlists.length === 0) router.replace('/');
+    else if (router.canGoBack()) router.dismissTo({ pathname: '/settings-page', params: { page: 'verbindingen' } });
+    else router.replace('/');
+  }, name);
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <SettingsScreen ownKeyboard title={params.kind ? (kind === 'xtream' ? 'Xtream toevoegen' : 'M3U toevoegen') : 'Account toevoegen'} showBack>
-        {!params.kind ? (
-          <View style={{ flexDirection: 'row', padding: 3, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.1)' }}>
-            {(['xtream', 'm3u'] as const).map((k) => (
-              <Pressable key={k} onPress={() => setKind(k)} style={{ flex: 1, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: kind === k ? 'rgba(255,255,255,0.22)' : 'transparent' }}>
-                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 15 }}>{k === 'xtream' ? 'Xtream' : 'M3U'}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
+      <SettingsScreen ownKeyboard title={params.kind ? (form.kind === 'xtream' ? 'Xtream toevoegen' : 'M3U toevoegen') : 'Account toevoegen'} showBack>
+        {params.kind ? null : form.kinds}
 
-        <SettingsCard footer={kind === 'xtream' ? 'Je wachtwoord wordt veilig in de iOS-sleutelhanger bewaard.' : 'Plak de volledige link naar je .m3u- of .m3u8-bestand.'}>
+        <SettingsCard footer={form.kind === 'xtream' ? 'Je wachtwoord wordt veilig in de iOS-sleutelhanger bewaard.' : 'Plak de volledige link naar je .m3u- of .m3u8-bestand.'}>
           <SettingsField placeholder="Naam (optioneel)" value={name} onChangeText={setName} autoCapitalize="words" />
-          {kind === 'xtream' ? (
-            <>
-              <SettingsField placeholder="Server-URL, bijv. http://server.tv:8080" value={server} onChangeText={setServer} keyboardType="url" />
-              <SettingsField placeholder="Gebruikersnaam" value={username} onChangeText={setUsername} textContentType="username" />
-              <SettingsField placeholder="Wachtwoord" value={password} onChangeText={setPassword} secureTextEntry textContentType="password" last />
-            </>
-          ) : (
-            <SettingsField placeholder="M3U-URL" value={server} onChangeText={setServer} keyboardType="url" multiline last />
-          )}
+          {form.fields}
         </SettingsCard>
 
-        {error ? (
-          <View style={{ flexDirection: 'row', gap: 10, padding: 14, borderRadius: 18, backgroundColor: 'rgba(255,169,77,0.12)' }}>
-            <Ionicons name="warning" size={20} color="#FFA94D" />
-            <Text style={{ color: '#FFA94D', flex: 1 }}>{error}</Text>
-          </View>
-        ) : null}
+        {form.warning}
 
         <SettingsCard>
-          <SettingsRow icon={{ ion: first ? 'arrow-forward-circle-outline' : 'checkmark-circle-outline' }} label={first ? (busy ? 'Controleren…' : 'Volgende') : busy ? 'Verbinden en laden…' : 'Verbinden'} chevron={false} last
-            right={busy ? <Loader /> : null} onPress={valid && !busy ? connect : undefined} />
+          <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label={form.busy ? 'Verbinden en laden…' : 'Verbinden'} chevron={false} last
+            right={form.busy ? <Loader /> : null} onPress={form.valid && !form.busy ? add : undefined} />
         </SettingsCard>
       </SettingsScreen>
     </KeyboardAvoidingView>

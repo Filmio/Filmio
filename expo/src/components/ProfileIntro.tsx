@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { type ComponentRef, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/Text';
 import { avatarSource } from '@/lib/avatars';
 import { BlurredBackdrop } from './MediaHome';
@@ -9,90 +11,179 @@ import { reduceMotion } from './motion';
 import { useAmbientURL } from './settingsUI';
 import { Theme } from './theme';
 
-interface Intro { greeting: string; name: string; image?: string; color: string; x: number; y: number; size: number; onCovered(): void }
-let show: ((intro: Intro) => void) | undefined;
-/** Speelt de animatie van het gekozen profiel af; onCovered komt zodra het scherm bedekt is. */
+interface Spot { x: number; y: number; size: number }
+interface Intro {
+  name: string; image?: string; color: string;
+  /** Plek van de foto in "Wie kijkt er?"; ontbreekt die, dan komt de foto groot in het midden met een begroeting */
+  from?: Spot;
+  /** Beeld achter de begroeting */
+  picture?: string;
+  /** Waar het profiel op opent: alleen op een pagina met de profielknop vliegt de foto, anders vervaagt hij */
+  opening: Promise<Opening>;
+  /** Het scherm is bedekt en er beweegt niets meer: nu van profiel wisselen of naar de app gaan */
+  onCovered(): void;
+}
+/** Een pagina met de profielknop, een zonder (Live), of het welkomscherm als er nog geen playlist is */
+type Opening = 'button' | 'plain' | 'welcome';
+/** Wisselen vanuit de app zelf: meteen van het ene naar het andere profiel overvloeien. */
+interface Switch { opening: Promise<Opening>; onSwitch(): void }
+let show: ((intro: Intro | Switch) => void) | undefined;
+/** Laat de foto van het gekozen profiel naar de profielknop rechtsboven vliegen, terwijl de app eronder verschijnt. */
 export const playProfileIntro = (intro: Intro) => { if (show) show(intro); else intro.onCovered(); };
+
+export const switchProfile = (to: Switch) => { if (show) show(to); else to.onSwitch(); };
+
+// MARK: - Wachten op de app
+
+/** Staan de tabbladen van het gekozen profiel er? */
+let appOpen = false;
+export const setAppOpen = (open: boolean) => { appOpen = open; };
+/** Wacht tot de app erachter klaar is: de tabbladen staan er, en een paar beeldjes op rij zonder vertraging. */
+async function settled(opening: Promise<Opening>) {
+  const needsApp = await opening !== 'welcome';
+  const began = Date.now();
+  let last = began;
+  for (let smooth = 0; Date.now() - began < 6000;) {
+    await new Promise(requestAnimationFrame);
+    const now = Date.now();
+    smooth = now - last < 30 ? smooth + 1 : 0;
+    last = now;
+    const passed = now - began;
+    if ((appOpen || !needsApp) && passed > 170 && (smooth >= 6 || passed > 1700)) return;
+  }
+}
+
+// MARK: - De profielknop waar de foto landt
+
+/** 0 zolang de foto nog onderweg is: in de knop zelf staat hij dan nog niet. */
+export const landed = new Animated.Value(1);
+type Button = ComponentRef<typeof View>;
+/** Alleen de knop op de pagina die in beeld is; andere tabbladen staan ook klaar, maar tellen niet mee */
+const buttons = new Set<RefObject<Button | null>>();
+/** Geef dit mee aan de foto in de profielknop, dan weet de animatie waar hij heen moet. */
+export function useLandingSpot() {
+  const ref = useRef<Button>(null);
+  useFocusEffect(useCallback(() => { buttons.add(ref); return () => { buttons.delete(ref); }; }, []));
+  return ref;
+}
+const findSpot = () => new Promise<Spot | undefined>((resolve) => {
+  const node = [...buttons].pop()?.current;
+  if (!node) { resolve(undefined); return; }
+  node.measureInWindow((x, y, size) => resolve(size > 0 && x > 0 && y >= 0 ? { x, y, size } : undefined));
+});
+/** Waar de foto in de profielknop komt (TopActionsBar op de beginpagina), nog voordat die pagina er is. */
+const expectedSpot = (width: number, top: number): Spot => ({ x: width - Theme.pad - 38, y: top + 12, size: 30 });
+
+const greeting = () => {
+  const hour = new Date().getHours();
+  return hour >= 6 && hour < 12 ? 'Goedemorgen' : hour >= 12 && hour < 18 ? 'Goedemiddag' : 'Goedenavond';
+};
 
 /** Staat boven de hele app, buiten de profielen, zodat hij blijft staan terwijl het profiel wisselt. */
 export function ProfileIntroHost() {
-  const [intro, setIntro] = useState<Intro>();
+  const [intro, setIntro] = useState<Intro | Switch>();
   useEffect(() => { show = setIntro; return () => { show = undefined; }; }, []);
-  return intro ? <ProfileIntro key={`${intro.name}${intro.x}`} intro={intro} onDone={() => setIntro(undefined)} /> : null;
+  const done = () => setIntro(undefined);
+  if (!intro) return null;
+  return 'onSwitch' in intro ? <ProfileSwitch to={intro} onDone={done} /> : <ProfileIntro intro={intro} onDone={done} />;
 }
 
-const SIZE = 150;
+/** Dezelfde wazige achtergrond als de pagina's schuift er even overheen, zodat je het wisselen zelf niet ziet. */
+function ProfileSwitch({ to, onDone }: { to: Switch; onDone(): void }) {
+  const ambient = useAmbientURL();
+  const cover = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const fade = (toValue: number, duration: number) => new Promise<void>((resolve) => {
+      Animated.timing(cover, { toValue, duration, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(() => resolve());
+    });
+    (async () => {
+      await fade(1, 170);
+      to.onSwitch();
+      await settled(to.opening);
+      await fade(0, 260);
+      onDone();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: Theme.background, opacity: cover }]}><BlurredBackdrop url={ambient} heroHeight={700} /></Animated.View>;
+}
+
+/** Zo lang blijft de begroeting minstens staan, zodat je hem kunt lezen. */
+const READ = 900;
 
 function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
   const { width, height } = useWindowDimensions();
-  const ambient = useAmbientURL();
-  const cover = useRef(new Animated.Value(0)).current; // achtergrond
-  const move = useRef(new Animated.Value(0)).current; // van zijn plek naar het midden
-  const ring = useRef(new Animated.Value(0)).current;
-  const out = useRef(new Animated.Value(0)).current; // naar de app toe
+  const { top } = useSafeAreaInsets();
+  const big = Math.min(240, width * 0.62);
+  const start = useRef<Spot>(intro.from ?? { x: (width - big) / 2, y: height / 2 - big / 2 - 50, size: big }).current;
+  const v = useRef({
+    cover: new Animated.Value(0), // achtergrond
+    words: new Animated.Value(0),
+    photo: new Animated.Value(intro.from ? 1 : 0),
+    x: new Animated.Value(0), y: new Animated.Value(0), scale: new Animated.Value(intro.from ? 0.96 : 0.8),
+  }).current;
 
   useEffect(() => {
     const calm = reduceMotion();
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    Animated.timing(cover, { toValue: 1, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    if (calm) move.setValue(1); else Animated.timing(move, { toValue: 1, duration: 400, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start();
-    Animated.timing(ring, { toValue: 1, duration: 440, delay: calm ? 0 : 60, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-    // Laden kost even alle aandacht van de telefoon. Daarom pas van profiel wisselen als er niets meer beweegt,
-    // en pas weg als de app erachter klaar is: een paar beeldjes op rij zonder vertraging.
-    let frame = 0;
     let stopped = false;
-    const leave = () => {
-      if (stopped) return;
-      Animated.timing(out, { toValue: 1, duration: 260, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(onDone);
+    let frame = 0;
+    const run = (value: Animated.Value, toValue: number, duration: number, easing = Easing.out(Easing.quad), delay = 0) =>
+      Animated.timing(value, { toValue, duration, delay, easing, useNativeDriver: true });
+    const play = (...list: Animated.CompositeAnimation[]) => new Promise<void>((resolve) => { Animated.parallel(list).start(() => resolve()); });
+    const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+    const flyTo = (s: Spot, duration: number) => {
+      const ease = Easing.bezier(0.5, 0, 0.15, 1);
+      return [run(v.x, s.x + s.size / 2 - start.x - start.size / 2, duration, ease), run(v.y, s.y + s.size / 2 - start.y - start.size / 2, duration, ease), run(v.scale, s.size / start.size, duration, ease)];
     };
-    const swap = setTimeout(() => {
+
+    (async () => {
+      landed.setValue(0);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      const spot = expectedSpot(width, top);
+      const covering = play(run(v.cover, 1, 220));
+      if (!intro.from) {
+        await play(run(v.photo, 1, 420), run(v.words, 1, 420, undefined, 120), run(v.scale, 1, calm ? 0 : 520, Easing.bezier(0.2, 0.8, 0.2, 1)));
+        await wait(READ);
+      }
+      const lands = !calm && await intro.opening === 'button';
+      if (stopped) return;
+      // Eerst de vlucht, met verder niets erbij: het laden van de app zou hem laten haperen
+      if (lands) await play(...flyTo(spot, 560), run(v.words, 0, 160));
+      else await play(run(v.photo, 0, 260), run(v.words, 0, 160));
+      await covering;
+      if (stopped) return;
       intro.onCovered();
-      const begin = Date.now();
-      let last = begin;
-      let calmFrames = 0;
-      const check = () => {
-        const now = Date.now();
-        calmFrames = now - last < 30 ? calmFrames + 1 : 0;
-        last = now;
-        if ((calmFrames >= 6 && now - begin > 170) || now - begin > 1700) leave(); else frame = requestAnimationFrame(check);
-      };
-      frame = requestAnimationFrame(check);
-    }, calm ? 300 : 500);
-    return () => { stopped = true; clearTimeout(swap); cancelAnimationFrame(frame); };
+      await settled(intro.opening);
+      if (stopped) return;
+      const real = lands ? await findSpot() : undefined;
+      if (stopped) return;
+      // Staat de knop net ergens anders, dan schuift de foto daar nog heen
+      if (real && Math.abs(real.x - spot.x) + Math.abs(real.y - spot.y) > 0.5) await play(...flyTo(real, 160));
+      if (!real) landed.setValue(1);
+      await play(run(v.cover, 0, 320), run(v.photo, real ? 1 : 0, 200));
+      landed.setValue(1);
+      frame = requestAnimationFrame(onDone);
+    })();
+    return () => { stopped = true; landed.setValue(1); cancelAnimationFrame(frame); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const from = intro.size / SIZE;
-  const between = (a: number, b: number) => move.interpolate({ inputRange: [0, 1], outputRange: [a, b] });
-  const fade = out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-  const zoom = out.interpolate({ inputRange: [0, 1], outputRange: [1, reduceMotion() ? 1 : 1.18] });
-  const rise = (from: number) => ({
-    opacity: ring.interpolate({ inputRange: [from, from + 0.35], outputRange: [0, 1], extrapolate: 'clamp' }),
-    transform: [{ translateY: ring.interpolate({ inputRange: [from, from + 0.35], outputRange: [14, 0], extrapolate: 'clamp' }) }],
-  });
-  const cx = width / 2 - SIZE / 2;
-  const cy = height / 2 - SIZE / 2 - 30;
+  const { size } = start;
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
-      {/* Dezelfde wazige slide-afbeelding als op de andere pagina's */}
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: Theme.background, opacity: cover }]}><BlurredBackdrop url={ambient} heroHeight={700} /></Animated.View>
-      <Animated.View style={{ position: 'absolute', left: cx, top: cy, width: SIZE, height: SIZE, transform: [
-        { translateX: between(intro.x + intro.size / 2 - (cx + SIZE / 2), 0) }, { translateY: between(intro.y + intro.size / 2 - (cy + SIZE / 2), 0) },
-        { scale: between(from, 1) }, { scale: zoom },
-      ] }}>
-        {[0, 1].map((i) => (
-          <Animated.View key={i} style={[StyleSheet.absoluteFill, { borderRadius: SIZE / 2, borderWidth: i ? 1.5 : 3, borderColor: '#fff',
-            opacity: ring.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, i ? 0.5 : 0.85, 0] }),
-            transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, i ? 1.75 : 1.4] }) }] }]} />
-        ))}
-        <View style={{ flex: 1, borderRadius: SIZE / 2, overflow: 'hidden', backgroundColor: intro.color, alignItems: 'center', justifyContent: 'center' }}>
-          {intro.image ? <Image source={avatarSource(intro.image)} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" priority="high" />
-            : <Text style={{ color: '#fff', fontSize: SIZE * 0.4, fontWeight: '600' }}>{(intro.name.trim()[0] ?? '?').toUpperCase()}</Text>}
-        </View>
+    <View style={StyleSheet.absoluteFill}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: Theme.background, opacity: v.cover }]}>
+        {intro.picture ? <BlurredBackdrop url={intro.picture} heroHeight={700} /> : null}
       </Animated.View>
-      {/* Begroeting en naam schuiven na elkaar omhoog */}
-      <Animated.Text numberOfLines={1} style={{ position: 'absolute', left: 30, right: 30, top: cy + SIZE + 24, textAlign: 'center', color: 'rgba(255,255,255,0.75)', fontSize: 18, fontWeight: '500', ...rise(0.1) }}>{intro.greeting}</Animated.Text>
-      <Animated.Text numberOfLines={1} style={{ position: 'absolute', left: 30, right: 30, top: cy + SIZE + 50, textAlign: 'center', color: '#fff', fontSize: 30, lineHeight: 38, fontWeight: '700', ...rise(0.3) }}>{intro.name}</Animated.Text>
-    </Animated.View>
+      <Animated.View style={{ position: 'absolute', left: start.x, top: start.y, width: size, height: size, opacity: v.photo, transform: [{ translateX: v.x }, { translateY: v.y }, { scale: v.scale }] }}>
+        {intro.image ? <Image source={avatarSource(intro.image)} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" cachePolicy="memory-disk" priority="high" /> : (
+          <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: intro.color, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: size * 0.4, fontWeight: '600' }}>{(intro.name.trim()[0] ?? '?').toUpperCase()}</Text>
+          </View>
+        )}
+      </Animated.View>
+      {intro.from ? null : (
+        <Animated.Text numberOfLines={1} adjustsFontSizeToFit style={{ position: 'absolute', left: 26, right: 26, top: start.y + size + 34, textAlign: 'center', color: '#fff', fontSize: 32, lineHeight: 40, letterSpacing: -0.6, fontWeight: '700', opacity: v.words }}>{greeting()}, {intro.name}</Animated.Text>
+      )}
+    </View>
   );
 }

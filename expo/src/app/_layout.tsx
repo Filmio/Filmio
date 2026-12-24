@@ -37,7 +37,8 @@ export default function RootLayout() {
           headerTitleStyle: { color: '#fff' },
         }}
       >
-        <Stack.Screen name="(tabs)" />
+        {/* Na het kiezen van een profiel wordt dit scherm vervangen; standaard schuift het dan van opzij binnen */}
+        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="detail" />
         {/* Vanuit de balk met mappen: rustig in elkaar overvloeien. Schuiven botst met de balk, die de andere kant op beweegt */}
@@ -47,7 +48,6 @@ export default function RootLayout() {
         {/* Geen kaart: die trek je omlaag om te sluiten, en dat zou botsen met een tegel omlaag slepen */}
         <Stack.Screen name="edit-layout" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="list" options={({ route }) => ((route.params as { flow?: string } | undefined)?.flow ? FLOW : {})} />
-        <Stack.Screen name="provider" />
         {/* Geen fullScreenModal: die blijft op iOS soms na het sluiten als leeg scherm over de app hangen */}
         <Stack.Screen name="search" options={{ animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
         <Stack.Screen name="add-playlist" />
@@ -60,6 +60,7 @@ export default function RootLayout() {
         <Stack.Screen name="versions" />
         <Stack.Screen name="who" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="new-profile" />
+        <Stack.Screen name="setup" options={{ gestureEnabled: false }} />
         <Stack.Screen name="source-picker" options={{ presentation: 'modal' }} />
         <Stack.Screen name="download-picker" options={{ presentation: 'modal' }} />
         <Stack.Screen name="person" />
@@ -79,13 +80,13 @@ export default function RootLayout() {
   );
 }
 
-/** Voortgangsmelding boven alle schermen (ook in instellingen), behalve tijdens afspelen en bij het welkomstscherm. */
+/** Voortgangsmelding boven alle schermen (ook in instellingen), behalve tijdens afspelen en zolang je de app voor het eerst instelt. */
 function GlobalToast() {
   const path = usePathname();
   const whoDone = useWhoDone();
   const cast = useCast();
   if (!whoDone) return null; // geen melding tijdens "Wie kijkt er?"
-  if (path.startsWith('/player') || path.startsWith('/welcome')) return null;
+  if (['/player', '/welcome', '/new-profile', '/setup'].some((p) => path.startsWith(p))) return null;
   // Boven de tabbalk op de tabbladen, anders helemaal onderaan
   const onTab = ['/', '/films', '/series', '/find', '/settings'].includes(path) || path.startsWith('/live');
   return <RefreshToast overTabBar={onTab} lift={castBarShown(cast) ? 76 : 0} />;

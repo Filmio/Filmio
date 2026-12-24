@@ -3,18 +3,23 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { WhoIsWatching } from '../who';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { View } from 'react-native';
+import { BlurredBackdrop } from '@/components/MediaHome';
+import { setAppOpen } from '@/components/ProfileIntro';
+import { useAmbientURL } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
 import { usePrefs, usePrefsProfile } from '@/lib/prefs';
 import { clearActiveTab, setActivePath } from '@/lib/activeTab';
 import { ALL_TABS, firstTab, TAB_ITEMS, visibleTabs } from '@/lib/tabs';
-import { markWhoDone, useLibrary, useSettings } from '@/state/AppState';
+import { markWhoDone, useLibrary, useSettings, useWhoDone } from '@/state/AppState';
 
 let whoShown = false;
+/** Het logo hoort alleen bij het openen van de app, niet bij het wisselen van profiel */
+let opened = false;
 
 /** Houdt bij welk tabblad open is; pas vanaf het moment dat de tabbladen er echt staan. */
 function TrackTab({ path }: { path: string }) {
   useLayoutEffect(() => { setActivePath(path); }, [path]);
-  useEffect(() => clearActiveTab, []);
+  useEffect(() => { opened = true; setAppOpen(true); return () => { setAppOpen(false); clearActiveTab(); }; }, []);
   return null;
 }
 
@@ -28,10 +33,12 @@ export default function TabsLayout() {
   const prefs = usePrefs();
   const prefsProfile = usePrefsProfile();
   const path = usePathname();
+  const ambient = useAmbientURL();
   // "Wie kijkt er?" één keer per keer opstarten (als Profielen inschakelen aan staat),
   // direct over de tabbladen heen zodat je Start niet eerst ziet.
   const [, setTick] = useState(0);
-  const needWho = !whoShown && settings.ready && settings.showWhoOnStart;
+  const whoDone = useWhoDone(); // ook klaar als je net een nieuw profiel hebt gemaakt
+  const needWho = !whoShown && !whoDone && settings.ready && settings.showWhoOnStart;
   const doneWho = () => { whoShown = true; setTick((t) => t + 1); setTimeout(markWhoDone, 50); };
   useEffect(() => { if (settings.ready && !settings.showWhoOnStart) { whoShown = true; markWhoDone(); } }, [settings.ready, settings.showWhoOnStart]);
   // Eerste keer openen: nog geen profielen en geen playlist, dus meteen naar het welkomstscherm
@@ -41,7 +48,8 @@ export default function TabsLayout() {
   const askWho = needWho && !fresh && (!single || library.ready);
   // Opent de app, dan eerst wachten op de keuzes van het gekozen profiel (tabbladen, opstartpagina).
   // Eén en hetzelfde scherm voor laden en kiezen, zodat het logo zonder sprong omhoog kan schuiven.
-  if (askWho || !library.ready || (path === '/' && prefsProfile !== settings.activeProfileID)) {
+  if (askWho || !library.ready || prefsProfile !== settings.activeProfileID) {
+    if (opened && !askWho) return <View style={{ flex: 1, backgroundColor: Theme.background }}><BlurredBackdrop url={ambient} heroHeight={700} /></View>;
     return <WhoIsWatching loading={!askWho} onChosen={doneWho} />;
   }
   if (!library.playlists.length) return <Redirect href="/welcome" />;

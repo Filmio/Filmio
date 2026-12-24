@@ -26,6 +26,105 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.78.2', date: '2026-12-24', title: "Checked from start to finish",
+    intro: "No new features this time. The whole app was checked, and everything that could go wrong or be faster was dealt with.",
+    improved: [
+      { title: "Less work after switching profiles", text: "If you switch to another profile while your playlist is being updated, Watchtivo now stops that update right away. Before, it continued in the background and slowed down the new profile." },
+      { title: "Calmer pages for actors and backdrops", text: "On the page of an actor, and when choosing a backdrop, the pictures are no longer rebuilt each time something on the page changes. They stay in place and scrolling is smoother." },
+    ],
+    fixed: [
+      { title: "Profiles stay fully separate", text: "If you switched profiles at the exact moment Trakt or MDBList was being updated, a favourite or watched mark could end up in the wrong profile. Changes that belong to the previous profile are now stopped." },
+      { title: "Deleted profiles leave nothing behind", text: "When you deleted a profile, the saved content and the password of its playlists stayed on your iPhone and took up space. They are now removed together with the profile." },
+      { title: "Deleted playlist could return its content", text: "If you removed a playlist while it was still being updated, its content was saved again afterwards. That no longer happens." },
+    ],
+  },
+  {
+    version: '1.78.1', date: '2026-12-24', title: "Switch profiles directly, and subtitles in your own language",
+    intro: "Switching profiles at the top right no longer shows the logo, and the language of your iPhone is now really at the top of the subtitle languages.",
+    improved: [
+      { title: "Switch profiles without the logo", text: "Tap your picture at the top right and choose another profile: the app now flows straight into that profile. Before, the Watchtivo logo appeared in between, as if the app was starting again." },
+    ],
+    fixed: [
+      { title: "Start page no longer slides in from the side", text: "After choosing a profile under Wie kijkt er?, the start page moved in from the side while your picture was already at the top right. Now the page stays in place and gently appears around your picture." },
+      { title: "Right language at the top", text: "On the screen Standaard ondertiteling, English could be at the top even if your iPhone is set to another language. Watchtivo now uses the language from the settings of your iPhone. It is at the top and already checked, with Geen ondertiteling right below it. All other languages follow in alphabetical order." },
+    ],
+  },
+  {
+    version: '1.78.0', date: '2026-12-24', title: "Choose a playlist while you create a profile",
+    intro: "Adding a profile now goes step by step, and choosing a playlist is one of the steps.",
+    added: [
+      { title: "Use a playlist from another profile", text: "Go to Settings → Profielen → Profiel toevoegen, or tap Toevoegen under Wie kijkt er?. After choosing a name and picture you see the playlists your other profiles use. Tap one or more and the new profile gets its own copy, so you do not have to type the details again. Favourites and what you have watched stay separate for each profile." },
+      { title: "Or add a new playlist right away", text: "On the same screen, tap Nieuwe playlist toevoegen and fill in your Xtream or M3U details. The app checks them immediately and tells you if something is wrong. No other playlists yet? Then you go straight to this form. You can also skip this step and add a playlist later." },
+    ],
+    improved: [
+      { title: "The same steps for every profile", text: "A new profile now follows the same steps as the first time you open the app: name and picture, playlist, audio language, subtitles and subtitle style. The profile is only created after the playlist step, so you can go back without leaving an empty profile behind." },
+    ],
+    fixed: [
+      { title: "Progress bar was one step too long", text: "The bar at the top of the first two steps showed six steps, while there are five. It now shows the right number on every screen." },
+    ],
+  },
+  {
+    version: '1.77.1', date: '2026-12-24', title: "A smoother flight to the profile button",
+    intro: "Your picture now moves smoothly to the top right when you choose a profile.",
+    fixed: [
+      { title: "No more stutter when choosing a profile", text: "Your picture moved unevenly to the profile button, because the app was already loading your films and series during the flight. Now the picture flies first, and only when it has landed does the app load and appear around it. The way into the app starts right after your tap, so choosing a profile also feels quicker." },
+    ],
+  },
+  {
+    version: '1.77.0', date: '2026-12-24', title: "Straight into the app",
+    intro: "Choosing a profile no longer takes you past a separate welcome screen.",
+    improved: [
+      { title: "Your picture shows the way", text: "Tap your profile under Wie kijkt er? and your picture flies straight to the profile button at the top right, while the app appears underneath. The welcome screen in between is gone, so you can start watching sooner. If your start page has no profile button, such as Live, your picture simply fades out." },
+      { title: "A calmer welcome for new profiles", text: "Only after setting up a new profile do you still see a short welcome: your picture with one line of text, such as Goedenavond, Mike. The greeting matches the time of day. After that, your picture also flies to the profile button." },
+    ],
+  },
+  {
+    version: '1.76.0', date: '2026-12-24', title: "A warmer welcome",
+    intro: "The screen that greets you after choosing a profile has a new look.",
+    added: [
+      { title: "A welcome in the colours of your profile", text: "Choose a profile, or finish setting up a new one, and the whole screen takes on the colours of your profile picture. Soft rings move out from your picture while Watchtivo says hello and gets your films, series and channels ready. If your profile has no picture, the screen uses the colour of your profile." },
+    ],
+  },
+  {
+    version: '1.75.1', date: '2026-12-24', title: "Start watching sooner",
+    intro: "Setting up a new profile is one question shorter.",
+    improved: [
+      { title: "Linking accounts moved out of the start", text: "The question about linking Trakt or MDBList is no longer part of setting up a profile. After choosing your subtitles you go straight into the app. You can still link both at any time in Settings → Kijkstatus." },
+    ],
+  },
+  {
+    version: '1.75.0', date: '2026-12-24', title: "Pick your languages with one tap",
+    intro: "The questions about audio and subtitles for a new profile are clearer and quicker, and there are more languages to choose from.",
+    added: [
+      { title: "19 more languages", text: "You can now also choose Basque, Bulgarian, Catalan, Croatian, Czech, Estonian, Hebrew, Hungarian, Icelandic, Indonesian, Latvian, Lithuanian, Persian, Serbian, Slovak, Slovenian, Thai, Ukrainian and Vietnamese for audio and subtitles. You find them when you add a profile and in the playback settings." },
+    ],
+    improved: [
+      { title: "One tap and you continue", text: "The screens are now called Standaard audiotaal (the language you hear) and Standaard ondertiteling (the language you read), each with a short explanation. The most common choice is at the top, with all other languages in alphabetical order below it. Tap a language and the next question appears by itself, or tap Overslaan to keep the language that is checked." },
+      { title: "When to show subtitles", text: "The choice between films and series, live TV or always has moved to the screen where you choose the size and style of your subtitles." },
+      { title: "Languages in alphabetical order", text: "The language lists in Settings are now in alphabetical order too, so you find yours faster." },
+    ],
+  },
+  {
+    version: '1.74.1', date: '2026-12-24', title: "Clearer questions about audio and subtitles",
+    intro: "The questions you get with a new profile now say exactly what you are choosing.",
+    improved: [
+      { title: "Audio and subtitles named clearly", text: "When you open the app for the first time or add a profile, the titles are now Kies je audiotaal (the language you hear), Kies je ondertiteltaal (the language you read) and Kies je ondertitelstijl (the size and look of the subtitles). Before, the first question only asked in which language you wanted to watch, so it was not clear that it was about the audio." },
+    ],
+  },
+  {
+    version: '1.74.0', date: '2026-12-24', title: "A better start",
+    intro: "Opening Watchtivo for the first time now takes you through a few short questions, so everything is set the way you like it before you start watching.",
+    added: [
+      { title: "One question per screen", text: "After the welcome screen you add your playlist, choose who is watching, and then pick your language and subtitles. The bar at the top shows how far you are, you can always go back, and the questions about your preferences can be skipped. In the meantime your films, series and channels are already loading." },
+      { title: "Your language and subtitles from the start", text: "Choose the language you want to watch in, or keep the original language. Then choose your subtitle language and whether you want subtitles with films and series, with live TV, or always. The language of your iPhone is at the top of the list. You can change all of this later in Settings." },
+      { title: "See how your subtitles will look", text: "Choose the size and style of your subtitles and see the result right away on a picture from a film." },
+      { title: "Link Trakt or MDBList right away", text: "The last question lets you link Trakt or MDBList, so you can continue where you left off on another device. Not now? Tap Later doen; you can find it in Settings → Kijkstatus." },
+    ],
+    improved: [
+      { title: "Every new profile gets its own preferences", text: "When you add a profile, you now get the same questions about language and subtitles. The choices only count for that profile. After that you go straight into the app, without having to choose who is watching again." },
+    ],
+  },
+  {
     version: '1.73.0', date: '2026-12-24', title: "Trakt",
     intro: "You can now link your Trakt account, so what you watch and what you love is the same in both places.",
     added: [

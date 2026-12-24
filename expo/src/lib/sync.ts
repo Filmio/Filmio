@@ -133,6 +133,9 @@ export function createSync(service: SyncService, useLink: () => string) {
     const user = useUserData();
     const latest = useRef({ auth, activeProfileID, library, user });
     latest.current = { auth, activeProfileID, library, user };
+    /** Bij het wisselen van profiel begint dit onderdeel opnieuw; wat nog loopt voor het vorige profiel moet dan stoppen */
+    const here = useRef(true);
+    useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
     const running = useRef(false);
     const again = useRef(false);
     /** Er is iets veranderd dat nog niet bij de dienst staat */
@@ -157,7 +160,7 @@ export function createSync(service: SyncService, useLink: () => string) {
         show({ busy: true });
         const started = Date.now();
         // Intussen van profiel gewisseld of ontkoppeld: niets meer doen
-        const same = () => latest.current.activeProfileID === profile && latest.current.auth === key;
+        const same = () => here.current && latest.current.activeProfileID === profile && latest.current.auth === key;
         const next: Saved = { ...saved };
         const movieOf = (item: TMDBItem) => { const other = translated.get(`movie:${item.id}`); return lib.matchMovie(item) ?? (other && lib.matchMovie(other)); };
         const seriesOf = (item: TMDBItem) => { const other = translated.get(`series:${item.id}`); return lib.matchSeries(item) ?? (other && lib.matchSeries(other)); };
@@ -295,14 +298,14 @@ export function createSync(service: SyncService, useLink: () => string) {
         if (rest) { dirty.current = false; seenActivity.current = now; fullAt.current = Date.now(); }
         show({ at: Date.now(), error: undefined, missing: next.missing, over: next.over });
         // Net iets doorgegeven: even later nakijken of het er echt staat. Pas dan telt een wijziging op de website weer als nieuw
-        if (sent && !confirming.current) { confirming.current = true; setTimeout(() => runRef.current(true), 12_000); } else confirming.current = false;
+        if (sent && !confirming.current) { confirming.current = true; setTimeout(() => { if (here.current) runRef.current(true); }, 12_000); } else confirming.current = false;
       } catch (e) {
         confirming.current = false;
-        show({ error: e instanceof SyncError ? e.message : `Geen verbinding met ${service.name}` });
+        if (here.current) show({ error: e instanceof SyncError ? e.message : `Geen verbinding met ${service.name}` });
       } finally {
         running.current = false;
         show({ busy: false });
-        if (again.current) { again.current = false; setTimeout(() => runRef.current(), 1500); }
+        if (again.current && here.current) { again.current = false; setTimeout(() => runRef.current(), 1500); }
       }
     };
     const runRef = useRef(run);

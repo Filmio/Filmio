@@ -36,7 +36,7 @@ export default function WelcomeScreen() {
         </Text>
         <View style={{ width: '100%', maxWidth: 460, marginBottom: 14 }}>
           <Bouncy onPress={() => router.push('/add-playlist')} accessibilityRole="button" to={0.97} style={{ height: 56, borderRadius: 28, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: '#000', fontSize: 18, fontWeight: '700' }}>Playlist toevoegen</Text>
+            <Text style={{ color: '#000', fontSize: 18, fontWeight: '700' }}>{extra ? 'Playlist toevoegen' : 'Beginnen'}</Text>
           </Bouncy>
         </View>
         {extra ? (

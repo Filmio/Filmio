@@ -18,7 +18,7 @@ import {
   type AccountInfo, customEPGSources, type StreamTech, type Movie, type PlaybackRequest, PLAYLIST_REFRESH, type Playlist, type PlaylistRefresh, type Programme, type Series, type TMDBItem, type WatchProgress,
 } from '@/lib/types';
 import { groupKey as rawGroupKey, normalize as rawNormalize, normalize } from '@/lib/utils';
-import { deletePrefs, loadPrefs, usePref } from '@/lib/prefs';
+import { deletePrefs, loadPrefs, readStartPage, usePref } from '@/lib/prefs';
 import {
   deletePassword, deleteSnapshot, Keys, loadPassword, profileKey, readJSON, readSnapshot, readString, savePassword, writeJSON,
   writeSnapshot, writeString,
@@ -157,6 +157,8 @@ function bestMatch<T extends { year?: number }>(index: Map<string, T[]>, item: T
   }
   return undefined;
 }
+
+const NEW_PLAYLIST = { enabled: true, showLive: true, showVOD: true, refresh: 'startup', epgRefresh: 'startup' } satisfies Partial<Playlist>;
 
 /** Naam van het eerste profiel zolang de gebruiker het nog niet zelf heeft ingesteld. */
 export const NEW_PROFILE_NAME = 'Mijn profiel';
@@ -312,7 +314,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       for (const url of guideURLs(p, s)) jobs.push({ url, ids, replay, playlist: p.id });
     }
     if (!jobs.length && !skip?.size) setEPG({});
-    for (let i = 0; i < jobs.length; i++) {
+    for (let i = 0; i < jobs.length && mounted.current; i++) {
       const label = jobs.length > 1 ? `Tv-gids vernieuwen · EPG (${i + 1}/${jobs.length})` : 'Tv-gids vernieuwen · EPG';
       let active = true; // na een time-out geen voortgang meer tonen
       try {
@@ -372,14 +374,18 @@ function LibraryProvider({ children }: { children: ReactNode }) {
 
     const failures: PlaylistFailure[] = [];
     let failure: string | undefined;
+    /** Van profiel gewisseld of de playlist intussen verwijderd: het resultaat is niet meer nodig */
+    const gone = (p: Playlist) => !mounted.current || !playlistsRef.current.some((x) => x.id === p.id);
     for (let i = 0; i < list.length; i++) {
       const playlist = list[i];
+      if (gone(playlist)) continue;
       const label = list.length > 1 ? `Inhoud vernieuwen · Stream (${i + 1}/${list.length})` : 'Inhoud vernieuwen · Stream';
       try {
         show(label, 0);
         const snap = await fetchLibrary(playlist, await loadPassword(playlist.id), (f) => show(label, f));
         show(label, 1);
         await new Promise((r) => setTimeout(r, 350));
+        if (gone(playlist)) continue;
         keepIncomplete(snap, snapshotsRef.current[playlist.id]);
         stampNewChannels(snap, snapshotsRef.current[playlist.id]);
         writeSnapshot(playlist.id, snap);
@@ -390,6 +396,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
         failure = `${playlist.name}: ${e instanceof Error ? e.message : String(e)}`;
       }
     }
+    if (!mounted.current) return;
     // Reageert de server niet, dan heeft de tv-gids van die playlist ook geen zin
     const down = failures.filter((f) => f.code === 'network' || f.code === 'server');
     const offline = failures.some((f) => f.code === 'network') && await isOffline();
@@ -603,7 +610,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     async addPlaylist(p, password) {
       const snap = await fetchLibrary(p, password);
       if (p.kind === 'xtream') await savePassword(p.id, password);
-      savePlaylists([...playlistsRef.current, { enabled: true, showLive: true, showVOD: true, refresh: 'startup', epgRefresh: 'startup', ...p }]);
+      savePlaylists([...playlistsRef.current, { ...NEW_PLAYLIST, ...p }]);
       episodeCache.current.clear();
       setError(undefined);
       writeSnapshot(p.id, snap);
@@ -613,7 +620,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     },
     async startWithPlaylist(p, password) {
       if (p.kind === 'xtream') await savePassword(p.id, password);
-      const added: Playlist = { enabled: true, showLive: true, showVOD: true, refresh: 'startup', epgRefresh: 'startup', ...p };
+      const added: Playlist = { ...NEW_PLAYLIST, ...p };
       setHomeReady(false);
       setBootRefresh(true);
       savePlaylists([...playlistsRef.current, added]);
@@ -767,9 +774,28 @@ function UserDataProvider({ children }: { children: ReactNode }) {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [watched, setWatched] = useState<Set<string>>(new Set());
   const [loadedProfile, setLoadedProfile] = useState<string>();
+  /** Van welk profiel de gegevens in het geheugen nu zijn */
+  const holds = useRef<string>(undefined);
+  /** Wijzigen en bewaren, maar alleen als het geheugen ook echt van dit profiel is: vlak na het wisselen staan de vorige gegevens er nog,
+   *  en iets dat voor het wisselen begon (synchroniseren) kan nog een wijziging sturen. */
+  const change = <T,>(set: React.Dispatch<React.SetStateAction<T>>, base: string, update: (prev: T) => T, raw: (value: T) => unknown) => {
+    if (holds.current !== activeProfileID) return;
+    set((prev) => {
+      const next = update(prev);
+      if (next !== prev) writeJSON(k(base), raw(next));
+      return next;
+    });
+  };
+  const changeProgress = (update: (prev: Record<string, WatchProgress>) => Record<string, WatchProgress>) => change(setProgress, Keys.progress, update, (v) => v);
+  const changeSet = (which: 'favorites' | 'watched', update: (prev: Set<string>) => Set<string>) => change(which === 'favorites' ? setFavorites : setWatched, Keys[which], update, (v) => [...v]);
 
   useEffect(() => {
     if (!settingsReady) return;
+    if (holds.current !== activeProfileID) {
+      // Niets van het vorige profiel laten zien
+      holds.current = undefined;
+      setProgress({}); setFavorites(new Set()); setWatched(new Set()); setLoadedProfile(undefined);
+    }
     let alive = true;
     (async () => {
       const [pr, fav, wat] = await Promise.all([
@@ -777,6 +803,7 @@ function UserDataProvider({ children }: { children: ReactNode }) {
         readJSON<string[]>(k(Keys.watched), []),
       ]);
       if (!alive) return;
+      holds.current = activeProfileID;
       setProgress(pr);
       setFavorites(new Set(fav));
       setWatched(new Set(wat));
@@ -811,15 +838,13 @@ function UserDataProvider({ children }: { children: ReactNode }) {
         id: req.itemID, kind: req.kind, title: req.title, subtitle: req.subtitle, imageURL: req.imageURL,
         logoURL: req.logoURL, streamURL: req.url, seriesID: req.seriesID, position, duration, updatedAt: Date.now(),
       };
-      setProgress((prev) => {
+      changeProgress((prev) => {
         const next = { ...prev, [req.itemID]: entry };
-        writeJSON(k(Keys.progress), next);
         return next;
       });
       if (isFinished(entry)) {
-        setWatched((prev) => {
+        changeSet('watched', (prev) => {
           const next = new Set(prev).add(req.itemID);
-          writeJSON(k(Keys.watched), [...next]);
           return next;
         });
       }
@@ -831,88 +856,77 @@ function UserDataProvider({ children }: { children: ReactNode }) {
       const gone = new Set(ids);
       if (seriesID) for (const p of Object.values(progress)) if (p.seriesID === seriesID) gone.add(p.id);
       if (!gone.size) return;
-      setProgress((prev) => {
+      changeProgress((prev) => {
         if (!Object.keys(prev).some((id) => gone.has(id))) return prev;
         const next = Object.fromEntries(Object.entries(prev).filter(([id]) => !gone.has(id)));
-        writeJSON(k(Keys.progress), next);
         return next;
       });
-      setWatched((prev) => {
+      changeSet('watched', (prev) => {
         const next = new Set([...prev].filter((id) => !gone.has(id)));
         if (next.size === prev.size) return prev;
-        writeJSON(k(Keys.watched), [...next]);
         return next;
       });
     },
     dismiss(id, seriesID) {
-      setProgress((prev) => {
+      changeProgress((prev) => {
         const next = Object.fromEntries(Object.entries(prev).map(([key, p]) => [key, key === id || (seriesID && p.seriesID === seriesID) ? { ...p, dismissed: true } : p]));
-        writeJSON(k(Keys.progress), next);
         return next;
       });
     },
     toggleFavorite(id) {
       Haptics.selectionAsync().catch(() => {});
-      setFavorites((prev) => {
+      changeSet('favorites', (prev) => {
         const next = new Set(prev);
         if (next.has(id)) next.delete(id); else next.add(id);
-        writeJSON(k(Keys.favorites), [...next]);
         return next;
       });
     },
     loadedProfile,
     mergeProgress(entries) {
-      setProgress((prev) => {
+      changeProgress((prev) => {
         const newer = entries.filter((e) => !prev[e.id] || prev[e.id].updatedAt < e.updatedAt);
         if (!newer.length) return prev;
         const next = { ...prev, ...Object.fromEntries(newer.map((e) => [e.id, e])) };
-        writeJSON(k(Keys.progress), next);
         return next;
       });
     },
     markWatchedAll(ids) {
-      setWatched((prev) => {
+      changeSet('watched', (prev) => {
         if (ids.every((id) => prev.has(id))) return prev;
         const next = new Set([...prev, ...ids]);
-        writeJSON(k(Keys.watched), [...next]);
         return next;
       });
     },
     changeFavorites(add, remove) {
-      setFavorites((prev) => {
+      changeSet('favorites', (prev) => {
         const next = new Set([...prev, ...add]);
         for (const id of remove) next.delete(id);
-        writeJSON(k(Keys.favorites), [...next]);
         return next;
       });
     },
     markWatched(id) {
-      setWatched((prev) => {
+      changeSet('watched', (prev) => {
         if (prev.has(id)) return prev;
         const next = new Set(prev).add(id);
-        writeJSON(k(Keys.watched), [...next]);
         return next;
       });
     },
     startAgain(ids) {
-      setWatched((prev) => {
+      changeSet('watched', (prev) => {
         if (!ids.some((id) => prev.has(id))) return prev;
         const next = new Set([...prev].filter((id) => !ids.includes(id)));
-        writeJSON(k(Keys.watched), [...next]);
         return next;
       });
-      setProgress((prev) => {
+      changeProgress((prev) => {
         if (!ids.some((id) => prev[id] && isFinished(prev[id]))) return prev;
         const next = Object.fromEntries(Object.entries(prev).filter(([id, p]) => !ids.includes(id) || !isFinished(p)));
-        writeJSON(k(Keys.progress), next);
         return next;
       });
     },
     toggleWatched(id) {
-      setWatched((prev) => {
+      changeSet('watched', (prev) => {
         const next = new Set(prev);
         if (next.has(id)) next.delete(id); else next.add(id);
-        writeJSON(k(Keys.watched), [...next]);
         return next;
       });
     },
@@ -1057,8 +1071,11 @@ function SettingsProvider({ children }: { children: ReactNode }) {
       saveProfiles(profiles.map((x) => (x.id === id ? { ...x, ...patch } : x)));
     },
     removeProfile(id) {
-      // Gegevens van dit profiel wissen (playlists, kijkgegevens, lijst, favorieten)
-      writeJSON(profileKey(Keys.playlists, id), []);
+      // Gegevens van dit profiel wissen (playlists met wachtwoord en bewaarde inhoud, kijkgegevens, lijst, favorieten)
+      readProfilePlaylists(id).then((list) => {
+        for (const p of list) { deletePassword(p.id); deleteSnapshot(p.id); }
+        writeJSON(profileKey(Keys.playlists, id), []);
+      });
       writeJSON(profileKey(Keys.progress, id), {});
       for (const base of [Keys.favorites, Keys.watched, Keys.watchlist]) writeJSON(profileKey(base, id), []);
       deleteLiveProfile(id);
@@ -1121,6 +1138,17 @@ function ProfileLibrary({ children }: { children: ReactNode }) {
 
 /** Playlists van een (ander) profiel lezen, bv. om te dupliceren. */
 export const readProfilePlaylists = (profileID: string) => readJSON<Playlist[]>(profileKey(Keys.playlists, profileID), []);
+/** Waar dit profiel op opent. Op Live staat geen profielknop, en zonder playlist kom je op het welkomscherm. */
+export const profileOpening = async (profileID: string) => {
+  const [playlists, page] = await Promise.all([readProfilePlaylists(profileID), readStartPage(profileID)]);
+  return playlists.length === 0 ? 'welcome' : page === 'live' ? 'plain' : 'button';
+};
+
+/** Een nieuwe playlist klaarzetten voor een profiel dat nog niet open is; zodra het opent, wordt hij geladen. */
+export async function givePlaylist(p: Playlist, password: string, toProfileID: string) {
+  if (p.kind === 'xtream') await savePassword(p.id, password);
+  writeJSON(profileKey(Keys.playlists, toProfileID), [...await readProfilePlaylists(toProfileID), { ...NEW_PLAYLIST, ...p }]);
+}
 
 /** Accounts (met wachtwoord, instellingen en bewaarde inhoud) naar een ander profiel kopiëren. */
 export async function duplicatePlaylists(list: Playlist[], toProfileID: string) {
