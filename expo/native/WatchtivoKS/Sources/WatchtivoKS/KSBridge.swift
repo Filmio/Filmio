@@ -222,6 +222,7 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
         case "pause": layer.pause()
         case "seek": layer.seek(time: value.doubleValue, autoPlay: layer.state != .paused) { _ in }
         case "rate": layer.player.playbackRate = value.floatValue
+        case "volume": layer.player.playbackVolume = value.floatValue
         case "audio":
             if let track = layer.player.tracks(mediaType: .audio).first(where: { String($0.trackID) == value as String }) { layer.player.select(track: track) }
             sendTracks()

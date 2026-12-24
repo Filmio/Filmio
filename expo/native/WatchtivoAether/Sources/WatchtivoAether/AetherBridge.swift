@@ -214,6 +214,7 @@ public final class AetherBridge: NSObject {
         case "pause": engine.pause()
         case "seek": let target = value.doubleValue; Task { await engine.seek(to: target) }
         case "rate": engine.setRate(value.floatValue)
+        case "volume": engine.volume = value.floatValue
         case "audio": if engine.activeAudioTrackIndex != value.integerValue { engine.selectAudioTrack(index: value.integerValue) }
         case "subtitle": if value.length == 0 { engine.clearSubtitle() } else { engine.selectSubtitleTrack(index: value.integerValue) }
         case "aspect": engine.videoGravity = value == "cover" ? .resizeAspectFill : value == "fill" ? .resize : .resizeAspect
