@@ -1,6 +1,7 @@
 import { Stack, usePathname } from 'expo-router';
 import { ProfileIntroHost } from '@/components/ProfileIntro';
 import { CastBar, castBarShown } from '@/components/player/CastBar';
+import { MiniPlayer } from '@/components/player/MiniPlayer';
 import { RefreshToast } from '@/components/RefreshToast';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
@@ -65,6 +66,7 @@ export default function RootLayout() {
         <Stack.Screen name="player" options={{ animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: '#000' } }} />
       </Stack>
       <CastBar />
+      <MiniPlayer />
       <GlobalToast />
       <EpisodeAlerts />
       <SearchPrepare />

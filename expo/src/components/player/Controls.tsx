@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { SymbolView } from 'expo-symbols';
 import { VideoAirPlayButton } from 'expo-video';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -120,12 +121,13 @@ function SkipIcon({ step, back, size }: { step: number; back: boolean; size: num
   );
 }
 
-/** Bovenbalk: sluiten, vergrendelen, Chromecast, AirPlay en de klok. */
-export function TopBar({ casting, onLeave, onLock, onCast }: { casting: boolean; onLeave(): void; onLock(): void; onCast(anchor: MenuAnchor): void }) {
+/** Bovenbalk: sluiten (of klein venster), vergrendelen, Chromecast, AirPlay en de klok. */
+export function TopBar({ casting, onLeave, onShrink, onLock, onCast }: { casting: boolean; onLeave(): void; /** Live tv: verder in een klein venster, in plaats van sluiten */ onShrink?(): void; onLock(): void; onCast(anchor: MenuAnchor): void }) {
   const insets = useSafeAreaInsets();
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 8, left: insets.left + SIDE, right: insets.right + SIDE, flexDirection: 'row', alignItems: 'center' }}>
-      <RoundButton size={47} label="Sluiten" onPress={onLeave}><Ionicons name="close" size={26} color="#fff" /></RoundButton>
+      {onShrink ? <RoundButton size={47} label="Klein venster" onPress={onShrink}><SymbolView name="pip.enter" size={25} weight="medium" tintColor="#fff" resizeMode="scaleAspectFit" fallback={icon('picture-in-picture-bottom-right', 25)} /></RoundButton>
+        : <RoundButton size={47} label="Sluiten" onPress={onLeave}><Ionicons name="close" size={26} color="#fff" /></RoundButton>}
       <ButtonGlass style={{ flexDirection: 'row', marginLeft: 14, paddingHorizontal: 3 }}>
         <BarButton label="Bediening vergrendelen" onPress={onLock}><Ionicons name="lock-open-outline" size={22} color="#fff" /></BarButton>
         <BarButton label="Chromecast" onPress={onCast}>{casting ? <MaterialCommunityIcons name="cast-connected" size={23} color="#7FB2FF" /> : icon('cast', 23)}</BarButton>

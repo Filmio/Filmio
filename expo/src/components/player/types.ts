@@ -1,3 +1,4 @@
+import type { VideoPlayer } from 'expo-video';
 import type { Ref } from 'react';
 import type { Chapter } from '@/lib/segments';
 import type { Aspect, PlayerPrefs } from '@/lib/playerSession';
@@ -34,9 +35,13 @@ export interface SurfaceHandle {
   pause(): void;
   seek(seconds: number): void;
   setRate(rate: number): void;
+  /** Geluid van de speler zelf, van 0 tot 1 */
+  setVolume(volume: number): void;
   selectAudio(id: string): void;
   selectSubtitle(id: string | undefined): void;
   info(): Promise<StreamInfo>;
+  /** Geeft de lopende speler mee aan het kleine venster; dan stopt hij niet als het grote scherm sluit */
+  handOver?(): VideoPlayer;
 }
 
 interface SurfaceEvents {
@@ -60,6 +65,7 @@ export interface SurfaceProps extends SurfaceEvents {
   artwork?: string;
   live: boolean;
   startAt: number;
+  startVolume: number;
   aspect: Aspect;
   prefs: PlayerPrefs;
 }

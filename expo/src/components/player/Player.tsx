@@ -15,6 +15,7 @@ import { addRecentChannel, allChannels, favoriteChannels, useLiveGroups } from '
 import { type Aspect, setPlayerPrefs, usePlayerPrefs } from '@/lib/playerSession';
 import { type Channel, type Episode, isFinished, type PlaybackRequest, type Programme } from '@/lib/types';
 import { shiftedLive } from '@/lib/catchup';
+import { closeMini, miniVolume, newPlayer, openMini } from '@/lib/miniPlayer';
 import { localFile, useDownloads } from '@/lib/downloads';
 import { findTrack, trackNames, usePrefs } from '@/lib/prefs';
 import { type Chapter, chapterSegments, episodeSegments, merge, type Segment, segmentAt } from '@/lib/segments';
@@ -37,6 +38,7 @@ import { NativeSurface } from './NativeSurface';
 import { type PauseInfo, PauseScreen } from './PauseScreen';
 import { type Skip, SkipPill } from './SkipPill';
 import { StreamInfoSheet } from './StreamInfoSheet';
+import { SwipeLayer, SwipePill, type SwipePillHandle } from './SwipeLayer';
 import { ENGINE_NAMES, type EngineID, type SurfaceHandle, type TrackState } from './types';
 
 const HIDE_AFTER = 4000;
@@ -482,6 +484,16 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   // MARK: Slaaptimer
   const [sleep, setSleep] = useState<{ minutes: number; at: number }>();
   const leave = () => exit(() => { if (router.canGoBack()) router.back(); else router.replace('/'); });
+  /** Live tv: verder in het kleine venster, zodat je de app kunt gebruiken */
+  const shrink = () => exit(() => {
+    // Keek je terug of was de stream net weg, dan opent het venster de zender van nu
+    const player = shift ? undefined : surface.current?.handOver?.();
+    player?.play();
+    openMini({ request: { ...request, startAt: undefined }, engine, volume: volume.current, player: player ?? (engine === 'apple' ? newPlayer(request, volume.current) : undefined) });
+    if (router.canGoBack()) router.back(); else router.replace('/');
+  });
+  // Het kleine venster gaat dicht zodra er iets in het groot speelt
+  useEffect(() => { closeMini(); }, []);
   useEffect(() => {
     if (!sleep) return;
     const t = setTimeout(() => { surface.current?.pause(); leave(); }, Math.max(0, sleep.at - Date.now()));
@@ -599,8 +611,14 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     wantsPlay.current = !playing;
     touch();
   };
+  // MARK: Vegen voor geluid en helderheid
+  const swipePill = useRef<SwipePillHandle>(null);
+  /** Geluid van de film of zender zelf, van 0 tot 1; blijft gelden als je zapt of de volgende aflevering start */
+  const volume = useRef(miniVolume(first.itemID) ?? 1);
+  const toldLoudest = useRef(false);
+
   const surfaceProps = {
-    ref: surface, url: shift?.url ?? url, title: request.title, subtitle: live ? guide.now?.title : subtitle, artwork: request.imageURL, live: live && (!shift || engine === 'apple'), startAt: shift?.startAt ?? request.startAt ?? 0, aspect, prefs,
+    ref: surface, startVolume: volume.current, url: shift?.url ?? url, title: request.title, subtitle: live ? guide.now?.title : subtitle, artwork: request.imageURL, live: live && (!shift || engine === 'apple'), startAt: shift?.startAt ?? request.startAt ?? 0, aspect, prefs,
     onStatus, onTracks,
     onPlaying: (on: boolean) => {
       // Hervat vanaf het vergrendelscherm of je koptelefoon
@@ -702,7 +720,12 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
 
       {vod ? <PauseScreen key={`${request.itemID}|${episode?.id}`} show={resting} paused={paused} title={request.title} load={loadPauseInfo} remaining={time.duration - time.position} landscape={landscape} /> : null}
 
-      <Pressable style={StyleSheet.absoluteFill} onPress={() => (visible ? setVisible(false) : touch())} accessibilityLabel={visible ? 'Bediening verbergen' : 'Bediening tonen'} />
+      <SwipeLayer enabled={landscape && !locked && !casting && !menu && !panel && status !== 'error'} startVolume={volume.current} pill={swipePill}
+        onStart={() => setVisible(false)}
+        onVolume={(v) => { volume.current = v; surface.current?.setVolume(v); }}
+        onLoudest={() => { if (!toldLoudest.current) { toldLoudest.current = true; setHint('Nog harder? Gebruik de knoppen op je iPhone'); } }}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => (visible ? setVisible(false) : touch())} accessibilityLabel={visible ? 'Bediening verbergen' : 'Bediening tonen'} />
+      </SwipeLayer>
 
       <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { opacity }]}>
         {locked ? (
@@ -715,7 +738,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
         ) : panel === 'episodes' ? null : (
           <>
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
-            <TopBar onLeave={leave} onLock={() => { setLocked(true); touch(); }} casting={casting} onCast={openCast} />
+            <TopBar onLeave={leave} onShrink={live && !casting && status !== 'error' ? shrink : undefined} onLock={() => { setLocked(true); touch(); }} casting={casting} onCast={openCast} />
             {status !== 'error' ? (
               <CenterButtons playing={playing} loading={started ? showLoader : status === 'loading'} live={live} back={live ? choices.liveStep : choices.back} forward={live ? choices.liveStep : choices.forward} showSkip={(ready || started) && (!live || (choices.liveRewind && !casting))} canForward={!live || behind > 5} canBack={canBack > 5}
                 onToggle={toggle} onSkip={skip} onPrevious={live ? zap(-1) : undefined} onNext={live ? zap(1) : undefined} />
@@ -744,6 +767,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
         </View>
       ) : null}
 
+      <SwipePill ref={swipePill} top={insets.top + 14} />
       {hint ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 70, left: 0, right: 0, alignItems: 'center' }}>
           <Glass style={{ paddingHorizontal: 18, paddingVertical: 10 }}><Text style={{ color: '#fff', fontSize: 15, fontWeight: '500' }}>{hint}</Text></Glass>

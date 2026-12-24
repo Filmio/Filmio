@@ -49,7 +49,7 @@ let NativeView: ComponentType<NativeViewProps> | undefined;
 if (nativeModule) NativeView = requireNativeView<NativeViewProps>('WatchtivoEngines');
 
 /** Afspelen met KSPlayer of AetherEngine. */
-export function NativeSurface({ engine, ref, url, title, subtitle, live, startAt, aspect, prefs, ...on }: SurfaceProps & { engine: NativeEngine }) {
+export function NativeSurface({ engine, ref, url, title, subtitle, live, startAt, startVolume, aspect, prefs, ...on }: SurfaceProps & { engine: NativeEngine }) {
   const view = useRef<NativeHandle>(null);
   const send = (name: string, value: string | number = '') => { view.current?.command(name, String(value)).catch(() => {}); };
   useImperativeHandle(ref, () => ({
@@ -57,10 +57,13 @@ export function NativeSurface({ engine, ref, url, title, subtitle, live, startAt
     pause: () => send('pause'),
     seek: (s) => send('seek', s),
     setRate: (r) => send('rate', r),
+    setVolume: (v) => send('volume', v),
     selectAudio: (id) => send('audio', id),
     selectSubtitle: (id) => send('subtitle', id ?? ''),
     info: () => view.current?.info() ?? Promise.resolve({}),
   }), []);
+  // Pas als de speler loopt neemt hij het geluid over
+  const wantedVolume = useRef(startVolume).current;
   const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => { AsyncStorage.setItem(TRIAL, engine).catch(() => {}); return () => { clearTimeout(calm.current); endTrial(); }; }, [engine]);
   // Zelfde object houden, anders laadt de speler de film opnieuw
@@ -69,6 +72,7 @@ export function NativeSurface({ engine, ref, url, title, subtitle, live, startAt
   return (
     <NativeView ref={view} style={StyleSheet.absoluteFill} source={source} aspect={aspect} onEngineEvent={({ nativeEvent: e }) => {
       if (e.type === 'status') {
+        if (e.status === 'ready' && wantedVolume < 1 && !calm.current) send('volume', wantedVolume);
         if (e.status === 'ready') calm.current ??= setTimeout(endTrial, 5000); else if (e.status === 'error') endTrial();
         on.onStatus(e.status ?? 'loading', e.message);
       }

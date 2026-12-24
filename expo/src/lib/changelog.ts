@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.71.0', date: '2026-12-24', title: "Live TV in a small window, and swipe for sound",
+    intro: "Keep watching a channel in a small window while you use the app, and change the sound and brightness in the player with one finger.",
+    added: [
+      { title: "Small window for live TV", text: "The cross at the top left of the live player is now a button for a small window. Tap it and the channel keeps playing in a corner of the screen, while you look around in the rest of the app. Drag the window to another corner, tap it to go back to the full screen, or tap the cross in the window to stop. Start a film or another channel and the small window closes by itself. Films and series keep the cross." },
+      { title: "Swipe up and down in the player", text: "With your phone sideways, swipe up or down on the left side of the screen for the sound, and on the right side for the brightness. A small glass bar at the top shows how far you are, and disappears when you let go. It works with films, series and live TV, but not while the player is locked or while you are casting to your TV. The buttons of the player hide while you swipe, and a normal tap brings them back." },
+      { title: "What it changes", text: "The sound swipe goes from silent up to the volume your iPhone is set to. For louder than that, use the buttons on your iPhone. The brightness goes back to how it was when you close the player." },
+    ],
+  },
+  {
     version: '1.70.0', date: '2026-12-24', title: "A pause screen for films and series",
     intro: "Leave a film or episode on pause for a while and you see what you were watching.",
     added: [
