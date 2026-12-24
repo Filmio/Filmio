@@ -7,7 +7,7 @@ import { Theme } from '@/components/theme';
 import { usePrefs, usePrefsProfile } from '@/lib/prefs';
 import { clearActiveTab, setActivePath } from '@/lib/activeTab';
 import { ALL_TABS, firstTab, TAB_ITEMS, visibleTabs } from '@/lib/tabs';
-import { markWhoDone, useLibrary, useSettings } from '@/state/AppState';
+import { markWhoDone, useLibrary, useSettings, useWhoDone } from '@/state/AppState';
 
 let whoShown = false;
 
@@ -31,7 +31,8 @@ export default function TabsLayout() {
   // "Wie kijkt er?" één keer per keer opstarten (als Profielen inschakelen aan staat),
   // direct over de tabbladen heen zodat je Start niet eerst ziet.
   const [, setTick] = useState(0);
-  const needWho = !whoShown && settings.ready && settings.showWhoOnStart;
+  const whoDone = useWhoDone(); // ook klaar als je net een nieuw profiel hebt gemaakt
+  const needWho = !whoShown && !whoDone && settings.ready && settings.showWhoOnStart;
   const doneWho = () => { whoShown = true; setTick((t) => t + 1); setTimeout(markWhoDone, 50); };
   useEffect(() => { if (settings.ready && !settings.showWhoOnStart) { whoShown = true; markWhoDone(); } }, [settings.ready, settings.showWhoOnStart]);
   // Eerste keer openen: nog geen profielen en geen playlist, dus meteen naar het welkomstscherm

@@ -60,6 +60,7 @@ export default function RootLayout() {
         <Stack.Screen name="versions" />
         <Stack.Screen name="who" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="new-profile" />
+        <Stack.Screen name="setup" options={{ gestureEnabled: false }} />
         <Stack.Screen name="source-picker" options={{ presentation: 'modal' }} />
         <Stack.Screen name="download-picker" options={{ presentation: 'modal' }} />
         <Stack.Screen name="person" />
@@ -79,13 +80,13 @@ export default function RootLayout() {
   );
 }
 
-/** Voortgangsmelding boven alle schermen (ook in instellingen), behalve tijdens afspelen en bij het welkomstscherm. */
+/** Voortgangsmelding boven alle schermen (ook in instellingen), behalve tijdens afspelen en zolang je de app voor het eerst instelt. */
 function GlobalToast() {
   const path = usePathname();
   const whoDone = useWhoDone();
   const cast = useCast();
   if (!whoDone) return null; // geen melding tijdens "Wie kijkt er?"
-  if (path.startsWith('/player') || path.startsWith('/welcome')) return null;
+  if (['/player', '/welcome', '/new-profile', '/setup'].some((p) => path.startsWith(p))) return null;
   // Boven de tabbalk op de tabbladen, anders helemaal onderaan
   const onTab = ['/', '/films', '/series', '/find', '/settings'].includes(path) || path.startsWith('/live');
   return <RefreshToast overTabBar={onTab} lift={castBarShown(cast) ? 76 : 0} />;

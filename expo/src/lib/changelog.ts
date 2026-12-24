@@ -26,6 +26,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.74.0', date: '2026-12-24', title: "A better start",
+    intro: "Opening Watchtivo for the first time now takes you through a few short questions, so everything is set the way you like it before you start watching.",
+    added: [
+      { title: "One question per screen", text: "After the welcome screen you add your playlist, choose who is watching, and then pick your language and subtitles. The bar at the top shows how far you are, you can always go back, and the questions about your preferences can be skipped. In the meantime your films, series and channels are already loading." },
+      { title: "Your language and subtitles from the start", text: "Choose the language you want to watch in, or keep the original language. Then choose your subtitle language and whether you want subtitles with films and series, with live TV, or always. The language of your iPhone is at the top of the list. You can change all of this later in Settings." },
+      { title: "See how your subtitles will look", text: "Choose the size and style of your subtitles and see the result right away on a picture from a film." },
+      { title: "Link Trakt or MDBList right away", text: "The last question lets you link Trakt or MDBList, so you can continue where you left off on another device. Not now? Tap Later doen; you can find it in Settings → Kijkstatus." },
+    ],
+    improved: [
+      { title: "Every new profile gets its own preferences", text: "When you add a profile, you now get the same questions about language and subtitles. The choices only count for that profile. After that you go straight into the app, without having to choose who is watching again." },
+    ],
+  },
+  {
     version: '1.73.0', date: '2026-12-24', title: "Trakt",
     intro: "You can now link your Trakt account, so what you watch and what you love is the same in both places.",
     added: [
