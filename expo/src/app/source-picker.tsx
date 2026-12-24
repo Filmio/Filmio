@@ -7,6 +7,7 @@ import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Blank, Breathe } from '@/components/Breathe';
 import { Bouncy, FadeIn } from '@/components/motion';
 import { type InfoHandle, InfoWindow } from '@/components/SourceInfo';
 import { Theme } from '@/components/theme';
@@ -130,7 +131,7 @@ export default function SourcePickerScreen() {
           {others.length ? (
             <View style={{ marginTop: 28 }}>
               <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700', marginBottom: 10 }}>Andere bronnen</Text>
-              {others.map((o) => <SourceRow key={o.id} option={o} onInfo={show(o.id)} onPress={() => choose(o)} />)}
+              {others.map((o, i) => <SourceRow key={o.id} option={o} turn={i} busy={!checked[o.id]} onInfo={show(o.id)} onPress={() => choose(o)} />)}
             </View>
           ) : null}
         </FadeIn>
@@ -182,17 +183,33 @@ function InfoButton({ size, onPress }: { size: number; onPress(anchor: MenuAncho
   );
 }
 
-function SourceRow({ option, onInfo, onPress }: { option: SourceOption; onInfo(anchor: MenuAnchor): void; onPress(): void }) {
+function SourceRow({ option, turn, busy, onInfo, onPress }: { option: SourceOption; turn: number; /** De gegevens worden nog opgehaald */ busy: boolean; onInfo(anchor: MenuAnchor): void; onPress(): void }) {
   const { t, size, sound } = details(option);
   const line = [t.hdr === 'SDR' ? undefined : t.hdr, sound.join(' ') || undefined, size].filter(Boolean).join('  ·  ');
+  // Alles wat al bekend is (soms uit de naam) staat er meteen; alleen wat nog komt, is een leeg vakje
+  const waiting = busy && !line;
+  const empty = waiting && !t.resolution;
+  const waited = useRef(waiting);
+  if (waiting) waited.current = true;
+  const text = <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: 'rgba(255,255,255,0.68)', fontSize: 15 }}>{line}</Text>;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)' }}>
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={['Deze bron afspelen', t.resolution, line].filter(Boolean).join(', ')} style={({ pressed }) => ({ flex: 1, height: 62, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
-        <View style={{ width: 60 }}>{t.resolution ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{t.resolution}</Text> : <Ionicons name="film-outline" size={22} color="rgba(255,255,255,0.75)" />}</View>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, color: 'rgba(255,255,255,0.68)', fontSize: 15 }}>{line}</Text>
+    <View style={{ height: 62, flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)' }}>
+      {/* Afspelen kan altijd, ook als de gegevens er nog niet zijn */}
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ busy: waiting }} accessibilityLabel={['Deze bron afspelen', t.resolution, line || (waiting ? 'gegevens worden opgehaald' : undefined)].filter(Boolean).join(', ')} style={({ pressed }) => ({ flex: 1, height: 62, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
+        <View style={{ width: 60 }}>
+          {t.resolution ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{t.resolution}</Text>
+            : waiting ? <Breathe turn={turn}><Blank width={46} height={18} /></Breathe> : <Ionicons name="film-outline" size={22} color="rgba(255,255,255,0.75)" />}
+        </View>
+        <View style={{ flex: 1 }}>{waiting ? <Breathe turn={turn}><Blank width={[178, 150, 128][turn % 3]} height={16} /></Breathe> : waited.current ? <FadeIn distance={5}>{text}</FadeIn> : text}</View>
       </Pressable>
-      <InfoButton size={44} onPress={onInfo} />
-      <Pressable onPress={onPress} accessible={false} style={({ pressed }) => ({ height: 62, paddingLeft: 3, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}><Ionicons name="play-circle" size={33} color="#fff" /></Pressable>
+      {empty ? (
+        <Breathe turn={turn} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingRight: 2, pointerEvents: 'none' }}><Blank width={27} height={27} /><Blank width={31} height={31} /></Breathe>
+      ) : (
+        <>
+          <InfoButton size={44} onPress={onInfo} />
+          <Pressable onPress={onPress} accessible={false} style={({ pressed }) => ({ height: 62, paddingLeft: 3, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}><Ionicons name="play-circle" size={33} color="#fff" /></Pressable>
+        </>
+      )}
     </View>
   );
 }

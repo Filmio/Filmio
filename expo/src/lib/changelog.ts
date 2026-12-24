@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.66.0', date: '2026-12-24', title: "See that other sources are loading",
+    intro: "Choose source now shows that the details of the other sources are on their way.",
+    added: [
+      { title: "Loading animation for other sources", text: "While the app is still collecting picture quality, sound and size, the other sources on Choose source show soft placeholders that slowly fade in and out. The details then appear in the same spot, so nothing jumps. You can already tap a source to play it without waiting. Before, those lines were empty and it was not clear that something was still coming." },
+    ],
+  },
+  {
     version: '1.65.2', date: '2026-12-24', title: "Source information opens faster",
     intro: "The small information window on Choose source now appears right after your tap.",
     improved: [
