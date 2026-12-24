@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { SettingsCard, SettingsRow, SettingsScreen } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
@@ -45,7 +45,7 @@ export default function AccountInfoScreen() {
       <SettingsCard title={playlist.name}>
         {rows.map(([label, value], i) => (
           <SettingsRow key={label} label={label} chevron={false} last={i === rows.length - 1}
-            right={loading && i < 6 ? <ActivityIndicator color="#fff" /> : <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 18, maxWidth: 210, textAlign: 'right' }}>{value}</Text>} />
+            right={loading && i < 6 ? <Loader /> : <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 18, maxWidth: 210, textAlign: 'right' }}>{value}</Text>} />
         ))}
       </SettingsCard>
     </SettingsScreen>

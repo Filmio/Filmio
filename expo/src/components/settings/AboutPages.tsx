@@ -4,7 +4,8 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { Bouncy, FadeIn } from '@/components/motion';
 import { openSettingsPage, SettingsCard, SettingsRow } from '@/components/settingsUI';
@@ -109,7 +110,7 @@ function Tile({ icon, label, onPress, busy }: { icon: keyof typeof Ionicons.glyp
   return (
     <Bouncy onPress={onPress} to={0.96} accessibilityRole="button" accessibilityLabel={label} outerStyle={{ flex: 1 }}
       style={{ minHeight: 110, borderRadius: 24, padding: 16, gap: 10, justifyContent: 'space-between', alignItems: 'flex-start', backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.08)' }}>
-      {busy ? <ActivityIndicator color="#fff" style={{ height: 26 }} /> : <Ionicons name={icon} size={26} color="#fff" />}
+      {busy ? <Loader /> : <Ionicons name={icon} size={26} color="#fff" />}
       <Text numberOfLines={2} style={{ color: '#fff', fontSize: 16, lineHeight: 20, fontWeight: '600' }}>{label}</Text>
     </Bouncy>
   );
@@ -135,8 +136,9 @@ export function PrivacyPage() {
       <SettingsCard title="Andere diensten">
         <Block title="Je playlist en tv-gids" text="Je aanbieder krijgt je inloggegevens en ziet wat je opent, net als in elke andere app." />
         <Block title="Film- en serie-info" text="TMDB, OMDb en MDBList krijgen de titel of het nummer van een film of serie, om posters, beschrijvingen en scores te geven." />
-        <Block title="Intro overslaan" text="TheIntroDB krijgt het nummer van de aflevering die je kijkt." />
+        <Block title="Intro overslaan" text="TheIntroDB en IntroDB krijgen het nummer van de aflevering die je kijkt." />
         <Block title="MDBList koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, kijkvoortgang en bekeken titels ook naar je eigen MDBList-account." />
+        <Block title="Trakt koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, wat je kijkt en wat je hebt gezien naar je eigen Trakt-account. Je logt in op de website van Trakt; Watchtivo ziet je wachtwoord niet. Ontkoppelen kan altijd." />
         <Block title="Updates en trailers" text="Expo levert updates in Expo Go. GitHub wordt gevraagd naar de nieuwste versie als je zelf controleert. Trailers komen van YouTube." last />
       </SettingsCard>
     </>
@@ -151,8 +153,12 @@ export function SourcesPage() {
         {link('TMDB', 'Films en series', 'https://www.themoviedb.org')}
         {link('OMDb', 'Scores', 'https://www.omdbapi.com')}
         {link('MDBList', 'Scores en lijsten', 'https://mdblist.com')}
-        {link('TheIntroDB', "Intro's", 'https://theintrodb.org', true)}
+        {link('Trakt', 'Kijkgeschiedenis', 'https://trakt.tv')}
+        {link('TheIntroDB', "Intro's", 'https://theintrodb.org')}
+        {link('IntroDB', "Intro's", 'https://introdb.app', true)}
       </SettingsCard>
+      {/* Trakt verplicht deze zin */}
+      <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13, paddingHorizontal: 20 }}>Watchtivo uses Trakt but is not endorsed or certified by Trakt.</Text>
     </>
   );
 }

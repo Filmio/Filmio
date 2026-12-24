@@ -20,6 +20,7 @@ interface HoldOption {
   note?: string;
   /** Naam over twee regels */
   tall?: boolean;
+  color?: string;
   /** Opent dit submenu */
   to?: string;
   onPress?(): void;
@@ -46,13 +47,15 @@ export function useHoldMenu(frame: RefObject<Measurable | null>) {
  * Menu als je iets ingedrukt houdt: dat licht op, de rest van de pagina wordt donker.
  * Submenu's liggen als kaartjes over elkaar; tik op de kop om terug te gaan.
  */
-export function HoldMenu({ anchor, preview, levels, shrink, cover, onClose }: {
+export function HoldMenu({ anchor, preview, levels, shrink, over, cover, onClose }: {
   anchor: MenuAnchor;
   /** Wat je ingedrukt houdt, boven het donker */
   preview: ReactNode;
   levels: HoldLevels;
   /** Iets kleiner in plaats van groter, voor regels over de hele breedte */
   shrink?: number;
+  /** Het menu ligt over het plaatje heen in plaats van eronder, en het plaatje wordt mee donker */
+  over?: boolean;
   /** Pagina die het menu vervangt, in hetzelfde venster */
   cover?: ReactNode;
   onClose(): void;
@@ -66,14 +69,14 @@ export function HoldMenu({ anchor, preview, levels, shrink, cover, onClose }: {
 
   const rowsOf = (l: string) => Math.min(levels[l].options.length, l === 'main' ? 99 : MAX_ROWS);
   const heightOf = (l: string) => rowsOf(l) * L.row + (l === 'main' ? levels[l].options.filter((o) => o.tall).length * (L.tall - L.row) : 0) + L.pad * 2 + (levels[l].title ? HEAD : 0);
-  const grow = shrink ?? Math.min(1.14, (screenW - 16) / anchor.width);
+  const grow = over ? 1.05 : shrink ?? Math.min(1.14, (screenW - 16) / anchor.width);
   const extra = anchor.height * (Math.max(1, grow) - 1) / 2;
   const tallest = Math.max(...stack.map((l, i) => heightOf(l) + i * PEEK));
   // Altijd eronder. Past dat niet, dan schuift wat je vasthoudt samen met het menu omhoog
   const floor = screenH - insets.bottom - 8;
   const under = anchor.y + anchor.height + extra + L.space;
-  const rise = Math.min(Math.max(0, under + heightOf('main') - floor), Math.max(0, anchor.y - extra - insets.top - 8));
-  const topEdge = Math.min(under - rise, floor - tallest);
+  const rise = over ? 0 : Math.min(Math.max(0, under + heightOf('main') - floor), Math.max(0, anchor.y - extra - insets.top - 8));
+  const topEdge = Math.min(over ? anchor.y - extra + 21 : under - rise, floor - tallest);
   const left = Math.max(16, Math.min(anchor.x, screenW - L.width - 16));
   const place = (level: string, i: number) => {
     return { height: heightOf(level), top: topEdge + i * PEEK };
@@ -83,12 +86,17 @@ export function HoldMenu({ anchor, preview, levels, shrink, cover, onClose }: {
   const side = anchor.width * (Math.max(1, grow) - 1) / 2;
   const nudge = shrink ? 0 : Math.max(0, 8 - (anchor.x - side)) - Math.max(0, anchor.x + anchor.width + side - (screenW - 8));
 
+  const held = (
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: anchor.x, top: anchor.y, width: anchor.width, height: anchor.height,
+      transform: [{ translateX: lift.interpolate({ inputRange: [0, 1], outputRange: [0, nudge] }) }, { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -rise] }) }, { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, grow] }) }] }}>{preview}</Animated.View>
+  );
+
   return (
     <Modal visible transparent animationType="fade" supportedOrientations={['portrait', 'landscape']} onRequestClose={onClose}>
       {cover ?? (<>
+      {over ? held : null}
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${L.dim})` }]} onPress={onClose} accessibilityLabel="Sluiten" />
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: anchor.x, top: anchor.y, width: anchor.width, height: anchor.height,
-        transform: [{ translateX: lift.interpolate({ inputRange: [0, 1], outputRange: [0, nudge] }) }, { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -rise] }) }, { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, grow] }) }] }}>{preview}</Animated.View>
+      {over ? null : held}
       {stack.map((level, i) => {
         const front = i === stack.length - 1;
         const { title, icon: head, options } = levels[level];
@@ -109,10 +117,10 @@ export function HoldMenu({ anchor, preview, levels, shrink, cover, onClose }: {
                   <ScrollView scrollEnabled={options.length > rowsOf(level)} showsVerticalScrollIndicator={false}>
                   {options.map((o) => (
                     <Pressable key={o.id} disabled={o.disabled} onPress={() => (o.to ? go(o.to) : o.onPress?.())} accessibilityRole="button" accessibilityState={{ disabled: !!o.disabled, ...(o.checked !== undefined ? { checked: o.checked } : {}) }} accessibilityLabel={o.label}
-                      style={({ pressed }) => ({ height: o.tall ? L.tall : L.row, flexDirection: 'row', alignItems: 'center', paddingLeft: title ? 14 : L.left, paddingRight: L.right, opacity: o.disabled ? 0.35 : 1, backgroundColor: pressed ? 'rgba(255,255,255,0.09)' : 'transparent' })}>
+                      style={({ pressed }) => ({ height: o.tall ? L.tall : L.row, flexDirection: 'row', alignItems: 'center', paddingLeft: title ? 14 : L.left, paddingRight: o.to || o.note ? L.right : 12, opacity: o.disabled ? 0.35 : 1, backgroundColor: pressed ? 'rgba(255,255,255,0.09)' : 'transparent' })}>
                       {title ? <View style={{ width: 24 }}>{o.checked ? <Ionicons name="checkmark" size={17} color="#fff" /> : null}</View> : null}
                       <View style={{ width: L.icon, alignItems: 'center', marginRight: L.gap }}>{o.icon}</View>
-                      <Text numberOfLines={o.tall ? 2 : 1} style={{ flex: 1, color: '#fff', fontSize: L.font }}>{o.label}</Text>
+                      <Text numberOfLines={o.tall ? 2 : 1} adjustsFontSizeToFit={!o.tall} minimumFontScale={0.85} style={{ flex: 1, color: o.color ?? '#fff', fontSize: L.font }}>{o.label}</Text>
                       {o.note ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, marginLeft: 8, maxWidth: 90 }}>{o.note}</Text> : null}
                       {o.to ? <Ionicons name="chevron-forward" size={L.arrow} color="#fff" /> : null}
                     </Pressable>

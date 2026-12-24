@@ -19,7 +19,7 @@ const queue: (() => void)[] = [];
 
 const loadPromise = AsyncStorage.getItem(STORAGE_KEY)
   .then((raw) => {
-    if (raw) for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, string>)) memory.set(k, v);
+    if (raw) for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, string>)) if (v) memory.set(k, v);
   })
   .catch(() => {})
   .finally(() => { loaded = true; });
@@ -27,7 +27,8 @@ const loadPromise = AsyncStorage.getItem(STORAGE_KEY)
 function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const obj = Object.fromEntries([...memory.entries()].slice(-6000));
+    // "Geen poster" niet bewaren: het kan ook aan de verbinding hebben gelegen, dus de volgende keer opnieuw proberen
+    const obj = Object.fromEntries([...memory.entries()].filter(([, v]) => v).slice(-6000));
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(obj)).catch(() => {});
   }, 2000);
 }
@@ -68,8 +69,9 @@ async function lookup(item: PosterItem): Promise<string> {
 }
 
 /** Geeft de TMDB-poster, of de playlist-poster als TMDB er geen heeft. `undefined` = nog aan het laden. */
-export function usePoster(item: PosterItem): string | undefined | null {
-  const own = usePref('posterSource') === 'playlist' ? item.subject.movie?.posterURL ?? item.subject.series?.posterURL : undefined;
+export function usePoster(item: PosterItem, /** Plaatjes die niet te laden waren */ broken: string[] = []): string | undefined | null {
+  const fits = (x?: string) => (x && !broken.includes(x) ? x : undefined);
+  const own = fits(usePref('posterSource') === 'playlist' ? item.subject.movie?.posterURL ?? item.subject.series?.posterURL : undefined);
   const direct = tmdbPoster(item.subject.tmdb);
   const initial = direct ?? (loaded ? memory.get(item.id) : undefined);
   const [url, setUrl] = useState<string | undefined>(initial);
@@ -88,7 +90,7 @@ export function usePoster(item: PosterItem): string | undefined | null {
 
   if (own) return own;
   if (url === undefined) return undefined;
-  return url || item.posterURL || null;
+  return fits(url) ?? fits(item.posterURL) ?? fits(item.subject.movie?.posterURL ?? item.subject.series?.posterURL) ?? null;
 }
 
 // MARK: - Titels van TMDB (voor de titel onder de poster)

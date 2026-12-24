@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
-import { memo, type RefObject, startTransition, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, type RefObject, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, type GestureResponderEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
@@ -35,7 +35,7 @@ interface Picked { channel: Channel; programme?: Programme }
 interface Held extends Picked { anchor: MenuAnchor }
 
 /** Tv-gids: logo's blijven links staan, de tijdbalk en programma's schuiven samen opzij. */
-export function Guide({ channels, epg, now }: { channels: Channel[]; epg: EPG; now: number }) {
+export function Guide({ channels, epg, now, opened }: { channels: Channel[]; epg: EPG; now: number; /** Verandert elke keer dat je Live opent */ opened: number }) {
   const { width } = useWindowDimensions();
   const [height, setHeight] = useState(0);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -60,6 +60,16 @@ export function Guide({ channels, epg, now }: { channels: Channel[]; epg: EPG; n
       if (next !== last) startTransition(() => setBucket(next));
     },
   }), [scrollX]);
+
+  // Elke keer dat je Live opent weer bij de rode lijn, ook als je eerder naar gisteren of morgen schoof
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    const x = (floorHalf(Date.now() - HALF_HOUR) - origin) * PX;
+    scroller.current?.scrollTo({ x, animated: false });
+    at.current = x;
+    setBucket(Math.floor(x / STEP));
+  }, [opened, origin]);
 
   const [replay, setReplay] = useState<Picked>();
   const [held, setHeld] = useState<Held>();

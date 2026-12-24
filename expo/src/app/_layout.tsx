@@ -1,6 +1,7 @@
 import { Stack, usePathname } from 'expo-router';
 import { ProfileIntroHost } from '@/components/ProfileIntro';
 import { CastBar, castBarShown } from '@/components/player/CastBar';
+import { MiniPlayer } from '@/components/player/MiniPlayer';
 import { RefreshToast } from '@/components/RefreshToast';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
@@ -8,9 +9,11 @@ import { useEffect } from 'react';
 import { Theme } from '@/components/theme';
 import { useCast } from '@/lib/cast';
 import { planEpisodeAlerts } from '@/lib/episodeAlerts';
-import { MdbSync } from '@/lib/mdbSync';
+import { mdbSync, traktSync } from '@/lib/syncs';
 import { keepUpright } from '@/lib/orientation';
 import { usePref } from '@/lib/prefs';
+import { prepareSearch } from '@/lib/searchHome';
+import { traktReady } from '@/lib/trakt';
 import { AppProviders, useLibrary, useUserData, useWhoDone } from '@/state/AppState';
 
 const FLOW = { animation: 'fade', animationDuration: 340 } as const;
@@ -41,7 +44,8 @@ export default function RootLayout() {
         <Stack.Screen name="browse" options={FLOW} />
         <Stack.Screen name="edit-content" />
         <Stack.Screen name="settings-page" />
-        <Stack.Screen name="edit-layout" options={{ presentation: 'modal' }} />
+        {/* Geen kaart: die trek je omlaag om te sluiten, en dat zou botsen met een tegel omlaag slepen */}
+        <Stack.Screen name="edit-layout" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="list" options={({ route }) => ((route.params as { flow?: string } | undefined)?.flow ? FLOW : {})} />
         <Stack.Screen name="provider" />
         {/* Geen fullScreenModal: die blijft op iOS soms na het sluiten als leeg scherm over de app hangen */}
@@ -63,9 +67,12 @@ export default function RootLayout() {
         <Stack.Screen name="player" options={{ animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: '#000' } }} />
       </Stack>
       <CastBar />
+      <MiniPlayer />
       <GlobalToast />
       <EpisodeAlerts />
-      <MdbSync />
+      <SearchPrepare />
+      <mdbSync.Sync />
+      {traktReady ? <traktSync.Sync /> : null}
     </AppProviders>
     <ProfileIntroHost />
     </>
@@ -82,6 +89,19 @@ function GlobalToast() {
   // Boven de tabbalk op de tabbladen, anders helemaal onderaan
   const onTab = ['/', '/films', '/series', '/find', '/settings'].includes(path) || path.startsWith('/live');
   return <RefreshToast overTabBar={onTab} lift={castBarShown(cast) ? 76 : 0} />;
+}
+
+/** Zet het overzicht van Zoeken op de achtergrond klaar, zodra de startpagina er staat. */
+function SearchPrepare() {
+  const library = useLibrary();
+  const ready = library.snapshot.loadedAt > 0 && library.homeReady;
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => { prepareSearch(library).catch(() => {}); }, 2500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, library.contentKey]);
+  return null;
 }
 
 /** Zet kort na het opstarten de meldingen voor nieuwe afleveringen klaar (Instellingen → Meldingen). */

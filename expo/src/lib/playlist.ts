@@ -89,7 +89,11 @@ function techFromInfo(info: Json | undefined): StreamTech | undefined {
   const t: StreamTech = {};
   t.resolution = resolutionName(J.int(video?.width) ?? 0, J.int(video?.height) ?? 0);
   const transfer = (J.str(video?.color_transfer) ?? '').toLowerCase();
-  t.hdr = transfer.includes('2084') ? 'HDR10' : transfer.includes('b67') ? 'HLG' : video ? 'SDR' : undefined;
+  const codec = (J.str(video?.codec_name) ?? '').toLowerCase();
+  // Alleen SDR als het er echt staat: veel aanbieders laten dit leeg, ook bij HDR
+  t.hdr = /dovi|dolby ?vision/i.test(JSON.stringify(video?.side_data_list ?? '')) || /^dv/.test(J.str(video?.codec_tag_string) ?? '') ? 'Dolby Vision'
+    : transfer.includes('2084') ? 'HDR10' : transfer.includes('b67') ? 'HLG'
+    : /709|170m|470|601|srgb/.test(transfer) || ['h264', 'mpeg4', 'mpeg2video'].includes(codec) ? 'SDR' : undefined;
   const vc = (J.str(video?.codec_name) ?? '').toLowerCase();
   // Hoesafbeeldingen (png/jpg) zijn geen echte videocodec
   if (vc && !['png', 'mjpeg', 'jpeg', 'bmp', 'gif'].includes(vc)) t.videoCodec = VIDEO_NAMES[vc] ?? vc.toUpperCase();

@@ -5,16 +5,19 @@ import { Animated, PanResponder, View } from 'react-native';
 /**
  * Knoppen naast elkaar die je naar links of rechts kunt slepen.
  * Met onRemove haal je een knop weg door hem omlaag te slepen.
+ * Met gap maken de knoppen op die plek ruimte voor een knop die er van buiten in gesleept wordt.
  */
-export function DragRow({ ids, size, height, render, locked, onChange, onRemove }: {
-  ids: string[]; size: number; height: number; render(id: string, dragging: boolean): ReactNode; locked?(id: string): boolean; onChange(ids: string[]): void; onRemove?(id: string): void;
+export function DragRow({ ids, size, height, render, locked, gap, onChange, onRemove }: {
+  ids: string[]; size: number; height: number; render(id: string, dragging: boolean): ReactNode; locked?(id: string): boolean; gap?: number; onChange(ids: string[]): void; onRemove?(id: string): void;
 }) {
   const [drag, setDrag] = useState<{ id: string; order: string[] }>();
   const order = drag?.order ?? ids;
+  const place = (id: string) => { const i = order.indexOf(id); return gap !== undefined && i >= gap ? i + 1 : i; };
   return (
-    <View style={{ width: size * order.length, height }}>
+    <View style={{ width: size * (order.length + (gap === undefined ? 0 : 1)), height }}>
+      {gap === undefined ? null : <View style={{ position: 'absolute', left: gap * size + 3, top: 6, width: size - 6, height: height - 12, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.45)' }} />}
       {ids.map((id) => (
-        <DragItem key={id} id={id} size={size} height={height} index={order.indexOf(id)} order={order} active={drag?.id === id} locked={!!locked?.(id)}
+        <DragItem key={id} id={id} size={size} height={height} index={place(id)} order={order} active={drag?.id === id} locked={!!locked?.(id)}
           lastIndex={() => { const i = order.findIndex((x) => locked?.(x)); return i < 0 ? order.length - 1 : i - 1; }}
           onDrag={(next) => setDrag({ id, order: next })}
           onDrop={(removed) => {

@@ -6,15 +6,18 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentType, type ReactElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActionSheetIOS, ActivityIndicator, Animated, Alert, Linking, Modal, Platform, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
+  Animated, Alert, Linking, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurredBackdrop } from '@/components/MediaHome';
-import { Bouncy, Pop, PopIn } from '@/components/motion';
+import { Bouncy, Pop } from '@/components/motion';
 import { DownloadButton, tapDownload } from '@/components/DownloadButton';
+import { EpisodeCard } from '@/components/EpisodeCard';
+import { MENU_ROW, MorphBar, MorphRow } from '@/components/MorphBar';
 import { Theme } from '@/components/theme';
-import { fullParam, Glass, GlassMenu, type MenuAnchor, PosterCard, ProgressBar, RatingChips, TitleLogo } from '@/components/ui';
+import { fullParam, Glass, GlassMenu, type MenuAnchor, PosterCard, RatingChips, TitleLogo } from '@/components/ui';
 import { episodeKey, toggleEpisodeReminder, useReminders } from '@/lib/reminders';
 import { artKey, useCustomBackdrop } from '@/lib/customArt';
 import { chooseAndPlay, type SourceOption } from '@/lib/sources';
@@ -24,7 +27,7 @@ import {
   type DetailSubject, type Episode, isFinished, type PlaybackRequest, type PosterItem, progressFraction, type Ratings, remainingMinutes, type TMDBDetails, type TMDBItem,
 } from '@/lib/types';
 import {
-  episodeDisplayTitle, metaLine, qualityLabel, posterFromMovie, posterFromSeries, subjectID, subjectKind, subjectTitle, tmdbBackdrop, tmdbPoster, tmdbYear,
+  episodeDisplayTitle, metaLine, posterFromMovie, posterFromSeries, subjectID, subjectKind, subjectTitle, tmdbBackdrop, tmdbPoster, tmdbYear,
   stash, uniqueBy, unstash,
 } from '@/lib/utils';
 import type { EpisodeDownloads } from './download-picker';
@@ -74,17 +77,16 @@ export default function DetailScreen() {
   const [episodesLoading, setEpisodesLoading] = useState(false);
   const [episodesError, setEpisodesError] = useState<string>();
   const [expanded, setExpanded] = useState(false);
-  const [seriesSourceID, setSeriesSourceID] = useState<string>();
   const [seasonMeta, setSeasonMeta] = useState<Record<string, TMDB.SeasonEpisode[]>>({});
 
   const kind = subjectKind(subject);
   const title = subjectTitle(subject);
   const year = tmdbYear(subject.tmdb) ?? subject.movie?.year ?? subject.series?.year;
   const autoBackdrop = tmdbBackdrop(subject.tmdb) ?? subject.series?.backdropURL ?? tmdbPoster(subject.tmdb) ?? subject.movie?.posterURL ?? subject.series?.posterURL;
+  const poster = tmdbPoster(subject.tmdb) ?? subject.movie?.posterURL;
   const customKey = artKey(kind, subject.tmdb?.id, subject.movie?.id ?? subject.series?.id);
   const customBackdrop = useCustomBackdrop(customKey);
   const backdrop = customBackdrop ?? autoBackdrop;
-  const [menuOpen, setMenuOpen] = useState(false);
   const [metaOpen, setMetaOpen] = useState(false);
   const overview = subject.tmdb?.overview || details?.overview || subject.series?.plot || '';
   const heroHeight = Math.max(560, height * 0.72);
@@ -96,13 +98,12 @@ export default function DetailScreen() {
     ],
   };
 
-  const loadEpisodes = async (s: DetailSubject, sourceID?: string) => {
+  const loadEpisodes = async (s: DetailSubject) => {
     if (!s.series) return;
-    const source = (sourceID && library.seriesVariants(s.series.id).find((v) => v.id === sourceID)) || s.series;
     setEpisodesLoading(true);
     setEpisodesError(undefined);
     try {
-      const list = await library.episodes(source);
+      const list = await library.episodes(s.series);
       setEpisodes(list);
       const latest = userData.latestEpisode(s.series.id);
       const latestEp = latest ? list.find((e) => e.id === latest.id) : undefined;
@@ -302,18 +303,28 @@ export default function DetailScreen() {
         episode: `S${e.season}: E${e.number}`,
         detail: library.categoryName(v.categoryID) ?? e.container?.toUpperCase(),
         tech: e.tech,
-        play: () => playEpisode(e),
+        // Voortgang en vinkjes horen bij de aflevering, welke versie je ook kiest
+        play: () => playEpisode({ ...ep, streamURL: e.streamURL }),
       }] : [];
     });
     const p = userData.progress[ep.id];
     if (!options.length) { playEpisode(ep); return; }
-    chooseAndPlay({ key: subject.series.id, title, logoURL: details?.logoURL, backdropURL: backdrop, options, resuming: !!p && !isFinished(p) && p.position > 20 });
+    const tvID = subject.tmdb?.mediaType === 'series' ? subject.tmdb.id : undefined;
+    chooseAndPlay({
+      key: subject.series.id, title, logoURL: details?.logoURL, wide: true, imageURL: metaFor(ep)?.stillURL ?? ep.imageURL ?? customBackdrop ?? details?.cleanBackdrop ?? backdrop,
+      // Dit seizoen nog niet bekeken op de pagina: het beeld van de aflevering dan alsnog opzoeken
+      loadImage: tvID && !metaFor(ep)?.stillURL ? async () => (await TMDB.seasonEpisodes(tvID, ep.season)).find((m) => m.number === ep.number)?.stillURL : undefined,
+      options, resuming: !!p && !isFinished(p) && p.position > 20,
+    });
   };
 
   const playPrimary = () => {
     const movie = subject.movie;
     if (movie?.streamURL) {
-      chooseAndPlay({ key: movie.id, title, year, logoURL: details?.logoURL, backdropURL: backdrop, options: movieOptions(), resuming: !!movieResumable });
+      // Met een logo hoort er een beeld zonder tekst bij, anders staat de titel er dubbel
+      const scene = customBackdrop ?? details?.cleanBackdrop ?? tmdbBackdrop(subject.tmdb);
+      const clean = details?.logoURL ? details.cleanPoster ?? scene : undefined;
+      chooseAndPlay({ key: movie.id, title, year, logoURL: clean ? details?.logoURL : undefined, wide: !!clean && !details?.cleanPoster, imageURL: clean ?? poster ?? backdrop, options: movieOptions(), resuming: !!movieResumable });
     } else if (subject.series) {
       // Hele serie gezien: weer bij de eerste aflevering beginnen, zonder vinkjes
       const again = isWatched && !resume?.resuming;
@@ -338,17 +349,7 @@ export default function DetailScreen() {
     Share.share({ message: full?.tmdbURL ? `${title}\n${full.tmdbURL}` : title }).catch(() => {});
   };
 
-  const chooseSource = () => {
-    const opts = [...seriesVariants.map((v) => `${qualityLabel(v.name)} — ${v.name}`), 'Annuleren'];
-    const pick = (i: number) => { const v = seriesVariants[i]; if (v) { setSeriesSourceID(v.id); loadEpisodes(subject, v.id); } };
-    if (Platform.OS === 'ios') ActionSheetIOS.showActionSheetWithOptions({ title: 'Kies een bron', options: opts, cancelButtonIndex: opts.length - 1, userInterfaceStyle: 'dark' }, pick);
-    else Alert.alert('Kies een bron', undefined, opts.map((o, i) => ({ text: o, style: i === opts.length - 1 ? 'cancel' : 'default', onPress: () => pick(i) })));
-  };
-  const currentSource = seriesVariants.find((v) => v.id === seriesSourceID) ?? seriesVariants[0];
-  const more = () => { setMetaOpen(false); setMenuOpen(true); };
-  const closeMenu = () => { setMenuOpen(false); setMetaOpen(false); };
   const pickBackdrop = () => {
-    closeMenu();
     router.push({ pathname: '/backdrop-picker', params: { key: customKey, kind: kind === 'series' ? 'series' : 'movie', ...(subject.tmdb ? { tmdb: String(subject.tmdb.id) } : {}), ...(autoBackdrop ? { auto: autoBackdrop } : {}) } });
   };
 
@@ -422,7 +423,7 @@ export default function DetailScreen() {
                   ))}
                 </ScrollView>
               ) : null}
-              {episodesLoading ? <ActivityIndicator color="#fff" style={{ marginVertical: 20 }} /> : null}
+              {episodesLoading ? <Loader style={{ marginVertical: 20 }} /> : null}
               {episodesError ? (
                 <Pressable onPress={() => loadEpisodes(subject)} style={{ paddingHorizontal: PAD }}>
                   <Text style={{ color: '#FFA94D' }}>{episodesError}</Text>
@@ -443,24 +444,8 @@ export default function DetailScreen() {
                     : ep.duration ? `${Math.round(ep.duration / 60)} min` : meta?.runtime ? `${meta.runtime} min` : undefined;
                   const line = [date, minutes].filter(Boolean).join(' · ');
                   return (
-                    <Pressable key={ep.id} onPress={() => playEpisodeWithSources(ep)} onLongPress={() => userData.toggleWatched(ep.id)} style={{ width: 274, gap: 6 }}>
-                      <View style={{ width: 274, height: 154, borderRadius: 18, overflow: 'hidden', backgroundColor: Theme.card }}>
-                        {image ? <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-                        {p && p.position > 20 ? (
-                          <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8 }}><ProgressBar value={progressFraction(p)} height={5} /></View>
-                        ) : null}
-                        {done ? (
-                          <View style={{ position: 'absolute', right: 8, top: 8, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
-                            <Ionicons name="checkmark" size={16} color="#fff" />
-                          </View>
-                        ) : null}
-                      </View>
-                      <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17, fontWeight: '600', marginTop: 4 }}>
-                        S{ep.season}: E{ep.number} · {name}
-                      </Text>
-                      {plot ? <Text numberOfLines={2} style={{ color: 'rgba(255,255,255,0.55)', fontSize: 15, lineHeight: 19 }}>{plot}</Text> : null}
-                      {line ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 15 }}>{line}</Text> : null}
-                    </Pressable>
+                    <EpisodeCard key={ep.id} label={`S${ep.season}: E${ep.number} · ${name}`} plot={plot} line={line || undefined} image={image} done={!!done} progress={p && p.position > 20 ? progressFraction(p) : undefined}
+                      seriesID={subject.series?.id} request={episodeRequest(ep)} onPress={() => playEpisodeWithSources(ep)} />
                   );
                 })}
                 {upcoming.map((ep) => (
@@ -567,46 +552,34 @@ export default function DetailScreen() {
             <Ionicons name="chevron-back" size={26} color="#fff" style={{ marginLeft: -2 }} />
           </Glass>
         </Pressable>
-        <Glass style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 6 }}>
-          <Pressable onPress={share} accessibilityLabel="Delen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="share-outline" size={22} color="#fff" />
-          </Pressable>
-          <Pressable onPress={more} accessibilityLabel="Meer" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
-          </Pressable>
-        </Glass>
+        {/* De drie puntjes groeien uit tot een menu; delen opent gewoon het deelvenster van iOS */}
+        <MorphBar width={100} height={44} onClosed={() => setMetaOpen(false)}
+          face={<View style={styles.bar}><View style={styles.barButton}>{shareIcon}</View><View style={styles.barButton}>{moreIcon}</View></View>}
+          rows={(close) => ({
+            height: MENU_ROW * (metaOpen ? 3 : 2),
+            content: (
+              <>
+                <MorphRow icon={<Ionicons name={isWatched ? 'close-circle-outline' : 'checkmark-circle-outline'} size={20} color="#fff" />} label={isWatched ? 'Als niet bekeken markeren' : 'Als bekeken markeren'}
+                  onPress={() => {
+                    // Bij een serie gaan alle afleveringen mee
+                    const all = [itemID, ...episodes.map((e) => e.id)];
+                    if (kind !== 'series') userData.toggleWatched(itemID); else if (isWatched) userData.startAgain(all); else userData.markWatchedAll(all);
+                    close();
+                  }} />
+                <MorphRow icon={<Ionicons name="pencil-outline" size={18} color="#fff" />} label="Metadata aanpassen" chevron={metaOpen ? 'chevron-down' : 'chevron-forward'} onPress={() => setMetaOpen((v) => !v)} />
+                {metaOpen ? <MorphRow indent icon={<Ionicons name="image-outline" size={18} color="#fff" />} label="Achtergrond kiezen" onPress={() => close(pickBackdrop)} /> : null}
+              </>
+            ),
+          })}>
+          {(open) => (
+            <View style={styles.bar}>
+              <Pressable onPress={share} accessibilityLabel="Delen" style={styles.barButton}>{shareIcon}</Pressable>
+              <Pressable onPress={open} accessibilityLabel="Meer" style={styles.barButton}>{moreIcon}</Pressable>
+            </View>
+          )}
+        </MorphBar>
       </View>
-
-      {/* Menu achter de drie puntjes */}
-      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={closeMenu}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={closeMenu} accessibilityLabel="Sluiten" />
-        <PopIn origin="100% 0%" style={{ position: 'absolute', top: insets.top + 4, right: 16, width: 240, borderRadius: 24, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.12)' }}>
-          <Glass style={{ paddingVertical: 8, borderRadius: 24 }}>
-            <MenuRow icon={isWatched ? 'close-circle-outline' : 'checkmark-circle-outline'} label={isWatched ? 'Als niet bekeken markeren' : 'Als bekeken markeren'}
-              onPress={() => { userData.toggleWatched(itemID); closeMenu(); }} />
-            {seriesVariants.length > 1 && currentSource ? (
-              <MenuRow icon="layers-outline" label={`Bron wijzigen (${qualityLabel(currentSource.name)})`} onPress={() => { closeMenu(); setTimeout(chooseSource, 300); }} />
-            ) : null}
-            <MenuRow icon="pencil-outline" label="Metadata aanpassen" chevron={metaOpen ? 'chevron-down' : 'chevron-forward'} onPress={() => setMetaOpen((v) => !v)} />
-            {metaOpen ? (
-              <View style={{ backgroundColor: 'rgba(255,255,255,0.06)' }}>
-                <MenuRow icon="image-outline" label="Achtergrond kiezen" onPress={pickBackdrop} />
-              </View>
-            ) : null}
-          </Glass>
-        </PopIn>
-      </Modal>
     </View>
-  );
-}
-
-function MenuRow({ icon, label, onPress, chevron }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress(): void; chevron?: keyof typeof Ionicons.glyphMap }) {
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 13, height: 36, paddingHorizontal: 16, backgroundColor: pressed ? 'rgba(255,255,255,0.08)' : 'transparent' })}>
-      <Ionicons name={icon} size={16} color="#fff" />
-      <Text numberOfLines={1} style={{ color: '#fff', fontSize: 14.5, flex: 1 }}>{label}</Text>
-      {chevron ? <Ionicons name={chevron} size={14} color="rgba(255,255,255,0.6)" /> : null}
-    </Pressable>
   );
 }
 
@@ -652,6 +625,11 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
+const shareIcon = <Ionicons name="share-outline" size={22} color="#fff" />;
+const moreIcon = <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />;
+
 const styles = StyleSheet.create({
+  bar: { width: 100, height: 44, flexDirection: 'row', paddingHorizontal: 6 },
+  barButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { color: '#fff', fontSize: 22, fontWeight: '600', paddingHorizontal: PAD },
 });

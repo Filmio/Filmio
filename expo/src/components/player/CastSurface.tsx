@@ -40,7 +40,7 @@ export function CastSurface({ ref, request, subtitle, live, startAt, onStatus, o
   }, [cast.audio, cast.subtitles, cast.active, mine]);
 
   useImperativeHandle(ref, () => ({
-    play: () => castCommand('play'), pause: () => castCommand('pause'), seek: (s) => castCommand('seek', s), setRate: (r) => castCommand('rate', r),
+    play: () => castCommand('play'), pause: () => castCommand('pause'), seek: (s) => castCommand('seek', s), setRate: (r) => castCommand('rate', r), setVolume: () => {},
     selectAudio: (id) => castTrack('audio', id), selectSubtitle: (id) => castTrack('subtitles', id), info: async () => ({}),
   }), []);
 

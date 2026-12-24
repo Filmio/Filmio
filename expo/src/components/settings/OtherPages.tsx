@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { InfoRow, openSettingsPage, SettingsCard, SettingsRow } from '@/components/settingsUI';
 import { linkStatus, ServiceRow } from '@/components/settings/ServiceRow';
-import { useSyncStatus } from '@/lib/mdbSync';
+import { mdbSync, traktSync } from '@/lib/syncs';
+import { traktReady, useTrakt } from '@/lib/trakt';
 import { clearCache, megabytes, readStorage, type StorageInfo } from '@/lib/storageInfo';
 import { useSettings } from '@/state/AppState';
 
@@ -43,18 +44,25 @@ export function StoragePage() {
 }
 
 export function WatchStatePage() {
-  const { mdblistKey } = useSettings();
-  const sync = useSyncStatus();
-  const open = () => openSettingsPage('mdblist');
-  const soon = <><ServiceRow service="trakt" soon /><ServiceRow service="simkl" soon last /></>;
-  if (!mdblistKey) return <SettingsCard title="Diensten"><ServiceRow service="mdblist" status="Niet gekoppeld" onPress={open} />{soon}</SettingsCard>;
-  const { text, dot } = linkStatus(sync, sync.busy);
+  const { mdblistKey, activeProfileID } = useSettings();
+  const trakt = useTrakt(activeProfileID);
+  const list = [
+    { id: 'mdblist' as const, linked: !!mdblistKey, sync: mdbSync.useStatus(), ready: true },
+    { id: 'trakt' as const, linked: !!trakt.link, sync: traktSync.useStatus(), ready: traktReady },
+  ];
+  const linked = list.filter((x) => x.linked);
+  const others = list.filter((x) => !x.linked);
   return (
     <>
-      <SettingsCard title="Gekoppeld">
-        <ServiceRow service="mdblist" status={text} dot={dot} onPress={open} last />
+      {linked.length ? (
+        <SettingsCard title="Gekoppeld">
+          {linked.map(({ id, sync }, i) => { const { text, dot } = linkStatus(sync, sync.busy); return <ServiceRow key={id} service={id} status={text} dot={dot} onPress={() => openSettingsPage(id)} last={i === linked.length - 1} />; })}
+        </SettingsCard>
+      ) : null}
+      <SettingsCard title={linked.length ? 'Meer diensten' : 'Diensten'}>
+        {others.map(({ id, ready }) => (ready ? <ServiceRow key={id} service={id} status="Niet gekoppeld" onPress={() => openSettingsPage(id)} /> : <ServiceRow key={id} service={id} soon />))}
+        <ServiceRow service="simkl" soon last />
       </SettingsCard>
-      <SettingsCard title="Meer diensten">{soon}</SettingsCard>
     </>
   );
 }

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Easing, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, Easing, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clock, elapsed, timeRange } from '@/components/live/parts';
@@ -134,7 +135,7 @@ export function ChannelGuide({ channel, name, now, at, onWatch, onReplay, onClos
             </Pressable>
           ) : undefined}
           ListEmptyComponent={full === undefined && !known
-            ? <ActivityIndicator color="#fff" style={{ marginTop: 70 }} />
+            ? <Loader style={{ marginTop: 70 }} />
             : <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 16, textAlign: 'center', marginTop: 70 }}>{list.length ? (full === undefined ? 'Programma’s ophalen…' : day < today ? 'Je aanbieder heeft voor deze dag geen programma’s meer' : 'Voor deze dag zijn nog geen programma’s bekend') : 'Deze zender heeft geen tv-gids'}</Text>}
           renderItem={({ item: p }) => {
             const live = p.start <= now && p.stop > now;

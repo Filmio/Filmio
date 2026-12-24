@@ -26,6 +26,182 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.73.0', date: '2026-12-24', title: "Trakt",
+    intro: "You can now link your Trakt account, so what you watch and what you love is the same in both places.",
+    added: [
+      { title: "Link Trakt", text: "Go to Settings → Kijkstatus → Trakt. The app shows a code; enter it on the Trakt website and the app continues by itself. You log in at Trakt, so Watchtivo never sees your password. Every profile links its own account, and you can use Trakt and MDBList at the same time." },
+      { title: "Trakt follows along while you watch", text: "Start a film or episode and Trakt shows that you are watching it. Pause or stop, and Trakt remembers where you were, so you can continue on another device. Finish it, and it is marked as watched on the poster in Watchtivo and on Trakt." },
+      { title: "Favourites in both places", text: "Give a title a heart in Watchtivo and it is added to your favourites on Trakt. Add or remove a favourite on Trakt and Watchtivo follows, within five minutes or as soon as you open the app. On the Trakt page you choose what takes part: favourites, progress and watched. Titles that are not in your playlists are listed there too." },
+    ],
+  },
+  {
+    version: '1.72.0', date: '2026-12-24', title: "Live TV in the picture in picture window of your iPhone",
+    intro: "The small window for live TV now also stays on screen outside the app, and it moves smoothly.",
+    improved: [
+      { title: "Small window, also outside the app", text: "Tap the button at the top left of the live player and the channel moves to the picture in picture window of your iPhone. You can drag it around smoothly, make it larger or smaller, and it stays on screen when you go to your Home Screen or another app. Use the button in the window to go back to the full player, or the cross to stop. Before, the window only existed inside the app and moved unevenly while dragging." },
+      { title: "Same glass for sound and brightness", text: "The bar you see while swiping for sound or brightness is now made of the same clear glass as the buttons in the player." },
+    ],
+    fixed: [
+      { title: "Pause button no longer disappears", text: "If you went to the previous or next channel in the live player, the play and pause button in the middle was gone until the new channel started. Now it stays where it is. If a channel takes longer to load, the loading rings appear around the button." },
+    ],
+  },
+  {
+    version: '1.71.0', date: '2026-12-24', title: "Live TV in a small window, and swipe for sound",
+    intro: "Keep watching a channel in a small window while you use the app, and change the sound and brightness in the player with one finger.",
+    added: [
+      { title: "Small window for live TV", text: "The cross at the top left of the live player is now a button for a small window. Tap it and the channel keeps playing in a corner of the screen, while you look around in the rest of the app. Drag the window to another corner, tap it to go back to the full screen, or tap the cross in the window to stop. Start a film or another channel and the small window closes by itself. Films and series keep the cross." },
+      { title: "Swipe up and down in the player", text: "With your phone sideways, swipe up or down on the left side of the screen for the sound, and on the right side for the brightness. A small glass bar at the top shows how far you are, and disappears when you let go. It works with films, series and live TV, but not while the player is locked or while you are casting to your TV. The buttons of the player hide while you swipe, and a normal tap brings them back." },
+      { title: "What it changes", text: "The sound swipe goes from silent up to the volume your iPhone is set to. For louder than that, use the buttons on your iPhone. The brightness goes back to how it was when you close the player." },
+    ],
+  },
+  {
+    version: '1.70.0', date: '2026-12-24', title: "A pause screen for films and series",
+    intro: "Leave a film or episode on pause for a while and you see what you were watching.",
+    added: [
+      { title: "Pause screen", text: "Pause a film or episode and leave the player alone for ten seconds. The picture slowly turns darker, and you see the logo, the description and how much time is left. For a series you see the season, the episode and what that episode is about. Tap the screen to bring the buttons back, or press play and the pause screen is gone at once. It does not appear with live TV or while you are casting to your TV." },
+    ],
+  },
+  {
+    version: '1.69.1', date: '2026-12-24', title: "Drag tabs into the bar, and calmer live TV",
+    intro: "You can now drag a tab back into the tab bar, Live always opens the way you chose in Settings, and the loading icon stays away when a channel starts quickly.",
+    improved: [
+      { title: "Loading icon only when it takes longer", text: "Channels usually start so quickly that the loading icon only flashed on screen for a moment. In the live player it now stays away and appears only if a channel needs more than two and a half seconds, both when you open or switch a channel and when the picture stalls along the way. Films and series still show the icon straight away." },
+    ],
+    fixed: [
+      { title: "Drag a tab into the tab bar", text: "In Settings → Appearance → Tab bar you could drag Search and other tabs out of the bar, but not back in: that only worked with a tap. Now you can drag them in as well. The other tabs make room, and a dashed box shows where the tab will land. Tapping still puts it at the end." },
+      { title: "Live opens in your own view again", text: "If you switched to the list, grid or TV guide with the button at the top right of Live, the app also changed your start view in Settings. That choice is now only for the moment: go to another tab and come back, and Live opens in the view you chose under Settings → Appearance. If you have used that button before, check once whether the start view there is still the one you want." },
+    ],
+  },
+  {
+    version: '1.69.0', date: '2026-12-24', title: "Put your rows in your own order",
+    intro: "You now decide in which order the rows appear on the Films and Series pages.",
+    added: [
+      { title: "Move tiles", text: "Open Edit at the bottom of Films or Series, or go to Settings → Content. Hold a tile until it lifts, then slide it to the spot you want. The other tiles make room, and a dashed box shows where it will land. This works for General, Categories and Services, so you can place Trending below Recent films, for example. Continue watching always stays at the top. A short tap still shows or hides a row, and every profile has its own order for Films and for Series." },
+    ],
+  },
+  {
+    version: '1.68.0', date: '2026-12-24', title: "A neat card when there is no poster",
+    intro: "Films and series without a poster now get their own card, and the information window on Choose source sits right above the button.",
+    added: [
+      { title: "Popcorn card for missing posters", text: "If there is no poster for a film or series, not online and not in your playlist, you now see a glass card with popcorn, the title and the year. This also works when your playlist points to a picture that no longer exists. Before, you saw an empty box or only small grey text." },
+    ],
+    fixed: [
+      { title: "Posters that never came back", text: "If the connection dropped while the app was looking for a poster, it remembered that there was none and never tried again. It now tries again the next time you open the app, and also uses the other source if a picture cannot be loaded." },
+      { title: "Position of the information window", text: "Tap the i button next to a source on Choose source and the window now sits just above that button, for the first source and for the other sources. Before, it could end up in the wrong spot, because the app did not take into account that this page starts a little lower on the screen." },
+    ],
+  },
+  {
+    version: '1.67.0', date: '2026-12-24', title: "MDBList stays up to date by itself",
+    intro: "Titles you add to your watchlist on mdblist.com now show up in your Favourites without you having to do anything. Choose source also loads more calmly.",
+    added: [
+      { title: "Checks every five minutes", text: "While the app is open, it looks at MDBList every five minutes, and also right after you come back to the app. Added or removed something on the website? Your Favourites follow. Before, this only happened when you started the app or changed something in it. When the app is closed it waits until you open it again." },
+      { title: "See which titles are missing", text: "Settings → MDBList now shows how many titles on your watchlist are not in your playlists. Tap it to see which ones. Those cannot appear in Favourites, because there is nothing to play." },
+    ],
+    improved: [
+      { title: "Calmer loading on Choose source", text: "The loading animation now stays until everything about that source is in: picture quality, sound and size. Then it all appears at once. The details of the first source, above the Play button, load the same way. Before, pieces of text came in one after the other and the line kept changing." },
+      { title: "Fewer videos on the information page", text: "You now see at most three trailers, two teasers and two extras, such as a clip or a look behind the scenes. Official videos come first. Before, there could be up to ten in a row, often nearly the same." },
+      { title: "Smoother information window", text: "The window behind the i button on Choose source now opens in the same light way as the menus in Settings. Before, it could stutter while growing out of the button." },
+    ],
+    fixed: [
+      { title: "Titles that were not recognised", text: "MDBList uses English titles, while playlists often use Dutch ones. A film such as The Lion King was then not found as De Leeuwenkoning and never reached your Favourites. The app now looks up the title in your own language too." },
+      { title: "Added again on the website", text: "If you removed a favourite in the app and soon after added it again on the website, the app could remove it there once more. It now checks that the first change has arrived, so your later choice counts." },
+    ],
+  },
+  {
+    version: '1.66.0', date: '2026-12-24', title: "See that other sources are loading",
+    intro: "Choose source now shows that the details of the other sources are on their way.",
+    added: [
+      { title: "Loading animation for other sources", text: "While the app is still collecting picture quality, sound and size, the other sources on Choose source show soft placeholders that slowly fade in and out. The details then appear in the same spot, so nothing jumps. You can already tap a source to play it without waiting. Before, those lines were empty and it was not clear that something was still coming." },
+    ],
+  },
+  {
+    version: '1.65.2', date: '2026-12-24', title: "Source information opens faster",
+    intro: "The small information window on Choose source now appears right after your tap.",
+    improved: [
+      { title: "Faster information window", text: "Tap the i button on Choose source and the window comes up straight away and grows smoothly. Before, it was only prepared after your tap, so it appeared with a short delay." },
+    ],
+  },
+  {
+    version: '1.65.1', date: '2026-12-24', title: "Quicker metadata language",
+    intro: "Small changes in Settings and in the menu under Continue watching.",
+    improved: [
+      { title: "Reset watch history has moved", text: "Hold a film or series in Continue watching. Reset watch history is now directly below Mark as watched, so the two choices about what you have seen are together." },
+      { title: "Metadata language opens as a menu", text: "Tap Metadata language in the appearance settings and the languages open in a small menu right there, just like App language. You no longer go to a separate page first." },
+      { title: "Button order looks familiar again", text: "Settings → Player → Button order has its earlier look back. Only the bar with the buttons has kept the clearer glass of the player." },
+    ],
+  },
+  {
+    version: '1.65.0', date: '2026-12-24', title: "New loading icon and a better Choose source page",
+    intro: "The app has its own loading icon, Choose source shows the logo of the film or series, and marking a series as watched now covers every episode.",
+    added: [
+      { title: "New loading icon", text: "Rings that spread out from the middle replace the old turning circle. You see it everywhere the app is loading: in the player, on pages and in Settings." },
+      { title: "Logo on Choose source", text: "If a film or series has a logo, you see it instead of the plain title. The picture behind it is then one without a title on it, so the name is not shown twice." },
+    ],
+    improved: [
+      { title: "Smoother Choose source page", text: "The page and the small information window open more smoothly. Details of the sources are now collected after the page is open, instead of during the animation." },
+      { title: "Clearer picture quality", text: "The other sources now say 1080p and 720p instead of 1080 and 720." },
+    ],
+    fixed: [
+      { title: "7.1 sound was not shown", text: "If a film has several sound tracks, the app only looked at the first one, so 7.1 could be shown as 5.1. It now looks at all tracks and shows the best one." },
+      { title: "Mark series as watched", text: "Hold a series in Continue watching, or on any poster, and mark it as watched. All episodes now get a check mark too, on the information page and in the player. Before, only the series itself was marked, so the episodes still looked unwatched. The three dots on the information page work the same way, and marking a series as not watched removes the check marks again." },
+      { title: "Reset watch history", text: "In the menu under Continue watching, Reset watch history could be greyed out if the series was no longer in your library. It now always works there." },
+    ],
+  },
+  {
+    version: '1.64.0', date: '2026-12-24', title: "A new Choose source page",
+    intro: "Choosing which version to play is calmer to look at, and tells you whether your languages are in it.",
+    added: [
+      { title: "See if your languages are included", text: "Tap the i button next to a source to open a small window. It shows whether the sound and subtitle language from Settings → Player are in that version, with a green check mark. If one is missing, you see which languages are there instead. Regular Dutch and Flemish are told apart when the video says which one it is. The languages are read from the video itself, so they can take a moment to appear, and nothing is shown when they are not known." },
+    ],
+    improved: [
+      { title: "New look with a large picture", text: "Choose source now opens with a large picture: a scene from the episode for a series, and the poster for a film. Picture quality, colour, sound and size are in one clear row above the Play button." },
+      { title: "Play another source with one tap", text: "The other sources are listed below with their own play button. Before, you had to open a source first." },
+    ],
+  },
+  {
+    version: '1.63.0', date: '2026-12-24', title: "New episode list in the player",
+    intro: "Choosing another episode while you watch now works with pictures, in a strip along the bottom of the screen.",
+    added: [
+      { title: "Episodes with pictures", text: "Tap the episodes button in the player to open a strip with a picture, title and length for every episode. The one you are watching has a white border, a bar shows how far you got in others, and a check mark means you have seen it. Swipe to the side for more, and tap an episode to play it right away." },
+      { title: "Switch seasons", text: "If a series has more than one season, tap the season button above the strip to choose another one." },
+    ],
+  },
+  {
+    version: '1.62.0', date: '2026-12-24', title: "Skip intros more often, clearer glass and HDR labels",
+    intro: "The player got clearer glass buttons, finds more intros to skip and behaves better with subtitles. HDR is now shown where it was missing.",
+    added: [
+      { title: "More intros to skip", text: "The Skip intro button now looks in three places: the chapters inside the video itself and two public databases kept up to date by viewers. Not every episode is known there, so the button can still be missing for very new or lesser-known series. You can turn it on or off in Settings → Player." },
+      { title: "Pick an episode and it plays the right version", text: "Tap an episode in the player's episode list and it starts right away, in the version that comes first according to your own setting: Settings → Player → sorting of sources. Before, it always used the first version it found." },
+    ],
+    improved: [
+      { title: "Clearer glass buttons in the player", text: "The buttons in the player are now clear glass, so you see more of the picture through them." },
+      { title: "A real preview when you move the buttons", text: "Settings → Player → Button order now shows the same glass buttons on top of a picture, exactly as they look in the player." },
+      { title: "Subtitles move smoothly", text: "When you tap the screen, subtitles now slide up to make room for the buttons and slide back down when the buttons disappear. Before, they jumped." },
+      { title: "Stuck films and episodes", text: "If a film or episode does not start or stops responding, the app now tries the other player by itself after a while, or tells you what is wrong. Before, it could keep loading forever." },
+    ],
+    fixed: [
+      { title: "Loading ring stayed on screen", text: "The loading ring could keep spinning while the film or episode was already playing. This also kept the Skip intro button hidden. The ring now disappears as soon as the picture is moving." },
+      { title: "HDR was not shown", text: "In Choose source, HDR10, HLG and Dolby Vision were often missing, or the label said SDR. Many providers leave this information empty, and the app read that as SDR. It now looks at the video itself, and shows nothing when it really is not known." },
+      { title: "Flemish instead of Dutch subtitles", text: "With Dutch as your subtitle language, the app could pick Flemish when both were available. It now picks regular Dutch, and only uses Flemish if there is nothing else. The same goes for Brazilian Portuguese, Latin American Spanish and Canadian French." },
+      { title: "Progress with another version", text: "If you started an episode in another version from the info page, your progress and the check mark could be missing in the list. They now always belong to the episode, whichever version you choose." },
+    ],
+  },
+  {
+    version: '1.61.0', date: '2026-12-24', title: "Smoother menus and a search that is ready",
+    intro: "New menus on the info page, a search page that is ready when you open it, and a TV guide that always starts at the current time.",
+    added: [
+      { title: "Menu for episodes", text: "Hold an episode on the page of a series. You can mark it as watched, mark it as unwatched, or download it. Before, holding an episode only switched the check mark." },
+      { title: "Hiding a folder is animated", text: "Hide a folder in the side bar of Films, Series or Live and it slides away, while the folders below move up. Before, it was gone at once." },
+    ],
+    improved: [
+      { title: "Search is ready right away", text: "Trending, genres and the other tiles with their pictures are now prepared shortly after you open the app, so you no longer see them load one by one when you open search." },
+      { title: "TV guide always starts at now", text: "Each time you open Live, or return to the app, the TV guide is back at the red line with the current time. Return from the player and the guide stays where you left it." },
+      { title: "Three dots on the info page", text: "The button at the top right now grows into the menu and shrinks back when you close it. \"Bron wijzigen\" has been removed from it: you choose a source when you start playing. The share button still opens the normal share window." },
+      { title: "Better reviews", text: "On the info page you only see reviews with a score of at least 7 out of 10 and enough text to be useful. Reviews with links, spoilers or a lot of capitals are left out, and each writer appears once." },
+      { title: "Titles and scores on posters", text: "Titles are now centred below the posters. If you show scores, IMDb or TMDB is written in front of the number, just like RT for Rotten Tomatoes." },
+    ],
+  },
+  {
     version: '1.60.0', date: '2026-12-23', title: "New hold menus and profile menu",
     intro: "The menus you get when you hold something are now clear glass and always open below it, and Continue watching has its own choices.",
     added: [

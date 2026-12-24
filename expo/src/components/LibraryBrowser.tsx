@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, FlatList, Pressable, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, FlatList, Pressable, useWindowDimensions, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PosterItem } from '@/lib/types';
@@ -10,7 +11,8 @@ import { posterFromMovie, posterFromSeries } from '@/lib/utils';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { reduceMotion } from './motion';
 import { Theme } from './theme';
-import { AmbientBackground, CategoryChips, FAVORITES_ID, PageHeader, PosterCard, ScreenHeader } from './ui';
+import { AmbientBackground, CategoryChips, FAVORITES_ID, PageHeader, PosterCard } from './ui';
+import { ScreenHeader } from './TopActionsBar';
 
 type Sort = Prefs['titleSort'] | 'liked';
 const SORT_LABEL: Record<Sort, string> = { recent: 'Recent toegevoegd', az: 'A–Z', year: 'Jaar', rating: 'Beoordeling', playlist: 'Volgorde playlist', liked: 'Laatst toegevoegd' };
@@ -121,7 +123,7 @@ export function LibraryBrowser({ kind, initialCategory, embedded, folder }: { ki
   );
 
   const empty = !ready ? undefined : library.isLoading ? (
-    <ActivityIndicator color="#fff" style={{ marginTop: 60 }} />
+    <Loader style={{ marginTop: 60 }} />
   ) : items.length ? undefined : (
     <View style={{ alignItems: 'center', gap: 8, marginTop: 50, paddingHorizontal: 32 }}>
       <Ionicons name={category === FAVORITES_ID ? 'heart-outline' : 'film-outline'} size={40} color={Theme.secondaryText} />

@@ -19,7 +19,7 @@ import {
 } from '@/lib/utils';
 import { useLibrary, useSettings, useUserData } from '@/state/AppState';
 import { GENRE_ROWS, PROVIDER_ROWS, resolveGenreRow, resolveProviderRow, runLimited } from '@/lib/discover';
-import { usePageLayout } from '@/lib/layout';
+import { FIXED_ROWS, type FixedRowID, inOrder, usePageLayout } from '@/lib/layout';
 import { usePrefs } from '@/lib/prefs';
 import { learnGenres } from '@/lib/genres';
 import { cachedHome, saveHome } from '@/lib/homeCache';
@@ -33,7 +33,8 @@ import { useTabActive, useTabsOnTop } from '@/lib/activeTab';
 import { Bouncy } from './motion';
 import { Rise, TabEnter } from './TabEnter';
 import { Theme } from './theme';
-import { Card, Glass, openDetail, openList, PageDots, PosterRow, ProgressBar, RatingChips, SectionHeader, TitleLogo, TopActionsBar } from './ui';
+import { Card, Glass, openDetail, openList, PageDots, PosterRow, ProgressBar, RatingChips, SectionHeader, TitleLogo } from './ui';
+import { TopActionsBar } from './TopActionsBar';
 
 // De typings van masked-view passen niet bij React 19; runtime werkt het gewoon.
 const MaskedView = MaskedViewBase as unknown as ComponentType<{ style?: StyleProp<ViewStyle>; maskElement: ReactElement; children?: ReactNode }>;
@@ -292,11 +293,11 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       return out;
     };
     const libraryKey = library.contentKey;
-    // Gekozen categorieën en streamingdiensten, in vaste volgorde
+    // Gekozen categorieën en streamingdiensten, in de volgorde van Bewerken
     const rows = [
-      ...GENRE_ROWS.filter((r) => (kind === 'all' || (kind === 'movie' ? r.movieGenre : r.tvGenre)) && layout.genres[r.title])
+      ...inOrder(GENRE_ROWS, (r) => r.title, layout.order?.genres).filter((r) => (kind === 'all' || (kind === 'movie' ? r.movieGenre : r.tvGenre)) && layout.genres[r.title])
         .map((r) => ({ id: `genre-${r.title}`, title: r.title, load: () => both((k) => resolveGenreRow(k, r, matcher, libraryKey, prefs.titleSort, genreVersion)) })),
-      ...PROVIDER_ROWS.filter((p) => layout.providers[p.id])
+      ...inOrder(PROVIDER_ROWS, (p) => p.id, layout.order?.providers).filter((p) => layout.providers[p.id])
         .map((p) => ({ id: `provider-${p.id}`, title: p.title, load: () => both((k) => resolveProviderRow(k, p, matcher, libraryKey, prefs.titleSort)) })),
     ];
     const found: Record<number, PosterItem[]> = {};
@@ -345,25 +346,28 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   };
   const openFixed = useCallback((id: FixedFolder) => openFixedRef.current(id), []);
 
-  // Alle rijen onder de slide, in vaste volgorde; ze komen na elkaar binnen
+  // Alle rijen onder de slide, in de volgorde van Bewerken; ze komen na elkaar binnen
   const sections: { key: string; node: ReactNode }[] = [];
   const row = (key: string, title: string, items: PosterItem[], all: () => PosterItem[], listTitle = title, hideHeart = false) => {
     if (items.length) sections.push({ key, node: <PosterRow still title={title} items={items} hideHeart={hideHeart} onSeeAll={() => openList(listTitle, all(), hideHeart)} /> });
   };
-  if (show('continue') && continueWatching.length) {
-    sections.push({ key: 'continue', node: (
-      <View style={{ gap: 12 }}>
-        <SectionHeader title="Verder kijken" />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Theme.pad, gap: 14 }}>
-          {continueWatching.map((p) => <ContinueWatchingCard key={p.id} progress={p} />)}
-        </ScrollView>
-      </View>
-    ) });
-  }
-  if (show('trending')) row('trending', 'Trending', trendingAll, () => trendingAll);
-  if (wantMovies && show('recentMovies')) row('recentMovies', 'Recent toegevoegd · Films', recentMovies, () => recentMovies, 'Recent toegevoegd');
-  if (wantSeries && show('recentSeries')) row('recentSeries', 'Recent toegevoegd · Series', recentSeries, () => recentSeries, 'Recent toegevoegd');
-  if (show('favorites')) row('favorites', 'Favorieten', favoriteRow, () => allFavorites, 'Favorieten', true);
+  const fixedRows: Record<FixedRowID, () => void> = {
+    continue: () => {
+      if (continueWatching.length) sections.push({ key: 'continue', node: (
+        <View style={{ gap: 12 }}>
+          <SectionHeader title="Verder kijken" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Theme.pad, gap: 14 }}>
+            {continueWatching.map((p) => <ContinueWatchingCard key={p.id} progress={p} />)}
+          </ScrollView>
+        </View>
+      ) });
+    },
+    trending: () => row('trending', 'Trending', trendingAll, () => trendingAll),
+    recentMovies: () => { if (wantMovies) row('recentMovies', 'Recent toegevoegd · Films', recentMovies, () => recentMovies, 'Recent toegevoegd'); },
+    recentSeries: () => { if (wantSeries) row('recentSeries', 'Recent toegevoegd · Series', recentSeries, () => recentSeries, 'Recent toegevoegd'); },
+    favorites: () => row('favorites', 'Favorieten', favoriteRow, () => allFavorites, 'Favorieten', true),
+  };
+  for (const r of inOrder(FIXED_ROWS, (x) => x.id, layout?.order?.fixed)) if (show(r.id)) fixedRows[r.id]();
   for (const r of genreRows) row(r.id, r.title, r.items, () => wholeRows.current.get(r.id) ?? r.items);
 
   return (

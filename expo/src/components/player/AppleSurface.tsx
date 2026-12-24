@@ -2,6 +2,7 @@ import { useEventListener } from 'expo';
 import { type AudioTrack, createVideoPlayer, type SubtitleTrack, VideoView } from 'expo-video';
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
+import { adoptPlayer } from '@/lib/miniPlayer';
 import type { SurfaceProps } from './types';
 
 const trackID = (t: AudioTrack | SubtitleTrack, i: number) => t.id ?? `${t.language}-${t.label}-${i}`;
@@ -11,17 +12,22 @@ const codecName = (mime: string | null | undefined) => {
 };
 
 /** Afspelen met de speler van Apple (AVPlayer). Werkt overal, ook in Expo Go. */
-export function AppleSurface({ ref, url, title, subtitle, artwork, live, startAt, aspect, prefs, onStatus, onPlaying, onTime, onTracks, onEnd }: SurfaceProps) {
-  const didSeek = useRef(false);
-  const [player] = useState(() => {
+export function AppleSurface({ ref, url, title, subtitle, artwork, live, startAt, startVolume, aspect, prefs, onStatus, onPlaying, onTime, onTracks, onEnd }: SurfaceProps) {
+  const [{ player, adopted }] = useState(() => {
+    // Uit het kleine venster: dezelfde speler, die loopt al
+    const running = live ? adoptPlayer(url) : undefined;
+    if (running) { running.volume = startVolume; running.play(); return { player: running, adopted: true }; }
     const p = createVideoPlayer({ uri: url, metadata: { title, artist: subtitle, artwork } });
     // Alleen de tijdbalk van films en series heeft de tijd vaker nodig
     p.timeUpdateEventInterval = live ? 1 : 0.25;
     p.staysActiveInBackground = true;
     p.showNowPlayingNotification = true;
+    p.volume = startVolume;
     p.play();
-    return p;
+    return { player: p, adopted: false };
   });
+  const didSeek = useRef(adopted);
+  const handed = useRef(false);
 
   const reportTracks = () => {
     const audio = player.availableAudioTracks;
@@ -45,7 +51,10 @@ export function AppleSurface({ ref, url, title, subtitle, artwork, live, startAt
   };
 
   useEffect(() => {
-    return () => { try { player.pause(); player.release(); } catch { /* al vrijgegeven */ } };
+    // Een overgenomen speler meldt zijn toestand niet opnieuw
+    if (adopted && player.status === 'readyToPlay') ready();
+    return () => { if (handed.current) return; try { player.pause(); player.release(); } catch { /* al vrijgegeven */ } };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player]);
   useEffect(() => { player.bufferOptions = { preferredForwardBufferDuration: prefs.buffer }; }, [player, prefs.buffer]);
 
@@ -72,8 +81,10 @@ export function AppleSurface({ ref, url, title, subtitle, artwork, live, startAt
     pause: () => player.pause(),
     seek: (s) => { player.currentTime = s; },
     setRate: (r) => { player.playbackRate = r; },
+    setVolume: (v) => { player.volume = v; },
     selectAudio: (id) => { player.audioTrack = player.availableAudioTracks.find((t, i) => trackID(t, i) === id) ?? null; },
     selectSubtitle: (id) => { player.subtitleTrack = id ? player.availableSubtitleTracks.find((t, i) => trackID(t, i) === id) ?? null : null; },
+    handOver: () => { handed.current = true; return player; },
     info: async () => {
       const v = player.videoTrack;
       return {

@@ -1,6 +1,6 @@
 import { type Prefs, setPrefs, usePrefs } from '@/lib/prefs';
 import { router } from 'expo-router';
-import { ActivityIndicator } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { openSettingsPage, PickerRow, SettingsCard, SettingsRow, SwitchRow } from '@/components/settingsUI';
 import { useLibrary } from '@/state/AppState';
 
@@ -20,7 +20,7 @@ export function ContentPage() {
   const library = useLibrary();
   const prefs = usePrefs();
   const busy = library.isLoading;
-  const spinner = <ActivityIndicator color="#fff" />;
+  const spinner = <Loader />;
   return (
     <>
       <SettingsCard title="Vernieuwen & EPG" footer={library.error}>

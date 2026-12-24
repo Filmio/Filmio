@@ -198,12 +198,3 @@ const QUALITY_TOKENS = /\b(4k|uhd|fhd|hd|sd|hq|lq|1080p|720p|480p|2160p|hevc|h\.
 export function groupKey(title: string): string {
   return normalize(title.replace(/[[(][^\])]*[\])]/g, ' ').replace(QUALITY_TOKENS, ' '));
 }
-
-/** Kort kwaliteitslabel uit de originele naam, voor de bronkeuze. */
-export function qualityLabel(name: string): string {
-  const tags = [...new Set((name.match(QUALITY_TOKENS) ?? []).map((t) => t.toUpperCase()))];
-  const bracket = (name.match(/[[(]([^\])]{1,14})[\])]/g) ?? []).map((b) => b.slice(1, -1)).filter((b) => !/^(19|20)\d{2}$/.test(b));
-  const prefix = name.match(/^\s*([A-Z]{2,3})\s*[-|:]/)?.[1];
-  const label = [...(prefix ? [prefix] : []), ...tags, ...bracket].join(' · ');
-  return label || 'Standaard';
-}

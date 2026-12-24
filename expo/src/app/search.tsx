@@ -5,7 +5,8 @@ import AsyncStorage from '@/lib/store';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActionSheetIOS, Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text, TextInput } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChannelRow } from '@/components/ChannelRow';
@@ -14,12 +15,13 @@ import { useAmbientURL } from '@/components/settingsUI';
 import { Bouncy, FadeIn } from '@/components/motion';
 import { Theme } from '@/components/theme';
 import { Glass, openDetail, openList, PosterCard, setSearchOpen } from '@/components/ui';
-import { resolveTile, tileItems, runLimited, SECTIONS, TILES, type TileDef, type TileResult } from '@/lib/discover';
+import { tileItems, SECTIONS, TILES, type TileDef, type TileResult } from '@/lib/discover';
 import { useLiveGroups } from '@/lib/live';
 import { getPrefs } from '@/lib/prefs';
+import { prepareSearch, tileImages, useSearchHome } from '@/lib/searchHome';
 import * as TMDB from '@/lib/tmdb';
 import type { Movie, PosterItem, Series, TMDBItem } from '@/lib/types';
-import { normalize, posterFromMovie, posterFromSeries, tmdbBackdrop, tmdbYear, uniqueBy } from '@/lib/utils';
+import { normalize, posterFromMovie, posterFromSeries, tmdbBackdrop, tmdbYear } from '@/lib/utils';
 import { useLibrary } from '@/state/AppState';
 
 type Filter = 'all' | 'movies' | 'series' | 'live';
@@ -65,8 +67,6 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
   const [debounced, setDebounced] = useState('');
   const [focused, setFocused] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
-  const [tiles, setTiles] = useState<Record<string, TileResult>>({});
-  const [trending, setTrending] = useState<{ title: string; items: PosterItem[] }[]>([]);
   const [best, setBest] = useState<{ item: PosterItem; tmdb?: TMDBItem }>();
 
   const searching = focused || query.length > 0;
@@ -80,40 +80,9 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
     return () => clearTimeout(t);
   }, [query]);
 
-  // Overzicht: trending + tegels, alleen met titels uit de playlist
-  useEffect(() => {
-    let cancelled = false;
-    const matcher = {
-      matchMovie: library.matchMovie, matchSeries: library.matchSeries,
-      movies: library.movies, series: library.series,
-      categories: library.snapshot.categories,
-    };
-    // Geen films of series (bv. uitgezet in de playlist): ook geen trending of tegels tonen
-    if (!library.movies.length && !library.series.length) {
-      setTrending([]);
-      setTiles({});
-      return;
-    }
-    // Pas na de openingsanimatie beginnen, zodat het scherm direct verschijnt.
-    const timer = setTimeout(async () => {
-      const [movies, shows] = await Promise.all([TMDB.trendingOrEmpty('movie'), TMDB.trendingOrEmpty('series')]);
-      const map = (items: TMDBItem[]) => uniqueBy(items.map((i) => {
-        if (i.mediaType === 'movie') { const m = library.matchMovie(i); return m ? posterFromMovie(m, i) : undefined; }
-        const s = library.matchSeries(i); return s ? posterFromSeries(s, i) : undefined;
-      }).filter((x): x is PosterItem => !!x), (p) => p.id).map((p, i) => ({ ...p, rank: i + 1 }));
-      if (cancelled) return;
-      setTrending([
-        // Films en series samen, om en om (beide lijsten staan al op populariteit)
-        { title: 'Trending', items: map(movies.flatMap((m, i) => (shows[i] ? [m, shows[i]] : [m])).concat(shows.slice(movies.length))) },
-        { title: 'Recent toegevoegd', items: library.recentMovies.map((m) => posterFromMovie(m)) },
-      ].filter((t) => t.items.length));
-      await runLimited(TILES.map((def) => () => resolveTile(def, matcher, libraryKey)), 6, (i, result) => {
-        if (!cancelled) setTiles((prev) => ({ ...prev, [TILES[i].id]: result }));
-      });
-    }, 350);
-    return () => { cancelled = true; clearTimeout(timer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [libraryKey]);
+  // Trending en tegels staan meestal al klaar; anders nu meteen beginnen
+  const { trending, tiles } = useSearchHome();
+  useEffect(() => { prepareSearch(library).catch(() => {}); }, [libraryKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Zenders uit verborgen Live-mappen ook hier niet tonen
   const liveGroups = useLiveGroups(library.snapshot, library.playlists);
@@ -143,19 +112,7 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
     return () => { cancelled = true; };
   }, [results, debounced]);
 
-  // Elke tegel een eigen achtergrond: neem de eerste afbeelding die nog niet gebruikt is.
-  const tileImages = useMemo(() => {
-    const used = new Set<string>();
-    const out: Record<string, string | undefined> = {};
-    for (const def of TILES) {
-      const r = tiles[def.id];
-      if (!r) continue;
-      const pick = r.images.find((u) => !used.has(u)) ?? r.imageURL;
-      if (pick) used.add(pick);
-      out[def.id] = pick;
-    }
-    return out;
-  }, [tiles]);
+  const images = useMemo(() => tileImages(tiles), [tiles]);
 
   const counts = { all: results.movies.length + results.series.length + results.channels.length, movies: results.movies.length, series: results.series.length, live: results.channels.length };
   const close = () => { Keyboard.dismiss(); router.back(); };
@@ -325,9 +282,9 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
               <FadeIn key={section.id} style={{ gap: 12 }}>
                 <SectionTitle icon={section.icon} title={section.title} />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingHorizontal: PAD }}>
-                  {defs.map((def) => <Tile key={def.id} def={def} result={tiles[def.id]!} imageURL={tileImages[def.id]} width={tileWidth} />)}
+                  {defs.map((def) => <Tile key={def.id} def={def} result={tiles[def.id]!} imageURL={images[def.id]} width={tileWidth} />)}
                 </View>
-                {pending && !defs.length ? <ActivityIndicator color="#fff" /> : null}
+                {pending && !defs.length ? <Loader /> : null}
               </FadeIn>
             );
           })}

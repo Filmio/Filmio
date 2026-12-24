@@ -1,4 +1,6 @@
+import type { VideoPlayer } from 'expo-video';
 import type { Ref } from 'react';
+import type { Chapter } from '@/lib/segments';
 import type { Aspect, PlayerPrefs } from '@/lib/playerSession';
 
 /** De spelers waar Watchtivo mee kan afspelen. KSPlayer en AetherEngine zitten alleen in de eigen app. */
@@ -33,9 +35,13 @@ export interface SurfaceHandle {
   pause(): void;
   seek(seconds: number): void;
   setRate(rate: number): void;
+  /** Geluid van de speler zelf, van 0 tot 1 */
+  setVolume(volume: number): void;
   selectAudio(id: string): void;
   selectSubtitle(id: string | undefined): void;
   info(): Promise<StreamInfo>;
+  /** Geeft de lopende speler mee aan het kleine venster; dan stopt hij niet als het grote scherm sluit */
+  handOver?(): VideoPlayer;
 }
 
 interface SurfaceEvents {
@@ -46,6 +52,8 @@ interface SurfaceEvents {
   onTracks?(tracks: TrackState): void;
   /** Ondertitelregel die de app zelf moet tekenen (Apple tekent ze zelf) */
   onCue?(text: string): void;
+  /** Hoofdstukken uit het bestand */
+  onChapters?(chapters: Chapter[]): void;
   onEnd?(): void;
 }
 
@@ -57,6 +65,7 @@ export interface SurfaceProps extends SurfaceEvents {
   artwork?: string;
   live: boolean;
   startAt: number;
+  startVolume: number;
   aspect: Aspect;
   prefs: PlayerPrefs;
 }

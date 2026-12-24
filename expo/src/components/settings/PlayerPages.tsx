@@ -7,12 +7,11 @@ import { DragRow } from '@/components/DragRow';
 import { ToolIcon } from '@/components/player/icons';
 import { engineAvailable } from '@/components/player/engines';
 import { openSettingsPage, PickerRow, SettingsCard, SettingsRow, StepperRow, SwitchRow } from '@/components/settingsUI';
+import { ButtonGlass } from '@/components/ui';
 import { FONTS, SubtitleText } from '@/components/SubtitleText';
-import { type EngineChoice, languageName, LANGUAGES, META_LANGUAGES, type Prefs, setPrefs, setSubtitleStyle, SUBTITLE_DEFAULT, TOOLS_DEFAULT, type ToolID, usePrefs } from '@/lib/prefs';
+import { type EngineChoice, languageName, LANGUAGES, type Prefs, setPrefs, setSubtitleStyle, SUBTITLE_DEFAULT, TOOLS_DEFAULT, type ToolID, usePrefs } from '@/lib/prefs';
 import { setPlayerPrefs, usePlayerPrefs } from '@/lib/playerSession';
-import { clearTitles } from '@/lib/posters';
 import { setSourcePrefs, SOURCE_MODES, SOURCE_SORTS, useSourcePrefs } from '@/lib/sources';
-import { clearMetadata } from '@/lib/tmdb';
 
 const set = <K extends keyof Prefs>(key: K) => (value: Prefs[K]) => setPrefs({ [key]: value });
 const STEPS = [5, 10, 15, 20, 30, 45, 60, 90];
@@ -25,7 +24,7 @@ const engines = (): { value: EngineChoice; label: string; disabled?: boolean }[]
   { value: 'aether', label: 'AetherEngine', disabled: !engineAvailable('aether') },
   { value: 'ksplayer', label: 'KSPlayer', disabled: !engineAvailable('ksplayer') },
 ];
-const openLanguage = (key: 'audioLang' | 'subtitleLang' | 'metaLang') => router.push({ pathname: '/settings-page', params: { page: 'taal', key } });
+const openLanguage = (key: 'audioLang' | 'subtitleLang') => router.push({ pathname: '/settings-page', params: { page: 'taal', key } });
 
 export function PlayerPage() {
   const prefs = usePrefs();
@@ -95,10 +94,11 @@ export function ButtonsPage() {
               <View style={{ width: 215, height: 9, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.14)' }} />
             </View>
           </View>
-          <View style={{ alignSelf: 'flex-end', marginVertical: 18, borderRadius: 27, backgroundColor: 'rgba(255,255,255,0.13)', paddingHorizontal: 4 }}>
+          {/* Hetzelfde glas als in de speler zelf */}
+          <ButtonGlass style={{ alignSelf: 'flex-end', marginVertical: 18, paddingHorizontal: 4 }}>
             <DragRow ids={tools} size={54} height={52} onChange={(ids) => setPrefs({ tools: ids as ToolID[] })}
               render={(id) => <View accessibilityLabel={TOOL_NAMES[id as ToolID]}><ToolIcon id={id as ToolID} /></View>} />
-          </View>
+          </ButtonGlass>
           <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)' }}><View style={{ width: '42%', height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.75)' }} /></View>
         </View>
         <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14, paddingHorizontal: 20 }}>Sleep een knop naar links of rechts om hem te verplaatsen</Text>
@@ -120,17 +120,16 @@ export function CenterButton({ label, onPress }: { label: string; onPress(): voi
 
 /** Taal kiezen: één lijst, met een vinkje bij je keuze. */
 export function LanguagePage() {
-  const { key = 'audioLang' } = useLocalSearchParams<{ key: 'audioLang' | 'subtitleLang' | 'metaLang' }>();
+  const { key = 'audioLang' } = useLocalSearchParams<{ key: 'audioLang' | 'subtitleLang' }>();
   const prefs = usePrefs();
-  const list = key === 'metaLang' ? META_LANGUAGES : [{ value: '', label: key === 'audioLang' ? 'Standaard' : 'Geen' }, ...LANGUAGES.map((l) => ({ value: l.code, label: l.name }))];
+  const list = [{ value: '', label: key === 'audioLang' ? 'Standaard' : 'Geen' }, ...LANGUAGES.map((l) => ({ value: l.code, label: l.name }))];
   const pick = (value: string) => {
     if (prefs[key] === value) return;
     setPrefs({ [key]: value });
-    if (key === 'metaLang') { clearMetadata(); clearTitles(); }
     router.back();
   };
   return (
-    <SettingsCard footer={key === 'metaLang' ? 'Taal van titels, beschrijvingen en logo\'s. Bestaat er geen vertaling, dan zie je de oorspronkelijke tekst.' : key === 'audioLang' ? 'Heeft een film of zender geluid in deze taal, dan kiest Watchtivo dat meteen.' : undefined}>
+    <SettingsCard footer={key === 'audioLang' ? 'Heeft een film of zender geluid in deze taal, dan kiest Watchtivo dat meteen.' : undefined}>
       {list.map((l, i) => (
         <SettingsRow key={l.value} label={l.label} chevron={false} last={i === list.length - 1} onPress={() => pick(l.value)} right={prefs[key] === l.value ? <Ionicons name="checkmark" size={22} color="#fff" /> : null} />
       ))}

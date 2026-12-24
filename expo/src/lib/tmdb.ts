@@ -87,6 +87,8 @@ async function details(item: TMDBItem): Promise<TMDBDetails> {
     overview: J.str(json.overview),
     cast: J.arr(J.obj(json.credits)?.cast).map((c) => J.str(J.obj(c)?.name)).filter((x): x is string => !!x).slice(0, 8),
     logoURL: bestLogo(J.arr(J.obj(json.images)?.logos)),
+    cleanPoster: tmdbImage(textless(J.arr(J.obj(json.images)?.posters)), 'w780'),
+    cleanBackdrop: tmdbImage(textless(J.arr(J.obj(json.images)?.backdrops)), 'w1280'),
   };
   if (isMovie) {
     const runtime = J.int(json.runtime);
@@ -113,6 +115,9 @@ async function details(item: TMDBItem): Promise<TMDBDetails> {
 }
 
 export const detailsOrUndefined = (item: TMDBItem) => details(item).catch(() => undefined);
+
+/** Beelden zonder taal hebben geen titel erop staan */
+const textless = (list: unknown[]) => J.str(list.map((x) => J.obj(x)).find((x) => x && !J.str(x.iso_639_1))?.file_path);
 
 function bestLogo(logos: unknown[]): string | undefined {
   const usable = logos.map((l) => J.obj(l)).filter((l): l is Json => !!l && !(J.str(l.file_path) ?? '.svg').endsWith('.svg'));
@@ -226,6 +231,9 @@ async function mdblistRatings(tmdbID: number, kind: 'movie' | 'series'): Promise
   }
 }
 
+/** IMDb-nummer van een serie */
+export const seriesIMDb = async (tmdbID: number) => J.str((await get(`/tv/${tmdbID}/external_ids`)).imdb_id);
+
 /** IMDb- en Rotten Tomatoes-score via OMDb (op basis van het IMDb-id uit TMDB). */
 async function omdbRatings(tmdbID: number, kind: 'movie' | 'series'): Promise<Ratings | undefined> {
   if (!OMDB_KEY) return undefined;
@@ -301,6 +309,32 @@ export function mergeRatings(base: Ratings, extra?: Ratings): Ratings {
 
 interface CastMember { id: number; name: string; character?: string; photoURL?: string }
 interface VideoItem { key: string; name: string; type: string; thumbnailURL: string; url: string }
+/** Minstens dit cijfer (van de 10), en genoeg tekst om iets te vertellen */
+const GOOD = 7;
+const LONG_ENOUGH = 120;
+/**
+ * Alleen goede recensies: een hoog cijfer en een echt verhaal. Reclame met links, spoilers en geschreeuw vallen af.
+ * TMDB kent geen geverifieerde recensies, dus daar kunnen we niet op kiezen.
+ */
+function bestReviews(list: ReviewItem[]): ReviewItem[] {
+  const authors = new Set<string>();
+  return list.filter((r) => {
+    if ((r.rating ?? 0) < GOOD || r.content.length < LONG_ENOUGH || authors.has(r.author)) return false;
+    if (/https?:|www\.|\.com\b/i.test(r.content) || /(?<!no |non-?|without )spoilers?(?![- ]free)/i.test(r.content)) return false;
+    const letters = r.content.replace(/[^a-z]/gi, '');
+    if (letters.replace(/[^A-Z]/g, '').length > letters.length * 0.4) return false;
+    authors.add(r.author);
+    return true;
+  }).slice(0, 10);
+}
+
+/** Een kleine keuze: hooguit 3 trailers, 2 teasers en 2 bonusvideo's (fragmenten, achter de schermen). Officiële gaan voor. */
+function fewVideos(list: (VideoItem & { official: boolean })[]): VideoItem[] {
+  const sorted = [...list.filter((v) => v.official), ...list.filter((v) => !v.official)];
+  const pick = (test: (type: string) => boolean, most: number) => sorted.filter((v) => test(v.type)).slice(0, most);
+  return [...pick((t) => t === 'Trailer', 3), ...pick((t) => t === 'Teaser', 2), ...pick((t) => t !== 'Trailer' && t !== 'Teaser', 2)];
+}
+
 interface ReviewItem { id: string; author: string; date?: string; rating?: number; content: string }
 interface InfoRow { label: string; value: string; column: 0 | 1 }
 
@@ -357,19 +391,18 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
 
     const videoList = [...J.arr(J.obj(json.videos)?.results), ...J.arr(videosEn.results)];
     const seenVideo = new Set<string>();
-    const videos: VideoItem[] = [];
+    const found: (VideoItem & { official: boolean })[] = [];
     for (const v of videoList) {
       const o = J.obj(v);
       const vkey = J.str(o?.key);
       if (!o || !vkey || J.str(o.site) !== 'YouTube' || seenVideo.has(vkey)) continue;
       seenVideo.add(vkey);
-      videos.push({
+      found.push({
+        official: o.official === true,
         key: vkey, name: J.str(o.name) ?? 'Video', type: J.str(o.type) ?? '',
         thumbnailURL: `https://i.ytimg.com/vi/${vkey}/hqdefault.jpg`, url: `https://www.youtube.com/watch?v=${vkey}`,
       });
     }
-    const order = ['Trailer', 'Teaser', 'Clip', 'Featurette'];
-    videos.sort((a, b) => (order.indexOf(a.type) + 99) % 99 - (order.indexOf(b.type) + 99) % 99);
 
     const credits = J.obj(isMovie ? json.credits : json.aggregate_credits ?? json.credits);
     const cast: CastMember[] = J.arr(credits?.cast).slice(0, 20).map((c) => {
@@ -399,7 +432,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
       }
     }
 
-    const reviews: ReviewItem[] = J.arr(reviewsJson.results).slice(0, 10).map((r) => {
+    const reviews: ReviewItem[] = bestReviews(J.arr(reviewsJson.results).map((r) => {
       const o = J.obj(r) ?? {};
       const details = J.obj(o.author_details);
       return {
@@ -407,9 +440,9 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
         author: J.str(details?.username) ?? J.str(o.author) ?? 'Anoniem',
         date: formatDate(J.str(o.created_at)),
         rating: J.num(details?.rating),
-        content: (J.str(o.content) ?? '').replace(/\s+/g, ' '),
+        content: (J.str(o.content) ?? '').replace(/\*\*|__|<[^>]+>/g, '').replace(/\s+/g, ' ').trim(),
       };
-    }).filter((r) => r.content);
+    }));
 
     const info: InfoRow[] = [{ label: 'Bron', value: 'Stream', column: 0 }];
     const add = (label: string, value: string | undefined, column: 0 | 1) => { if (value) info.push({ label, value, column }); };
@@ -445,7 +478,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
     }
 
     const full: FullDetails = {
-      videos: videos.slice(0, 10), cast, collection, related, reviews, info,
+      videos: fewVideos(found), cast, collection, related, reviews, info,
       tmdbURL: `https://www.themoviedb.org/${type}/${item.id}`,
     };
     fullCache.set(key, full);

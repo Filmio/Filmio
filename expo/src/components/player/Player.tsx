@@ -3,26 +3,30 @@ import { router } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNow } from '@/components/live/parts';
-import { RingSpinner } from '@/components/RefreshToast';
-import { Glass, type MenuAnchor } from '@/components/ui';
+import { reduceMotion } from '@/components/motion';
+import { ButtonGlass, Glass, type MenuAnchor } from '@/components/ui';
 import { nowAndNext } from '@/lib/epg';
 import { addRecentChannel, allChannels, favoriteChannels, useLiveGroups } from '@/lib/live';
 import { type Aspect, setPlayerPrefs, usePlayerPrefs } from '@/lib/playerSession';
 import { type Channel, type Episode, isFinished, type PlaybackRequest, type Programme } from '@/lib/types';
 import { shiftedLive } from '@/lib/catchup';
+import { closeMini, miniVolume, newPlayer, openMini } from '@/lib/miniPlayer';
 import { localFile, useDownloads } from '@/lib/downloads';
 import { findTrack, trackNames, usePrefs } from '@/lib/prefs';
-import { episodeSegments, type Segment, segmentAt } from '@/lib/segments';
+import { type Chapter, chapterSegments, episodeSegments, merge, type Segment, segmentAt } from '@/lib/segments';
+import { getSourcePrefs, sortSources } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
-import { episodeDisplayTitle, stash } from '@/lib/utils';
+import { episodeDisplayTitle, metaLine, stash, tmdbYear } from '@/lib/utils';
 import { SubtitleText } from '@/components/SubtitleText';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { AppleSurface } from './AppleSurface';
 import { useFreeRotation } from '@/lib/orientation';
+import { useScrobble } from '@/lib/scrobble';
 import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
@@ -32,8 +36,10 @@ import { appleCanOpen, engineAvailable, engineOrder, fileType, preferredEngine }
 import { EpisodePanel } from './EpisodePanel';
 import { type MenuItem, PlayerMenu } from './Menu';
 import { NativeSurface } from './NativeSurface';
+import { type PauseInfo, PauseScreen } from './PauseScreen';
 import { type Skip, SkipPill } from './SkipPill';
 import { StreamInfoSheet } from './StreamInfoSheet';
+import { SwipeLayer, SwipePill, type SwipePillHandle } from './SwipeLayer';
 import { ENGINE_NAMES, type EngineID, type SurfaceHandle, type TrackState } from './types';
 
 const HIDE_AFTER = 4000;
@@ -45,6 +51,11 @@ const SHORT_PAUSE = 40;
 const BUFFERS = [0, 5, 10, 30, 60];
 const ASPECTS: [Aspect, string][] = [['contain', 'Origineel'], ['cover', 'Beeld vullen'], ['fill', 'Uitrekken']];
 const NO_TRACKS: TrackState = { audio: [], subtitles: [] };
+
+/** Zo lang (ms) blijft het laadicoon bij live tv weg */
+const LIVE_LOADER_DELAY = 2500;
+/** Na zo lang (ms) pauze verschijnt het pauzescherm bij films en series */
+const PAUSE_SCREEN_DELAY = 10_000;
 
 /** Speler voor films, series en live tv, met eigen bediening boven op Apple, KSPlayer of AetherEngine. */
 export function Player({ request: first }: { request: PlaybackRequest }) {
@@ -221,7 +232,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     setAttempt((n) => n + 1);
   };
   const switchTo = (next: PlaybackRequest) => {
-    setSegments([]); skipped.current = undefined;
+    setSegments([]); setChapters([]); skipped.current = undefined;
     saveRef.current();
     last.current = { position: 0, duration: 0 };
     reset(next.startAt ?? 0);
@@ -332,7 +343,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request.seriesID]);
-  const episode = episodes.find((e) => e.id === request.itemID);
+  // Uit een andere versie gestart: dan is het nummer anders, maar het seizoen en de aflevering niet
+  const place = /S(\d+)\D+E(\d+)/.exec(request.subtitle ?? '');
+  const episode = episodes.find((e) => e.id === request.itemID) ?? (place ? episodes.find((e) => e.season === Number(place[1]) && e.number === Number(place[2])) : undefined);
 
   // MARK: Bekeken-vinkje
   const begun = useRef<string>(undefined);
@@ -347,19 +360,32 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   // Alle afleveringen gezien? Dan krijgt de serie zelf ook een vinkje
   useEffect(() => { if (allSeen && request.seriesID && begun.current === request.itemID) markWatched(request.seriesID); }, [allSeen]); // eslint-disable-line react-hooks/exhaustive-deps
   const subtitle = episode ? `S${episode.season}: E${episode.number} · ${episodeDisplayTitle(episode.title, episode.number)}` : request.subtitle;
-  const pickEpisode = (e: Episode) => {
+  /** Dezelfde aflevering in alle versies van de serie */
+  const versions = async (e: Episode) => (await Promise.all(library.seriesVariants(request.seriesID ?? '').map(async (v) => ({ v, eps: await library.episodes(v).catch(() => [] as Episode[]) }))))
+    .flatMap(({ v, eps }) => { const x = eps.find((y) => y.season === e.season && y.number === e.number); return x?.streamURL ? [{ v, e: x, url: x.streamURL }] : []; });
+  const picking = useRef<string>(undefined);
+  /** Aflevering meteen afspelen, in de versie die bovenaan staat volgens Instellingen → Speler → Bronnen sorteren */
+  const pickEpisode = async (e: Episode) => {
     setPanel(undefined);
-    if (!e.streamURL || e.id === request.itemID) return;
+    if (!e.streamURL || e.id === episode?.id) return;
+    picking.current = e.id;
+    const list = await versions(e).catch(() => []);
+    // Ondertussen iets anders gekozen
+    if (picking.current !== e.id) return;
+    const [best] = sortSources(list.map(({ v, e: x, url }) => ({ id: v.id, url, playlistName: '', rawName: v.name, tech: x.tech, play: () => {} })), getSourcePrefs().sort);
     const p = progress[e.id];
-    switchTo({ ...request, itemID: e.id, url: e.streamURL, subtitle: `S${e.season} · E${e.number}`, imageURL: e.imageURL ?? request.imageURL, startAt: p && !isFinished(p) ? p.position : 0 });
+    switchTo({ ...request, itemID: e.id, url: best?.url ?? e.streamURL, subtitle: `S${e.season} · E${e.number}`, imageURL: e.imageURL ?? request.imageURL, startAt: p && !isFinished(p) ? p.position : 0 });
   };
 
   // MARK: Intro overslaan en volgende aflevering
-  const [segments, setSegments] = useState<Segment[]>([]);
+  const [online, setSegments] = useState<Segment[]>([]);
+  const [chapters, setChapters] = useState<Chapter[]>([]);
+  const segments = useMemo(() => merge(request.seriesID ? chapterSegments(chapters, time.duration) : [], online), [chapters, online, time.duration, request.seriesID]);
   const skipped = useRef<Segment>(undefined);
   /** TMDB-nummer van deze film of serie, voor introtijden en online ondertitels */
+  const findOwn = () => (request.seriesID ? library.snapshot.series.find((s) => s.id === request.seriesID) : library.snapshot.movies.find((m) => m.id === request.itemID));
   const findTMDB = async (): Promise<number | undefined> => {
-    const own = request.seriesID ? library.snapshot.series.find((s) => s.id === request.seriesID) : library.snapshot.movies.find((m) => m.id === request.itemID);
+    const own = findOwn();
     if (own?.tmdbID) return own.tmdbID;
     return (await TMDB.resolve(undefined, own?.title ?? request.title, own?.year, request.seriesID ? 'series' : 'movie'))?.id;
   };
@@ -368,7 +394,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   useEffect(() => {
     if (!episode || !known || !wantsSegments) return;
     let alive = true;
-    findTMDB().then((id) => (id ? episodeSegments(id, episode.season, episode.number, time.duration) : [])).then((list) => { if (alive) setSegments(list); }).catch(() => {});
+    findTMDB().then((id) => (id ? episodeSegments(id, episode.season, episode.number, time.duration, () => TMDB.seriesIMDb(id)) : [])).then((list) => { if (alive) setSegments(list); }).catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [episode?.id, known, wantsSegments]);
@@ -386,6 +412,42 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     setHint(intro.kind === 'recap' ? 'Samenvatting overgeslagen' : 'Intro overgeslagen');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intro, choices.autoSkipIntro]);
+
+  // MARK: Pauzescherm: een poos op pauze, dan logo en beschrijving
+  const vod = !live && !request.archive;
+  const paused = vod && started && !playing && status === 'ready';
+  const atEnd = time.duration > 0 && time.position > time.duration - 2;
+  const canRest = paused && !casting && !atEnd && !locked && !menu && !panel && !scrubbing;
+  const [resting, setResting] = useState(false);
+  useEffect(() => {
+    // Elke tik begint opnieuw te tellen
+    setResting(false);
+    if (!canRest) return;
+    const t = setTimeout(() => { setResting(true); setVisible(false); }, PAUSE_SCREEN_DELAY);
+    return () => clearTimeout(t);
+  }, [canRest, activity]);
+  const loadPauseInfo = async (): Promise<PauseInfo> => {
+    const own = findOwn();
+    const item = await TMDB.resolve(own?.tmdbID, own?.title ?? request.title, own?.year, request.seriesID ? 'series' : 'movie');
+    const [details, season] = await Promise.all([
+      item ? TMDB.detailsOrUndefined(item) : undefined,
+      item && episode ? TMDB.seasonEpisodes(item.id, episode.season) : [],
+    ]);
+    const meta = season.find((e) => e.number === episode?.number);
+    const about = item?.overview || details?.overview || (own && 'plot' in own ? own.plot : undefined);
+    return {
+      logoURL: details?.logoURL ?? request.logoURL,
+      line: episode ? `S${episode.season}: E${episode.number} · ${meta?.name ?? episodeDisplayTitle(episode.title, episode.number)}` : metaLine(tmdbYear(item) ?? own?.year, details, 'movie'),
+      plot: meta?.overview || episode?.plot || about,
+    };
+  };
+
+  // MARK: Trakt: doorgeven wat je kijkt, terwijl je kijkt
+  useScrobble({
+    item: `${request.itemID}|${episode?.id ?? ''}`, active: vod && known && (!request.seriesID || !!episode), playing,
+    percent: time.duration > 0 ? (time.position / time.duration) * 100 : 0, finished: (percent) => percent > 93,
+    key: async () => { const id = await findTMDB(); return !id ? undefined : request.seriesID ? episode && `episode:${id}:${episode.season}:${episode.number}` : `movie:${id}`; },
+  });
 
   // MARK: Taal van geluid en ondertiteling (Instellingen → Speler)
   const chosenTracks = useRef({ audio: false, subtitles: false });
@@ -415,11 +477,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       setSources(channel ? channelSources(channel, library) : []);
     } else if (request.seriesID) {
       if (!episode) return;
-      const lists = await Promise.all(library.seriesVariants(request.seriesID).map(async (v) => ({ v, eps: await library.episodes(v).catch(() => [] as Episode[]) })));
-      setSources(lists.flatMap(({ v, eps }) => {
-        const e = eps.find((x) => x.season === episode.season && x.number === episode.number);
-        return e?.streamURL ? [{ id: v.id, label: v.name, url: e.streamURL }] : [];
-      }));
+      setSources((await versions(episode)).map(({ v, url }) => ({ id: v.id, label: v.name, url })));
     } else {
       setSources(library.movieVariants(request.itemID).filter((m) => m.streamURL).map((m) => ({ id: m.id, label: m.name, url: m.streamURL! })));
     }
@@ -434,6 +492,16 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   // MARK: Slaaptimer
   const [sleep, setSleep] = useState<{ minutes: number; at: number }>();
   const leave = () => exit(() => { if (router.canGoBack()) router.back(); else router.replace('/'); });
+  /** Live tv: verder in het kleine venster, zodat je de app kunt gebruiken */
+  const shrink = () => exit(() => {
+    // Keek je terug of was de stream net weg, dan opent het venster de zender van nu
+    const player = shift ? undefined : surface.current?.handOver?.();
+    player?.play();
+    openMini({ request: { ...request, startAt: undefined }, engine, volume: volume.current, player: player ?? (engine === 'apple' ? newPlayer(request, volume.current) : undefined) });
+    if (router.canGoBack()) router.back(); else router.replace('/');
+  });
+  // Het kleine venster gaat dicht zodra er iets in het groot speelt
+  useEffect(() => { closeMini(); }, []);
   useEffect(() => {
     if (!sleep) return;
     const t = setTimeout(() => { surface.current?.pause(); leave(); }, Math.max(0, sleep.at - Date.now()));
@@ -468,16 +536,31 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     if (next === 'ready') { setStarted(true); ran.current = request.itemID; openedAt.current ??= Date.now(); }
     setStatus(next);
   };
-  // Blijft een zender hangen zonder foutmelding, dan niet eindeloos laten draaien
+  // Blijft het hangen zonder foutmelding, dan niet eindeloos laten draaien: de andere speler proberen, of zeggen wat er is
   useEffect(() => {
-    if (!live || casting || held || status !== 'loading') return;
+    if (casting || held || status !== 'loading') return;
     // AetherEngine probeert het zelf ook een tijdje
-    const patience = ran.current !== request.itemID ? 30_000 : engine === 'aether' ? 25_000 : 12_000;
-    const t = setTimeout(() => { if (wantsPlay.current && !reviving.current) onStatus('error', 'De zender reageert niet.'); }, patience);
+    const patience = !live ? 40_000 : ran.current !== request.itemID ? 30_000 : engine === 'aether' ? 25_000 : 12_000;
+    const t = setTimeout(() => { if (wantsPlay.current && !reviving.current) onStatus('error', live ? 'De zender reageert niet.' : 'De server reageert niet.'); }, patience);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, casting, held, status, engine, request.itemID, attempt]);
+  /** Een zender staat er meestal zo: het laadicoon komt bij live tv pas als het echt langer duurt */
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!live || status !== 'loading') return;
+    const t = setTimeout(() => setSlow(true), LIVE_LOADER_DELAY);
+    return () => clearTimeout(t);
+  }, [live, status, request.itemID]);
+  const showLoader = status === 'loading' && (!live || slow);
+  /** Hoe vaak de tijd verder liep terwijl er nog "laden" stond */
+  const moving = useRef({ position: -1, steps: 0 });
   const onTime = (position: number, duration: number) => {
+    // Loopt de tijd gewoon door, dan speelt het: een speler vergeet dat soms te melden en dan bleef het laadrondje staan
+    const step = position - moving.current.position;
+    moving.current = { position, steps: status === 'loading' && step > 0.05 && step < 3 ? moving.current.steps + 1 : 0 };
+    if (moving.current.steps >= 2) { moving.current.steps = 0; onStatus('ready'); }
     last.current = { position, duration };
     // Bij live tv is er geen tijdbalk: één keer per seconde bijwerken is genoeg
     if (!scrubbing) setTime((t) => (live && Math.floor(t.position) === Math.floor(position) ? t : { position, duration }));
@@ -526,25 +609,33 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     resumed.current = choices.liveRewind && !shift ? { behind, at: Date.now() } : undefined;
     return false;
   };
+  /** Tijdens het laden van een zender staat het beeld even stil, maar hij is niet op pauze */
+  const going = playing || (live && status === 'loading' && wantsPlay.current);
   const toggle = () => {
     lastAction.current = Date.now();
-    if (live && !casting && !playing && resume()) { touch(); return; }
-    if (playing) surface.current?.pause();
+    if (live && !casting && !going && resume()) { touch(); return; }
+    if (going) surface.current?.pause();
     else if (!live && time.duration && time.position > time.duration - 2) { surface.current?.seek(0); surface.current?.play(); }
     else surface.current?.play();
-    setPlaying(!playing);
-    wantsPlay.current = !playing;
+    setPlaying(!going);
+    wantsPlay.current = !going;
     touch();
   };
+  // MARK: Vegen voor geluid en helderheid
+  const swipePill = useRef<SwipePillHandle>(null);
+  /** Geluid van de film of zender zelf, van 0 tot 1; blijft gelden als je zapt of de volgende aflevering start */
+  const volume = useRef(miniVolume(first.itemID) ?? 1);
+  const toldLoudest = useRef(false);
+
   const surfaceProps = {
-    ref: surface, url: shift?.url ?? url, title: request.title, subtitle: live ? guide.now?.title : subtitle, artwork: request.imageURL, live: live && (!shift || engine === 'apple'), startAt: shift?.startAt ?? request.startAt ?? 0, aspect, prefs,
+    ref: surface, startVolume: volume.current, url: shift?.url ?? url, title: request.title, subtitle: live ? guide.now?.title : subtitle, artwork: request.imageURL, live: live && (!shift || engine === 'apple'), startAt: shift?.startAt ?? request.startAt ?? 0, aspect, prefs,
     onStatus, onTracks,
     onPlaying: (on: boolean) => {
       // Hervat vanaf het vergrendelscherm of je koptelefoon
       if (on && live && !wantsPlay.current) { wantsPlay.current = true; if (choices.liveRewind && !shift) resumed.current = { behind, at: Date.now() }; }
       setPlaying(on);
     },
-    onCue: setCue, onTime,
+    onCue: setCue, onTime, onChapters: setChapters,
     onEnd: () => {
       // Een zender houdt niet op: de verbinding is verbroken
       if (live && !casting && !wantsPlay.current) { dropped.current = true; return; }
@@ -614,40 +705,55 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     onMore: (anchor) => { loadSources().catch(() => {}); setMenu({ kind: 'more', anchor }); }, onRotate: rotate,
   };
   const ready = status === 'ready';
-  const skipButton = !locked && !menu && !panel && (!!intro || showNext);
+  const skipButton = !locked && !resting && !menu && !panel && (!!intro || showNext);
   const skipPill: Skip | undefined = !skipButton ? undefined
     : showNext && following ? { id: `next-${episode?.id}`, label: 'Volgende aflevering', from: nextFrom, to: time.duration, onPress: () => pickEpisode(following) }
     : intro ? { id: `${intro.kind}-${intro.start}`, label: intro.kind === 'recap' ? 'Samenvatting overslaan' : 'Intro overslaan', from: intro.start, to: intro.end! - 1, onPress: () => skipSegment(intro) }
     : undefined;
+  // Ondertitels schuiven rustig mee als de bediening verschijnt of verdwijnt
+  const controls = visible && !locked && panel !== 'episodes';
+  const cueShift = useRef(new Animated.Value(0)).current;
+  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 : 0) + (skipButton ? 52 : 0));
+  useEffect(() => { Animated.timing(cueShift, { toValue: cueTo, duration: reduceMotion() ? 0 : 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [cueTo, cueShift]);
   const cueStyle = choices.subtitleStyle.system ? { position: 'bottom' as const, margin: 0 } : choices.subtitleStyle;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <StatusBar hidden animated />
       {status !== 'error' && !held ? (casting ? <CastSurface key={surfaceKey} request={request} {...surfaceProps} /> : engine === 'apple' ? <AppleSurface key={surfaceKey} {...surfaceProps} /> : <NativeSurface key={surfaceKey} engine={engine} {...surfaceProps} />) : null}
-      {cue ? (
-        <View pointerEvents="none" style={[{ position: 'absolute', left: insets.left + 24, right: insets.right + 24, alignItems: 'center' }, cueStyle.position === 'middle' ? { top: 0, bottom: 0, justifyContent: 'center' }
-          : cueStyle.position === 'top' ? { top: insets.top + (visible && !locked ? 76 : 16) + cueStyle.margin } : { bottom: insets.bottom + (visible && !locked ? 130 : 24) + (skipButton ? 52 : 0) + cueStyle.margin }]}>
+      {cue && !resting ? (
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: insets.left + 24, right: insets.right + 24, alignItems: 'center' }, cueStyle.position !== 'middle' && { transform: [{ translateY: cueShift }] }, cueStyle.position === 'middle' ? { top: 0, bottom: 0, justifyContent: 'center' }
+          : cueStyle.position === 'top' ? { top: insets.top + 16 + cueStyle.margin } : { bottom: insets.bottom + 24 + cueStyle.margin }]}>
           <SubtitleText text={cue} style={choices.subtitleStyle} />
-        </View>
+        </Animated.View>
       ) : null}
 
-      <Pressable style={StyleSheet.absoluteFill} onPress={() => (visible ? setVisible(false) : touch())} accessibilityLabel={visible ? 'Bediening verbergen' : 'Bediening tonen'} />
+      {vod ? <PauseScreen key={`${request.itemID}|${episode?.id}`} show={resting} paused={paused} title={request.title} load={loadPauseInfo} remaining={time.duration - time.position} landscape={landscape} /> : null}
+
+      <SwipeLayer enabled={landscape && !locked && !casting && !menu && !panel && status !== 'error'} startVolume={volume.current} pill={swipePill}
+        onStart={() => setVisible(false)}
+        onVolume={(v) => { volume.current = v; surface.current?.setVolume(v); }}
+        onLoudest={() => { if (!toldLoudest.current) { toldLoudest.current = true; setHint('Nog harder? Gebruik de knoppen op je iPhone'); } }}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => (visible ? setVisible(false) : touch())} accessibilityLabel={visible ? 'Bediening verbergen' : 'Bediening tonen'} />
+      </SwipeLayer>
+
+      {/* Bij live tv blijft de pauzeknop staan: de ringen komen erachter vandaan */}
+      {showLoader && live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={116} /></View> : null}
 
       <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { opacity }]}>
         {locked ? (
           <Pressable onPress={() => { setLocked(false); touch(); }} accessibilityLabel="Bediening ontgrendelen" style={{ position: 'absolute', top: insets.top + 8, left: insets.left + 24 }}>
-            <Glass style={{ height: 47, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18 }}>
+            <ButtonGlass style={{ height: 47, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18 }}>
               <Ionicons name="lock-closed" size={18} color="#fff" />
               <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>Ontgrendelen</Text>
-            </Glass>
+            </ButtonGlass>
           </Pressable>
-        ) : (
+        ) : panel === 'episodes' ? null : (
           <>
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
-            <TopBar onLeave={leave} onLock={() => { setLocked(true); touch(); }} casting={casting} onCast={openCast} />
+            <TopBar onLeave={leave} onShrink={live && !casting && status !== 'error' ? shrink : undefined} onLock={() => { setLocked(true); touch(); }} casting={casting} onCast={openCast} />
             {status !== 'error' ? (
-              <CenterButtons playing={playing} loading={status === 'loading'} live={live} back={live ? choices.liveStep : choices.back} forward={live ? choices.liveStep : choices.forward} showSkip={(ready || started) && (!live || (choices.liveRewind && !casting))} canForward={!live || behind > 5} canBack={canBack > 5}
+              <CenterButtons playing={going} loading={!live && status === 'loading'} live={live} back={live ? choices.liveStep : choices.back} forward={live ? choices.liveStep : choices.forward} showSkip={(ready || started) && (!live || (choices.liveRewind && !casting))} canForward={!live || behind > 5} canBack={canBack > 5}
                 onToggle={toggle} onSkip={skip} onPrevious={live ? zap(-1) : undefined} onNext={live ? zap(1) : undefined} />
             ) : null}
             {live
@@ -660,7 +766,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
 
       <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 : 14)} />
 
-      {status === 'loading' ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><RingSpinner size={42} /></View> : null}
+      {showLoader && !live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={68} /></View> : null}
       {status === 'error' ? (
         <View pointerEvents="box-none" style={[styles.center, { paddingHorizontal: 40 }]}>
           <Ionicons name="alert-circle" size={40} color="#FFA94D" />
@@ -674,13 +780,14 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
         </View>
       ) : null}
 
+      <SwipePill ref={swipePill} top={insets.top + 14} />
       {hint ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 70, left: 0, right: 0, alignItems: 'center' }}>
           <Glass style={{ paddingHorizontal: 18, paddingVertical: 10 }}><Text style={{ color: '#fff', fontSize: 15, fontWeight: '500' }}>{hint}</Text></Glass>
         </View>
       ) : null}
       {menu ? <PlayerMenu items={menuItems} anchor={menu.anchor} onClose={() => { setMenu(undefined); touch(); }} /> : null}
-      {panel === 'episodes' ? <EpisodePanel episodes={episodes} currentID={request.itemID} watched={watched} onPick={pickEpisode} onClose={() => setPanel(undefined)} /> : null}
+      {panel === 'episodes' ? <EpisodePanel episodes={episodes} currentID={episode?.id ?? request.itemID} watched={watched} progress={progress} now={time} fallback={request.imageURL} tmdb={findTMDB} onPick={pickEpisode} onClose={() => setPanel(undefined)} /> : null}
       {panel === 'info' ? <StreamInfoSheet load={() => surface.current?.info() ?? Promise.resolve({})} quality={quality()} engine={casting ? 'Chromecast' : ENGINE_NAMES[engine]} onClose={() => setPanel(undefined)} /> : null}
       {panel === 'guide' && guideChannel ? (
         <ChannelGuide channel={guideChannel} name={guideChannel.name} now={now} at={aired?.programme.start} onClose={() => setPanel(undefined)}
