@@ -9,10 +9,11 @@ import { useEffect } from 'react';
 import { Theme } from '@/components/theme';
 import { useCast } from '@/lib/cast';
 import { planEpisodeAlerts } from '@/lib/episodeAlerts';
-import { MdbSync } from '@/lib/mdbSync';
+import { mdbSync, traktSync } from '@/lib/syncs';
 import { keepUpright } from '@/lib/orientation';
 import { usePref } from '@/lib/prefs';
 import { prepareSearch } from '@/lib/searchHome';
+import { traktReady } from '@/lib/trakt';
 import { AppProviders, useLibrary, useUserData, useWhoDone } from '@/state/AppState';
 
 const FLOW = { animation: 'fade', animationDuration: 340 } as const;
@@ -70,7 +71,8 @@ export default function RootLayout() {
       <GlobalToast />
       <EpisodeAlerts />
       <SearchPrepare />
-      <MdbSync />
+      <mdbSync.Sync />
+      {traktReady ? <traktSync.Sync /> : null}
     </AppProviders>
     <ProfileIntroHost />
     </>

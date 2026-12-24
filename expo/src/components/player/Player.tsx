@@ -26,6 +26,7 @@ import { SubtitleText } from '@/components/SubtitleText';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { AppleSurface } from './AppleSurface';
 import { useFreeRotation } from '@/lib/orientation';
+import { useScrobble } from '@/lib/scrobble';
 import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
@@ -440,6 +441,13 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       plot: meta?.overview || episode?.plot || about,
     };
   };
+
+  // MARK: Trakt: doorgeven wat je kijkt, terwijl je kijkt
+  useScrobble({
+    item: `${request.itemID}|${episode?.id ?? ''}`, active: vod && known && (!request.seriesID || !!episode), playing,
+    percent: time.duration > 0 ? (time.position / time.duration) * 100 : 0, finished: (percent) => percent > 93,
+    key: async () => { const id = await findTMDB(); return !id ? undefined : request.seriesID ? episode && `episode:${id}:${episode.season}:${episode.number}` : `movie:${id}`; },
+  });
 
   // MARK: Taal van geluid en ondertiteling (Instellingen → Speler)
   const chosenTracks = useRef({ audio: false, subtitles: false });

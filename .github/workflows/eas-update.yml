@@ -3,6 +3,7 @@ name: Watchtivo voor Expo Go
 # Publiceert de Expo-app (map expo/) als update voor Expo Go, via GitHub Actions
 # in plaats van EAS Workflows (die gebruiken het beperkte CI-tegoed van Expo).
 # Nodig als repository-secret: EXPO_TOKEN (Expo access token), TMDB_KEY en OMDB_KEY (posters en scores).
+# Mag ook: TRAKT_ID (Client ID van Trakt); zonder staat Trakt in de app op "Binnenkort".
 
 on:
   push:
@@ -40,6 +41,7 @@ jobs:
         env:
           TMDB: ${{ secrets.TMDB_KEY }}
           OMDB: ${{ secrets.OMDB_KEY }}
+          TRAKT: ${{ secrets.TRAKT_ID }}
         run: |
           # Werkt een sleutel niet, dan niet publiceren: de vorige versie blijft dan gewoon staan
           fout=0
@@ -48,6 +50,13 @@ jobs:
           [ "$code" = 200 ] && echo "::notice::TMDB_KEY werkt" || { echo "::error::TMDB_KEY werkt niet (antwoord $code, lengte ${#TMDB})"; fout=1; }
           code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 -G https://www.omdbapi.com/ --data-urlencode "apikey=$OMDB" -d i=tt0111161)
           [ "$code" = 200 ] && echo "::notice::OMDB_KEY werkt" || { echo "::error::OMDB_KEY werkt niet (antwoord $code, lengte ${#OMDB})"; fout=1; }
+          TRAKT="$(printf %s "$TRAKT" | xargs)"
+          if [ -n "$TRAKT" ]; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 -A Watchtivo -H 'Content-Type: application/json' -H 'trakt-api-version: 2' -H "trakt-api-key: $TRAKT" 'https://api.trakt.tv/movies/trending?page=1&limit=1')
+            [ "$code" = 200 ] && echo "::notice::TRAKT_ID werkt" || { echo "::error::TRAKT_ID werkt niet (antwoord $code, lengte ${#TRAKT})"; fout=1; }
+          else
+            echo "::notice::TRAKT_ID ontbreekt, Trakt staat op Binnenkort"
+          fi
           exit $fout
 
       - name: Pakketten installeren
@@ -60,4 +69,5 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EXPO_PUBLIC_TMDB_KEY: ${{ secrets.TMDB_KEY }}
           EXPO_PUBLIC_OMDB_KEY: ${{ secrets.OMDB_KEY }}
+          EXPO_PUBLIC_TRAKT_ID: ${{ secrets.TRAKT_ID }}
         run: npx --yes eas-cli@latest update --channel main --platform ios --message "Watchtivo update" --non-interactive

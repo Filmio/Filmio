@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { SettingsRow } from '@/components/settingsUI';
-import { syncNow, type SyncStatus } from '@/lib/mdbSync';
+import type { SyncStatus } from '@/lib/sync';
 
 export const SERVICES = {
   mdblist: { name: 'MDBList', logo: require('../../../assets/services/mdblist.png') as number },
@@ -57,7 +57,7 @@ export function ServiceRow({ service, title, status, dot, soon, onPress, last }:
 }
 
 /** Na een tik blijft "Wordt bijgewerkt" minstens een paar seconden staan, ook als het al eerder klaar is. */
-export function useSyncButton(sync: SyncStatus) {
+export function useSyncButton(sync: SyncStatus, syncNow: () => void) {
   const [held, setHeld] = useState(false);
   useEffect(() => { if (!held) return; const t = setTimeout(() => setHeld(false), 2800); return () => clearTimeout(t); }, [held]);
   const busy = sync.busy || held;

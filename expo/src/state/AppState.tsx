@@ -7,6 +7,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { type EPG, loadEPG, tidy } from '@/lib/epg';
 import { loadM3U, XtreamClient } from '@/lib/playlist';
 import { setMdblistMetadataKey } from '@/lib/tmdb';
+import { forgetTrakt } from '@/lib/trakt';
 import { deleteLayouts, setLayoutProfile, startLayouts } from '@/lib/layout';
 import { readGuide, saveGuide } from '@/lib/guideArchive';
 import { preloadHome, readEPG, saveEPG } from '@/lib/homeCache';
@@ -1062,7 +1063,8 @@ function SettingsProvider({ children }: { children: ReactNode }) {
       for (const base of [Keys.favorites, Keys.watched, Keys.watchlist]) writeJSON(profileKey(base, id), []);
       deleteLiveProfile(id);
       deletePrefs(id);
-      AsyncStorage.multiRemove([`watchtivo.mdbSync.${id}`, ...['watchtivo.playerPrefs', 'watchtivo.sourcePrefs', Keys.mdblistKey, Keys.showPosterTitles].map((base) => profileKey(base, id))]).catch(() => {});
+      forgetTrakt(id);
+      AsyncStorage.multiRemove([`watchtivo.mdbSync.${id}`, `watchtivo.traktSync.${id}`, ...['watchtivo.playerPrefs', 'watchtivo.sourcePrefs', Keys.mdblistKey, Keys.showPosterTitles].map((base) => profileKey(base, id))]).catch(() => {});
       deleteLayouts(id);
       let list = profiles.filter((x) => x.id !== id);
       // Laatste profiel verwijderd: begin met een nieuw, leeg profiel

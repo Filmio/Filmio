@@ -28,6 +28,7 @@ env:
   # Posters en scores; staan in GitHub bij Settings → Secrets and variables → Actions
   EXPO_PUBLIC_TMDB_KEY: ${{ secrets.TMDB_KEY }}
   EXPO_PUBLIC_OMDB_KEY: ${{ secrets.OMDB_KEY }}
+  EXPO_PUBLIC_TRAKT_ID: ${{ secrets.TRAKT_ID }}
   FILTER: "error:|warning: unre|BUILD|TEST|Resolved|@ [0-9]|MELDING|GELUKT|INFO|Test Case|XCTAssert|failed"
 
 jobs:

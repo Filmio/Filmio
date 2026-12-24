@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.73.0', date: '2026-12-24', title: "Trakt",
+    intro: "You can now link your Trakt account, so what you watch and what you love is the same in both places.",
+    added: [
+      { title: "Link Trakt", text: "Go to Settings → Kijkstatus → Trakt. The app shows a code; enter it on the Trakt website and the app continues by itself. You log in at Trakt, so Watchtivo never sees your password. Every profile links its own account, and you can use Trakt and MDBList at the same time." },
+      { title: "Trakt follows along while you watch", text: "Start a film or episode and Trakt shows that you are watching it. Pause or stop, and Trakt remembers where you were, so you can continue on another device. Finish it, and it is marked as watched on the poster in Watchtivo and on Trakt." },
+      { title: "Favourites in both places", text: "Give a title a heart in Watchtivo and it is added to your favourites on Trakt. Add or remove a favourite on Trakt and Watchtivo follows, within five minutes or as soon as you open the app. On the Trakt page you choose what takes part: favourites, progress and watched. Titles that are not in your playlists are listed there too." },
+    ],
+  },
+  {
     version: '1.72.0', date: '2026-12-24', title: "Live TV in the picture in picture window of your iPhone",
     intro: "The small window for live TV now also stays on screen outside the app, and it moves smoothly.",
     improved: [

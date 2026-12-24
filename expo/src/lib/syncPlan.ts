@@ -1,4 +1,7 @@
-/** Bepaalt wat er aan welke kant moet veranderen om je favorieten en de lijst van MDBList gelijk te maken. */
+/** Fout met een tekst die de gebruiker mag lezen */
+export class SyncError extends Error {}
+
+/** Bepaalt wat er aan welke kant moet veranderen om je favorieten en de lijst van een dienst (MDBList, Trakt) gelijk te maken. */
 export interface SyncInput {
   /** Favorieten waarvan we het TMDB-nummer weten: "movie:603" → eigen id */
   local: Map<string, string>;
@@ -6,14 +9,14 @@ export interface SyncInput {
   remote: ReadonlySet<string>;
   /** Wat na de vorige keer aan beide kanten stond */
   before: Record<string, string>;
-  /** Naar MDBList gestuurd, maar daar nog niet teruggezien */
+  /** Naar de dienst gestuurd, maar daar nog niet teruggezien */
   sent?: Record<string, string>;
   /** Hier weggehaald en ook daar verwijderd, maar daar nog niet zien verdwijnen */
   dropped?: ReadonlySet<string>;
   /** Titel in je playlist die hierbij hoort */
   find(key: string): string | undefined;
 }
-export interface SyncPlan { addLocal: string[]; removeLocal: string[]; addRemote: string[]; removeRemote: string[]; both: Record<string, string>; /** Pas zeker als de lijst van MDBList het laat zien */ sent: Record<string, string>; dropped: string[] }
+export interface SyncPlan { addLocal: string[]; removeLocal: string[]; addRemote: string[]; removeRemote: string[]; both: Record<string, string>; /** Pas zeker als de lijst van de dienst het laat zien */ sent: Record<string, string>; dropped: string[] }
 
 export function planSync({ local, favorites, remote, before, sent = {}, dropped = new Set(), find }: SyncInput): SyncPlan {
   const plan: SyncPlan = { addLocal: [], removeLocal: [], addRemote: [], removeRemote: [], both: {}, sent: {}, dropped: [] };
@@ -56,7 +59,7 @@ export interface Position { percent: number; at: number }
 export interface ProgressPlan { push: string[]; pull: string[]; clear: string[] }
 
 /**
- * Kijkvoortgang: de laatste keer kijken telt. Verdwijnt er iets bij MDBList, dan blijft het bij jou gewoon staan.
+ * Kijkvoortgang: de laatste keer kijken telt. Verdwijnt er iets bij de dienst, dan blijft het bij jou gewoon staan.
  * since: wanneer er voor het laatst is gesynchroniseerd (0 = nog nooit)
  */
 export function planProgress(local: Map<string, Position>, remote: Map<string, Position>, before: ReadonlySet<string>, since: number): ProgressPlan {

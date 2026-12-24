@@ -1,40 +1,15 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
-import { Loader } from '@/components/Loader';
+import { Linking, View } from 'react-native';
+import { FadeIn } from '@/components/motion';
+import { BigButton, LinkDone, LinkedService, Step } from '@/components/settings/LinkedService';
+import { ServiceRow } from '@/components/settings/ServiceRow';
+import { SettingsCard } from '@/components/settingsUI';
 import { Text, TextInput } from '@/components/Text';
-import { Bouncy, FadeIn, PopIn } from '@/components/motion';
-import { linkStatus, ServiceRow, SERVICES, useSyncButton } from '@/components/settings/ServiceRow';
-import { SettingsCard, SettingsRow, SettingsSwitch } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
 import { type MdbAccount, mdbAccount } from '@/lib/mdblist';
-import { forgetSync, setSync, startSync, type SyncPart, useSyncStatus } from '@/lib/mdbSync';
+import { mdbSync } from '@/lib/syncs';
 import { forgetRatings } from '@/lib/tmdb';
 import { useSettings } from '@/state/AppState';
-
-const LOGO = SERVICES.mdblist.logo;
-
-function BigButton({ label, onPress, light, busy, disabled, icon }: { label: string; onPress(): void; light?: boolean; busy?: boolean; disabled?: boolean; icon?: keyof typeof Ionicons.glyphMap }) {
-  const color = light ? '#111' : '#fff';
-  return (
-    <Bouncy to={0.97} onPress={onPress} disabled={busy || disabled} accessibilityRole="button" accessibilityLabel={label}
-      style={{ height: 54, borderRadius: 27, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: light ? '#fff' : 'rgba(255,255,255,0.14)', opacity: disabled ? 0.4 : 1 }}>
-      {busy ? <Loader color={color} /> : <>{icon ? <Ionicons name={icon} size={19} color={color} /> : null}<Text style={{ color, fontSize: 18, fontWeight: '600' }}>{label}</Text></>}
-    </Bouncy>
-  );
-}
-
-function Step({ n, title }: { n: number; title: string }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>{n}</Text></View>
-      <Text style={{ flex: 1, color: '#fff', fontSize: 18, fontWeight: '600' }}>{title}</Text>
-    </View>
-  );
-}
 
 /** MDBList koppelen met een sleutel: eerst controleren, dan "Gelukt", en daarna het overzicht van de koppeling. */
 export function MdbListPage() {
@@ -53,29 +28,14 @@ export function MdbListPage() {
     setBusy(false);
     if (account === 'invalid') { setError('Deze sleutel klopt niet'); return; }
     if (account === 'offline') { setError('Geen verbinding met MDBList, probeer het opnieuw'); return; }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setDone(account);
-    await startSync(activeProfileID);
+    await mdbSync.startSync(activeProfileID);
     setMdblistKey(text.trim());
     forgetRatings();
   };
 
-  if (done) {
-    return (
-      <View style={{ alignItems: 'center', gap: 26, paddingTop: 70 }}>
-        <PopIn origin="50% 50%">
-          <Image source={LOGO} style={{ width: 104, height: 104 }} />
-          <View style={{ position: 'absolute', right: -6, bottom: -4, width: 40, height: 40, borderRadius: 20, backgroundColor: '#34C759', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="checkmark" size={26} color="#fff" /></View>
-        </PopIn>
-        <FadeIn delay={150} style={{ alignItems: 'center', gap: 6 }}>
-          <Text style={{ color: '#fff', fontSize: 28, fontWeight: '700' }}>Gelukt</Text>
-          <Text style={{ color: Theme.secondaryText, fontSize: 17, textAlign: 'center' }}>{done.name ? `Gekoppeld als ${done.name}` : 'MDBList is gekoppeld'}</Text>
-        </FadeIn>
-        <View style={{ alignSelf: 'stretch', paddingTop: 20 }}><BigButton label="Klaar" light onPress={() => router.back()} /></View>
-      </View>
-    );
-  }
-  if (mdblistKey) return <Linked apiKey={mdblistKey} onUnlink={() => { setMdblistKey(''); forgetSync(activeProfileID); }} />;
+  if (done) return <LinkDone service="mdblist" name={done.name} />;
+  if (mdblistKey) return <Linked apiKey={mdblistKey} onUnlink={() => { setMdblistKey(''); mdbSync.forgetSync(activeProfileID); }} />;
 
   return (
     <FadeIn distance={10} style={{ gap: 18 }}>
@@ -106,40 +66,7 @@ export function MdbListPage() {
 function Linked({ apiKey, onUnlink }: { apiKey: string; onUnlink(): void }) {
   const [account, setAccount] = useState<Awaited<ReturnType<typeof mdbAccount>>>();
   useEffect(() => { let alive = true; mdbAccount(apiKey).then((a) => { if (alive) setAccount(a); }); return () => { alive = false; }; }, [apiKey]);
-  const sync = useSyncStatus();
-  const { busy, button } = useSyncButton(sync);
-  const { activeProfileID } = useSettings();
-  const info = typeof account === 'object' ? account : undefined;
-  const problem = account === 'invalid' ? 'De sleutel werkt niet meer' : sync.error ?? (account === 'offline' ? 'Geen verbinding met MDBList' : undefined);
-  const { text, dot } = linkStatus(sync, busy, problem);
-  const parts: [SyncPart, string, keyof typeof Ionicons.glyphMap][] = [['on', 'Favorieten', 'heart-outline'], ['progress', 'Kijkvoortgang', 'play-outline'], ['watched', 'Bekeken', 'checkmark-circle-outline']];
-  return (
-    <>
-      <SettingsCard title="Gekoppeld">
-        <ServiceRow service="mdblist" title={info?.name} status={text} dot={dot} />
-        {button}
-      </SettingsCard>
-      <SettingsCard title="Bijwerken">
-        {parts.map(([part, label, icon], i) => (
-          <View key={part}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 66, paddingHorizontal: 18, gap: 14 }}>
-              <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}><Ionicons name={icon} size={22} color="#fff" /></View>
-              <Text style={{ flex: 1, color: '#fff', fontSize: 18 }}>{label}</Text>
-              <SettingsSwitch value={!!sync[part]} onValueChange={(on) => { setSync(activeProfileID, part, on); }} accessibilityLabel={`${label} synchroniseren`} />
-            </View>
-            {i < parts.length - 1 ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)', marginLeft: 74, marginRight: 18 }} /> : null}
-          </View>
-        ))}
-      </SettingsCard>
-      {sync.on && sync.missing?.length ? (
-        <SettingsCard>
-          <SettingsRow label="Niet in je playlists" value={`${sync.missing.length} ${sync.missing.length === 1 ? 'titel' : 'titels'}`} last
-            onPress={() => Alert.alert('Niet in je playlists', `Deze titels staan op je watchlist van MDBList, maar niet in je playlists:\n\n${sync.missing!.slice(0, 40).join('\n')}${sync.missing!.length > 40 ? `\nen nog ${sync.missing!.length - 40}` : ''}`)} />
-        </SettingsCard>
-      ) : null}
-      <SettingsCard>
-        <SettingsRow label="Ontkoppelen" destructive chevron={false} last onPress={() => Alert.alert('MDBList ontkoppelen?', undefined, [{ text: 'Annuleren', style: 'cancel' }, { text: 'Ontkoppelen', style: 'destructive', onPress: onUnlink }])} />
-      </SettingsCard>
-    </>
-  );
+  const { error } = mdbSync.useStatus();
+  return <LinkedService service="mdblist" sync={mdbSync} name={typeof account === 'object' ? account.name : undefined} onUnlink={onUnlink}
+    problem={account === 'invalid' ? 'De sleutel werkt niet meer' : error ? undefined : account === 'offline' ? 'Geen verbinding met MDBList' : undefined} />;
 }
