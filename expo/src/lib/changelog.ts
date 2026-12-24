@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.82.0', date: '2026-12-24', title: "Categories in their standard order",
+    intro: "A new profile now starts with the live TV categories in the order of your playlist, and Settings is a bit tidier.",
+    added: [
+      { title: "Standaard volgorde for categories", text: "Go to Settings → Inhoud. Under Live tv sortering, Categorieën now has the choice Standaard volgorde: your live TV categories then appear exactly as in your playlist. Every new profile starts with this. Before, a new profile was set to Handmatig, even though nothing had been moved yet." },
+      { title: "Your own order is kept", text: "If you drag a category to another spot, Categorieën switches to Handmatig by itself. You can go back to Standaard volgorde at any time. Your own order is remembered, so it returns when you choose Handmatig again. Nothing changes in the profiles you already have." },
+    ],
+    improved: [
+      { title: "Groepen removed from Settings", text: "Groepen was in Settings under Personalisatie, but only said that it was coming later. It is gone for now, so you only see things you can really use." },
+      { title: "MDBList described correctly", text: "In Settings → Over → Bronnen en licenties, MDBList now says Scores en kijkgeschiedenis. Before, it said scores and lists, while MDBList can also keep what you have watched, just like Trakt." },
+    ],
+  },
+  {
     version: '1.81.1', date: '2026-12-24', title: "Larger subtitles, and your picture lands in one go",
     intro: "Subtitles are easier to read, and the picture of a new profile flies straight to its place.",
     improved: [

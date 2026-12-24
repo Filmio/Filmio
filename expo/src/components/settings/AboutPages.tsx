@@ -154,7 +154,7 @@ export function SourcesPage() {
         {link('TMDB', 'Films en series', 'https://www.themoviedb.org')}
         {tvdbReady ? link('TheTVDB', 'Afleveringen', 'https://thetvdb.com') : null}
         {link('OMDb', 'Scores', 'https://www.omdbapi.com')}
-        {link('MDBList', 'Scores en lijsten', 'https://mdblist.com')}
+        {link('MDBList', 'Scores en kijkgeschiedenis', 'https://mdblist.com')}
         {link('Trakt', 'Kijkgeschiedenis', 'https://trakt.tv')}
         {link('TheIntroDB', "Intro's", 'https://theintrodb.org')}
         {link('IntroDB', "Intro's", 'https://introdb.app', true)}

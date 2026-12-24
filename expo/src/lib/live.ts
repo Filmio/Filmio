@@ -147,8 +147,8 @@ function applyOrder(source: string[], order: string[] | undefined): string[] {
 
 const collator = new Intl.Collator('nl', { numeric: true, sensitivity: 'base' });
 const byName = (a: { name: string }, b: { name: string }) => collator.compare(a.name, b.name);
-type FolderSort = 'manual' | 'az' | 'za';
-const sortFolders = <T extends { name: string }>(list: T[], sort: FolderSort) => (sort === 'manual' ? list : [...list].sort(sort === 'az' ? byName : (a, b) => byName(b, a)));
+type FolderSort = Prefs['channelFolderSort'];
+const sortFolders = <T extends { name: string }>(list: T[], sort: FolderSort) => (sort === 'manual' || sort === 'default' ? list : [...list].sort(sort === 'az' ? byName : (a, b) => byName(b, a)));
 
 /** Zenders in de gekozen volgorde (Instellingen → Inhoud). Overal hetzelfde: lijst, grid, tv-gids en zappen. */
 function sortChannels(list: Channel[], sort: Prefs['channelSort']): Channel[] {
@@ -204,7 +204,7 @@ export function useLiveGroups(snapshot: LibrarySnapshot, playlists: Playlist[]):
   return useMemo(() => {
     const from = [snapshot, playlists, folders, order, sort, channelSort];
     if (made && made.from.every((x, i) => x === from[i])) return made.groups;
-    const groups = buildGroups(snapshot, playlists, { folders, order }).map((g) => ({ ...g, folders: sortFolders(g.folders, sort).map((f) => ({ ...f, channels: sortChannels(f.channels, channelSort) })) }));
+    const groups = buildGroups(snapshot, playlists, { folders, order: sort === 'default' ? {} : order }).map((g) => ({ ...g, folders: sortFolders(g.folders, sort).map((f) => ({ ...f, channels: sortChannels(f.channels, channelSort) })) }));
     if (playlists.length) made = { from, groups };
     return groups;
   }, [snapshot, playlists, folders, order, sort, channelSort]);
@@ -272,7 +272,7 @@ export function useMediaGroups(kind: MediaKind, library: { snapshot: LibrarySnap
   const live = usePref('channelFolderSort');
   // Films en series: altijd je eigen volgorde uit Inhoud bewerken
   const sort = kind === 'live' ? live : 'manual';
-  return useMemo(() => buildMediaGroups(kind, snapshot.categories, folderCounts, playlists, { folders, order }).map((g) => ({ ...g, folders: sortFolders(g.folders, sort) })), [kind, snapshot, folderCounts, playlists, folders, order, sort]);
+  return useMemo(() => buildMediaGroups(kind, snapshot.categories, folderCounts, playlists, { folders, order: sort === 'default' ? {} : order }).map((g) => ({ ...g, folders: sortFolders(g.folders, sort) })), [kind, snapshot, folderCounts, playlists, folders, order, sort]);
 }
 
 /** Verborgen mappen van films en series, als vaste tekst (verandert alleen als er echt iets wijzigt). */

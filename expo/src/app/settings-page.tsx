@@ -24,7 +24,7 @@ const PAGES: Record<string, [title: string, page: ComponentType]> = {
   speler: ['Speler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], ondertitels: ['Ondertitels', SubtitlesPage],
   kijkstatus: ['Kijkstatus', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', TraktPage], profielen: ['Profielen', Profiles],
   uiterlijk: ['Uiterlijk', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk indelen', TabsPage], labels: ['Zenderlabels en categorieën verbergen', LabelsPage], meldingen: ['Meldingen', NotificationsPage],
-  taal: ['Taal', LanguagePage], groepen: ['Groepen', ComingSoon], premium: ['Watchtivo Premium', ComingSoon], over: ['', AboutPage], privacy: ['Privacy', PrivacyPage], bronnen: ['Bronnen en licenties', SourcesPage],
+  taal: ['Taal', LanguagePage], premium: ['Watchtivo Premium', ComingSoon], over: ['', AboutPage], privacy: ['Privacy', PrivacyPage], bronnen: ['Bronnen en licenties', SourcesPage],
 };
 const LANGUAGE_TITLES: Record<string, string> = { audioLang: 'Audiotaal', subtitleLang: 'Ondertiteltaal' };
 

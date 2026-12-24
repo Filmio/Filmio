@@ -30,7 +30,8 @@ export interface Prefs {
   // Inhoud
   channelSort: 'manual' | 'az' | 'za' | 'number';
   channelFavSort: 'default' | 'az' | 'added';
-  channelFolderSort: 'manual' | 'az' | 'za';
+  /** default = zoals in de playlist, manual = je eigen volgorde */
+  channelFolderSort: 'default' | 'manual' | 'az' | 'za';
   titleSort: 'recent' | 'az' | 'year' | 'rating' | 'playlist';
   titleFavSort: 'default' | 'az' | 'added' | 'year';
   hideAnime: boolean;
@@ -81,7 +82,7 @@ export interface Prefs {
 }
 
 const DEFAULTS: Prefs = {
-  channelSort: 'manual', channelFavSort: 'default', channelFolderSort: 'manual', titleSort: 'recent', titleFavSort: 'default',
+  channelSort: 'manual', channelFavSort: 'default', channelFolderSort: 'default', titleSort: 'recent', titleFavSort: 'default',
   hideAnime: false, hideAdult: false,
   engineLive: 'auto', engineVOD: 'auto', audioLang: '', subtitles: 'vod', subtitleLang: '', forced: false, asyncDecode: true,
   tools: TOOLS_DEFAULT, autoNext: true, nextButton: true, nextBefore: 0, skipIntro: true, autoSkipIntro: false, back: 10, forward: 10,
@@ -115,6 +116,12 @@ export async function loadPrefs(id: string) {
     for (const k of ['engineLive', 'engineVOD'] as const) if ((saved[k] as string) === 'apple' || !saved.engineOnce) delete saved[k];
     // In 1.79.0 was TheTVDB nog een metadata-bron; nu is het een keuze voor afleveringen
     if ((saved.posterSource as string) === 'tvdb') { delete saved.posterSource; saved.episodeSource = 'tvdb'; }
+    // Vroeger was handmatig de standaard: wie de mappen al eens versleepte, houdt zijn eigen volgorde
+    if (!saved.channelFolderSort) {
+      const live = await AsyncStorage.getItem(id === 'default' ? 'watchtivo.live' : `watchtivo.live.${id}`);
+      const order = live ? (JSON.parse(live) as { order?: object }).order : undefined;
+      if (Object.keys(order ?? {}).some((k) => !/:(movie|series)$/.test(k))) saved.channelFolderSort = 'manual';
+    }
     // Zenders en mappen hadden eerst samen één lijst
     if (saved.hiddenLabels && !saved.hiddenFolderLabels) saved.hiddenFolderLabels = saved.hiddenLabels;
     for (const k of ['hiddenLabels', 'hiddenFolderLabels'] as const) if (saved[k] && !ownChoice(saved[k])) delete saved[k];
