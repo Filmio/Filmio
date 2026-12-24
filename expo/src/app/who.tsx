@@ -12,7 +12,7 @@ import { PosterWall } from '@/components/PosterWall';
 import { playProfileIntro } from '@/components/ProfileIntro';
 import { Theme } from '@/components/theme';
 import { GlassMenu, type MenuAnchor, ProfileAvatar } from '@/components/ui';
-import { profileColor, readProfilePlaylists, useSettings } from '@/state/AppState';
+import { profileColor, useSettings } from '@/state/AppState';
 
 /** Als los scherm (bv. vanaf het welkomstscherm). */
 export default function WhoIsWatchingScreen() {
@@ -74,7 +74,7 @@ export function WhoIsWatching({ onChosen, loading, still }: { onChosen(): void; 
   };
 
   const chosen = useRef(false);
-  const choose = async (id: string) => {
+  const choose = (id: string) => {
     if (chosen.current) return;
     chosen.current = true;
     const index = settings.profiles.findIndex((x) => x.id === id);
@@ -82,10 +82,8 @@ export function WhoIsWatching({ onChosen, loading, still }: { onChosen(): void; 
     const done = () => { settings.selectProfile(id); onChosen(); };
     const node = refs.current[id];
     if (!node) { done(); return; }
-    // Een nieuw profiel zonder playlist krijgt "Welkom", de rest "Welkom terug"
-    const known = await readProfilePlaylists(id).then((l) => l.length > 0).catch(() => true);
     node.measureInWindow((x: number, y: number, w: number) =>
-      playProfileIntro({ greeting: known ? 'Welkom terug' : 'Welkom', name: p.name, image: p.image, color: profileColor(p, index), x: x + (w - size) / 2, y, size, onCovered: done }));
+      playProfileIntro({ name: p.name, image: p.image, color: profileColor(p, index), x: x + (w - size) / 2, y, size, onCovered: done }));
   };
 
   return (

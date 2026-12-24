@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.76.0', date: '2026-12-24', title: "A warmer welcome",
+    intro: "The screen that greets you after choosing a profile has a new look.",
+    added: [
+      { title: "A welcome in the colours of your profile", text: "Choose a profile, or finish setting up a new one, and the whole screen takes on the colours of your profile picture. Soft rings move out from your picture while Watchtivo says hello and gets your films, series and channels ready. If your profile has no picture, the screen uses the colour of your profile." },
+    ],
+  },
+  {
     version: '1.75.1', date: '2026-12-24', title: "Start watching sooner",
     intro: "Setting up a new profile is one question shorter.",
     improved: [

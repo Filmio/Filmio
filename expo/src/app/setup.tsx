@@ -56,7 +56,7 @@ export default function SetupScreen() {
     setEnding(true);
     markWhoDone();
     playProfileIntro({
-      greeting: 'Welkom', name: activeProfile.name, image: activeProfile.image, color: profileColor(activeProfile), x: width / 2 - 55, y: height / 2 - 85, size: 110,
+      name: activeProfile.name, image: activeProfile.image, color: profileColor(activeProfile), x: width / 2 - 55, y: height / 2 - 85, size: 110,
       onCovered: () => { if (router.canDismiss()) router.dismissAll(); router.replace('/'); },
     });
   };
