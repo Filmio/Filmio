@@ -3,21 +3,21 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { playProfileIntro } from '@/components/ProfileIntro';
 import { SettingsCard, SettingsRow } from '@/components/settingsUI';
 import { linkStatus, ServiceRow } from '@/components/settings/ServiceRow';
 import { Segments, SetupStep, useFilmPicture } from '@/components/SetupStep';
 import { SubtitleText } from '@/components/SubtitleText';
-import { LANGUAGES, languageName, type Prefs, setPrefs, setSubtitleStyle, type SubtitleStyle, usePrefs } from '@/lib/prefs';
+import { LANGUAGES, languageName, setPrefs, setSubtitleStyle, type SubtitleStyle, usePrefs } from '@/lib/prefs';
 import { mdbSync, traktSync } from '@/lib/syncs';
 import { traktReady, useTrakt } from '@/lib/trakt';
 import { markWhoDone, profileColor, useSettings } from '@/state/AppState';
 
 type Step = 'audio' | 'subtitles' | 'style' | 'link';
 
-/** De taal van de iPhone staat bovenaan en vast aangevinkt. */
+/** De taal van de iPhone staat bij de ondertiteling bovenaan en vast aangevinkt. */
 const phoneLanguage = () => {
   const code = Intl.DateTimeFormat().resolvedOptions().locale.slice(0, 2).toLowerCase();
   return languageName(code) ? code : 'nl';
@@ -26,7 +26,9 @@ const phoneLanguage = () => {
 const SAMPLE: Record<string, string> = {
   nl: 'Hoe gaat het met je?', en: 'How are you doing?', de: 'Wie geht es dir?', fr: 'Comment vas-tu ?', es: '¿Cómo estás?', it: 'Come stai?', pt: 'Como estás?', tr: 'Nasılsın?', ar: 'كيف حالك؟', pl: 'Jak się masz?',
   ru: 'Как дела?', ro: 'Ce mai faci?', el: 'Τι κάνεις;', da: 'Hvordan har du det?', sv: 'Hur mår du?', no: 'Hvordan har du det?', fi: 'Mitä kuuluu?', hi: 'आप कैसे हैं?', ja: '元気ですか？', ko: '잘 지내세요?', zh: '你好吗？',
+  eu: 'Zer moduz zaude?', bg: 'Как си?', ca: 'Com estàs?', et: 'Kuidas sul läheb?', he: 'מה שלומך?', hu: 'Hogy vagy?', is: 'Hvernig hefurðu það?', id: 'Apa kabar?', hr: 'Kako si?', lv: 'Kā tev iet?', lt: 'Kaip sekasi?', uk: 'Як справи?', fa: 'حالت چطوره؟', sr: 'Kako si?', sl: 'Kako si?', sk: 'Ako sa máš?', th: 'สบายดีไหม', cs: 'Jak se máš?', vi: 'Bạn khỏe không?',
 };
+const LATER = 'Je kunt dit later wijzigen in Instellingen.';
 const SIZES = [{ value: '18', label: 'Klein' }, { value: '22', label: 'Normaal' }, { value: '28', label: 'Groot' }];
 type Look = 'shadow' | 'box' | 'yellow';
 const LOOKS: Record<Look, Partial<SubtitleStyle>> = {
@@ -43,9 +45,8 @@ export default function SetupScreen() {
   const phone = useState(phoneLanguage)[0];
   const [step, setStep] = useState<Step>('audio');
   const [from, setFrom] = useState<1 | -1 | 0>(0);
-  const [audio, setAudio] = useState(prefs.audioLang);
+  const picked = useRef(false);
   const [subs, setSubs] = useState(prefs.subtitleLang || phone);
-  const [when, setWhen] = useState<Prefs['subtitles']>(prefs.subtitles === 'off' ? 'vod' : prefs.subtitles);
   const [ending, setEnding] = useState(false);
 
   const all: Step[] = ['audio', 'subtitles', 'style', 'link'];
@@ -65,44 +66,49 @@ export default function SetupScreen() {
   };
   const frame = { step: before + all.indexOf(step) + 1, total: before + all.length, from, onBack: at > 0 ? () => go(at - 1) : first ? undefined : null };
 
+  /** Een tik zet het vinkje, en daarna komt vanzelf de volgende vraag. */
+  const pick = (save: () => void, next: Step) => {
+    if (picked.current) return;
+    picked.current = true;
+    Haptics.selectionAsync().catch(() => {});
+    save();
+    setTimeout(() => { picked.current = false; setFrom(1); setStep(next); }, 260);
+  };
+  const saveSubs = (code: string) => setPrefs(code ? { subtitleLang: code, subtitles: prefs.subtitles === 'off' ? 'vod' : prefs.subtitles } : { subtitleLang: '', subtitles: 'off' });
+
   if (step === 'audio') return (
-    <SetupStep key={step} {...frame} title="Kies je audiotaal" button="Volgende" onSkip={() => go(at + 1)} onNext={() => { setPrefs({ audioLang: audio }); go(at + 1); }}>
-      <LanguageList phone={phone} value={audio} none="Originele taal" onChange={setAudio} />
+    <SetupStep key={step} {...frame} title="Standaard audiotaal" text={`De taal van het geluid bij films en series.\n${LATER}`} onSkip={() => go(at + 1)}>
+      <LanguageList top={['']} none="Originele taal" value={prefs.audioLang} onChange={(audioLang) => pick(() => setPrefs({ audioLang }), 'subtitles')} />
     </SetupStep>
   );
   if (step === 'subtitles') return (
-    <SetupStep key={step} {...frame} title="Kies je ondertiteltaal" button="Volgende" onSkip={() => go(at + 1)}
-      onNext={() => { setPrefs(subs ? { subtitleLang: subs, subtitles: when } : { subtitleLang: '', subtitles: 'off' }); go(at + 1); }}>
-      <LanguageList phone={phone} value={subs} none="Geen ondertiteling" onChange={setSubs} />
-      {subs ? <Segments label="Tonen bij" value={when} onChange={setWhen} options={[{ value: 'vod', label: 'Films en series' }, { value: 'live', label: 'Live tv' }, { value: 'always', label: 'Altijd' }]} /> : null}
+    <SetupStep key={step} {...frame} title="Standaard ondertiteling" text={`De taal van de tekst bij films en series.\n${LATER}`} onSkip={() => { saveSubs(subs); go(at + 1); }}>
+      <LanguageList top={[phone, '']} none="Geen ondertiteling" value={subs} onChange={(code) => pick(() => { setSubs(code); saveSubs(code); }, code ? 'style' : 'link')} />
     </SetupStep>
   );
   if (step === 'style') return (
-    <SetupStep key={step} {...frame} title="Kies je ondertitelstijl" button="Volgende" onSkip={() => go(at + 1)} onNext={() => go(at + 1)}>
+    <SetupStep key={step} {...frame} title="Stijl van ondertitels" text={`Zo staan de ondertitels in beeld.\n${LATER}`} button="Volgende" onSkip={() => go(at + 1)} onNext={() => go(at + 1)}>
       <Sample text={SAMPLE[subs] ?? SAMPLE.nl} style={prefs.subtitleStyle} />
       <Segments label="Grootte" value={String(prefs.subtitleStyle.size)} options={SIZES} onChange={(size) => setSubtitleStyle({ size: Number(size), system: false })} />
       <Segments label="Stijl" value={lookOf(prefs.subtitleStyle)} onChange={(look) => setSubtitleStyle({ ...LOOKS[look], system: false })}
         options={[{ value: 'shadow', label: 'Schaduw' }, { value: 'box', label: 'Vlak' }, { value: 'yellow', label: 'Geel' }]} />
+      <Segments label="Tonen bij" value={prefs.subtitles === 'off' ? undefined : prefs.subtitles} onChange={(subtitles) => setPrefs({ subtitles })} options={[{ value: 'vod', label: 'Films en series' }, { value: 'live', label: 'Live tv' }, { value: 'always', label: 'Altijd' }]} />
     </SetupStep>
   );
   return <LinkStep key={step} frame={frame} busy={ending} onDone={finish} />;
 }
 
-/** Een paar talen, met de taal van de iPhone vooraan; de rest achter "Meer talen". */
-function LanguageList({ phone, value, none, onChange }: { phone: string; value: string; none: string; onChange(code: string): void }) {
-  const [more, setMore] = useState(false);
-  const short = [...new Set([phone, 'nl', 'en', 'de', 'fr', 'es'])].slice(0, 5);
-  if (value && !short.includes(value)) short.push(value);
-  const list = [{ code: '', name: none }, ...(more ? LANGUAGES : short.map((code) => ({ code, name: languageName(code) ?? code })))];
-  return (
+/** Bovenaan de meest gekozen antwoorden, daaronder alle andere talen op alfabet. */
+function LanguageList({ top, value, none, onChange }: { top: string[]; value: string; none: string; onChange(code: string): void }) {
+  const card = (codes: string[]) => (
     <SettingsCard>
-      {list.map((l, i) => (
-        <SettingsRow key={l.code || 'none'} label={l.name} chevron={false} last={more && i === list.length - 1} onPress={() => { Haptics.selectionAsync().catch(() => {}); onChange(l.code); }}
-          right={<Ionicons name={value === l.code ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={value === l.code ? '#fff' : 'rgba(255,255,255,0.35)'} />} />
+      {codes.map((code, i) => (
+        <SettingsRow key={code || 'none'} label={languageName(code) ?? none} chevron={false} last={i === codes.length - 1} onPress={() => onChange(code)}
+          right={value === code ? <Ionicons name="checkmark" size={25} color="#fff" /> : null} />
       ))}
-      {more ? null : <SettingsRow label="Meer talen" chevron={false} last onPress={() => setMore(true)} right={<Ionicons name="chevron-down" size={20} color="rgba(255,255,255,0.5)" />} />}
     </SettingsCard>
   );
+  return <>{card(top)}{card(LANGUAGES.map((l) => l.code).filter((code) => !top.includes(code)))}</>;
 }
 
 /** Beeld uit een film van nu, met de ondertiteling zoals die in de speler komt. */
@@ -125,7 +131,7 @@ function LinkStep({ frame, busy, onDone }: { frame: Pick<Parameters<typeof Setup
   const open = (page: string) => router.push({ pathname: '/settings-page', params: { page } });
   const linked = !!mdblistKey || !!trakt.link;
   return (
-    <SetupStep {...frame} title="Overal verder kijken?" button={linked ? 'Beginnen met kijken' : 'Later doen'} busy={busy} onNext={onDone}>
+    <SetupStep {...frame} title="Overal verder kijken?" text={`Koppel je account bij Trakt of MDBList.\n${LATER}`} button={linked ? 'Beginnen met kijken' : 'Later doen'} busy={busy} onNext={onDone}>
       <SettingsCard>
         {traktReady ? <ServiceRow service="trakt" {...(trakt.link ? pickStatus(tr) : { status: 'Koppelen' })} onPress={() => open('trakt')} /> : null}
         <ServiceRow service="mdblist" {...(mdblistKey ? pickStatus(mdb) : { status: 'Koppelen' })} onPress={() => open('mdblist')} last />

@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.75.0', date: '2026-12-24', title: "Pick your languages with one tap",
+    intro: "The questions about audio and subtitles for a new profile are clearer and quicker, and there are more languages to choose from.",
+    added: [
+      { title: "19 more languages", text: "You can now also choose Basque, Bulgarian, Catalan, Croatian, Czech, Estonian, Hebrew, Hungarian, Icelandic, Indonesian, Latvian, Lithuanian, Persian, Serbian, Slovak, Slovenian, Thai, Ukrainian and Vietnamese for audio and subtitles. You find them when you add a profile and in the playback settings." },
+    ],
+    improved: [
+      { title: "One tap and you continue", text: "The screens are now called Standaard audiotaal (the language you hear) and Standaard ondertiteling (the language you read), each with a short explanation. The most common choice is at the top, with all other languages in alphabetical order below it. Tap a language and the next question appears by itself, or tap Overslaan to keep the language that is checked." },
+      { title: "When to show subtitles", text: "The choice between films and series, live TV or always has moved to the screen where you choose the size and style of your subtitles." },
+      { title: "Languages in alphabetical order", text: "The language lists in Settings are now in alphabetical order too, so you find yours faster." },
+    ],
+  },
+  {
     version: '1.74.1', date: '2026-12-24', title: "Clearer questions about audio and subtitles",
     intro: "The questions you get with a new profile now say exactly what you are choosing.",
     improved: [
