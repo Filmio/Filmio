@@ -48,7 +48,7 @@ export default function TabsLayout() {
   const askWho = needWho && !fresh && (!single || library.ready);
   // Opent de app, dan eerst wachten op de keuzes van het gekozen profiel (tabbladen, opstartpagina).
   // Eén en hetzelfde scherm voor laden en kiezen, zodat het logo zonder sprong omhoog kan schuiven.
-  if (askWho || !library.ready || (path === '/' && prefsProfile !== settings.activeProfileID)) {
+  if (askWho || !library.ready || prefsProfile !== settings.activeProfileID) {
     if (opened && !askWho) return <View style={{ flex: 1, backgroundColor: Theme.background }}><BlurredBackdrop url={ambient} heroHeight={700} /></View>;
     return <WhoIsWatching loading={!askWho} onChosen={doneWho} />;
   }

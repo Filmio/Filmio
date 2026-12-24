@@ -48,7 +48,6 @@ export default function RootLayout() {
         {/* Geen kaart: die trek je omlaag om te sluiten, en dat zou botsen met een tegel omlaag slepen */}
         <Stack.Screen name="edit-layout" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="list" options={({ route }) => ((route.params as { flow?: string } | undefined)?.flow ? FLOW : {})} />
-        <Stack.Screen name="provider" />
         {/* Geen fullScreenModal: die blijft op iOS soms na het sluiten als leeg scherm over de app hangen */}
         <Stack.Screen name="search" options={{ animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
         <Stack.Screen name="add-playlist" />

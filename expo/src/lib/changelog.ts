@@ -26,6 +26,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.78.2', date: '2026-12-24', title: "Checked from start to finish",
+    intro: "No new features this time. The whole app was checked, and everything that could go wrong or be faster was dealt with.",
+    improved: [
+      { title: "Less work after switching profiles", text: "If you switch to another profile while your playlist is being updated, Watchtivo now stops that update right away. Before, it continued in the background and slowed down the new profile." },
+      { title: "Calmer pages for actors and backdrops", text: "On the page of an actor, and when choosing a backdrop, the pictures are no longer rebuilt each time something on the page changes. They stay in place and scrolling is smoother." },
+    ],
+    fixed: [
+      { title: "Profiles stay fully separate", text: "If you switched profiles at the exact moment Trakt or MDBList was being updated, a favourite or watched mark could end up in the wrong profile. Changes that belong to the previous profile are now stopped." },
+      { title: "Deleted profiles leave nothing behind", text: "When you deleted a profile, the saved content and the password of its playlists stayed on your iPhone and took up space. They are now removed together with the profile." },
+      { title: "Deleted playlist could return its content", text: "If you removed a playlist while it was still being updated, its content was saved again afterwards. That no longer happens." },
+    ],
+  },
+  {
     version: '1.78.1', date: '2026-12-24', title: "Switch profiles directly, and subtitles in your own language",
     intro: "Switching profiles at the top right no longer shows the logo, and the language of your iPhone is now really at the top of the subtitle languages.",
     improved: [

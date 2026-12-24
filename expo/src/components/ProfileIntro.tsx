@@ -24,7 +24,7 @@ interface Intro {
   onCovered(): void;
 }
 /** Een pagina met de profielknop, een zonder (Live), of het welkomscherm als er nog geen playlist is */
-export type Opening = 'button' | 'plain' | 'welcome';
+type Opening = 'button' | 'plain' | 'welcome';
 /** Wisselen vanuit de app zelf: meteen van het ene naar het andere profiel overvloeien. */
 interface Switch { opening: Promise<Opening>; onSwitch(): void }
 let show: ((intro: Intro | Switch) => void) | undefined;

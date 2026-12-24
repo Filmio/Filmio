@@ -17,13 +17,13 @@ export function usePlaylistForm(startKind: PlaylistKind = 'xtream') {
   const valid = server.trim().length > 0 && (kind === 'm3u' || (username.trim().length > 0 && password.length > 0));
 
   /** Probeert de playlist met wat er is ingevuld; gaat er iets mis, dan staat de reden in `warning`. */
-  const connect = async (use: (playlist: Playlist, password: string) => Promise<void>, name = '') => {
+  const connect = async (submit: (playlist: Playlist, password: string) => Promise<void>, name = '') => {
     if (!valid || busy) return;
     setBusy(true);
     setError(undefined);
     const host = server.trim().match(/^(?:https?:\/\/)?([^/:?#]+)/i)?.[1] ?? (kind === 'xtream' ? 'Xtream' : 'M3U');
     try {
-      await use({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: name.trim() || host, kind, server: server.trim(), username: username.trim() }, password);
+      await submit({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: name.trim() || host, kind, server: server.trim(), username: username.trim() }, password);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

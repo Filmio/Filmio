@@ -46,17 +46,6 @@ export default function PersonScreen() {
   const facts = [born, person?.birthplace].filter(Boolean).join(' · ');
   const photoURL = person?.photoURL ?? photo;
 
-  const Grid = ({ title, items }: { title: string; items: PosterItem[] }) => (
-    <View style={{ gap: 14 }}>
-      <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', letterSpacing: 0.5, paddingHorizontal: PAD }}>
-        {title} <Text style={{ color: 'rgba(255,255,255,0.4)', fontWeight: '500' }}>{items.length}</Text>
-      </Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: PAD }}>
-        {items.map((it) => <PosterCard key={it.id} item={it} width={itemWidth} />)}
-      </View>
-    </View>
-  );
-
   return (
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
       <BlurredBackdrop url={ambient} heroHeight={700} />
@@ -82,8 +71,8 @@ export default function PersonScreen() {
 
         {person === undefined ? <Loader style={{ marginTop: 30 }} /> : null}
         {person === null ? <Text style={{ color: Theme.secondaryText, textAlign: 'center' }}>Gegevens konden niet worden geladen.</Text> : null}
-        {movies.length ? <Grid title="FILMS" items={movies} /> : null}
-        {series.length ? <Grid title="SERIES" items={series} /> : null}
+        {movies.length ? <Grid title="FILMS" items={movies} itemWidth={itemWidth} /> : null}
+        {series.length ? <Grid title="SERIES" items={series} itemWidth={itemWidth} /> : null}
         {person && !movies.length && !series.length ? (
           <Text style={{ color: Theme.secondaryText, textAlign: 'center', paddingHorizontal: PAD }}>Geen titels van {person.name} in je playlist.</Text>
         ) : null}
@@ -94,6 +83,19 @@ export default function PersonScreen() {
           <Ionicons name="chevron-back" size={26} color="#fff" style={{ marginLeft: -2 }} />
         </Glass>
       </Pressable>
+    </View>
+  );
+}
+
+function Grid({ title, items, itemWidth }: { title: string; items: PosterItem[]; itemWidth: number }) {
+  return (
+    <View style={{ gap: 14 }}>
+      <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', letterSpacing: 0.5, paddingHorizontal: PAD }}>
+        {title} <Text style={{ color: 'rgba(255,255,255,0.4)', fontWeight: '500' }}>{items.length}</Text>
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: PAD }}>
+        {items.map((it) => <PosterCard key={it.id} item={it} width={itemWidth} />)}
+      </View>
     </View>
   );
 }
