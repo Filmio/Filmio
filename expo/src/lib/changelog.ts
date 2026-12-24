@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.69.0', date: '2026-12-24', title: "Put your rows in your own order",
+    intro: "You now decide in which order the rows appear on the Films and Series pages.",
+    added: [
+      { title: "Move tiles", text: "Open Edit at the bottom of Films or Series, or go to Settings → Content. Hold a tile until it lifts, then slide it to the spot you want. The other tiles make room, and a dashed box shows where it will land. This works for General, Categories and Services, so you can place Trending below Recent films, for example. Continue watching always stays at the top. A short tap still shows or hides a row, and every profile has its own order for Films and for Series." },
+    ],
+  },
+  {
     version: '1.68.0', date: '2026-12-24', title: "A neat card when there is no poster",
     intro: "Films and series without a poster now get their own card, and the information window on Choose source sits right above the button.",
     added: [

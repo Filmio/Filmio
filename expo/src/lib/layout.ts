@@ -18,6 +18,16 @@ export interface PageLayout {
   fixed: Record<string, boolean>;
   genres: Record<string, boolean>;
   providers: Record<string, boolean>;
+  /** Eigen volgorde per groep. Wat er niet in staat (nieuw in een update) komt achteraan. */
+  order?: Partial<Record<LayoutGroup, string[]>>;
+}
+export type LayoutGroup = 'fixed' | 'genres' | 'providers';
+
+/** Rijen in de volgorde van de gebruiker. Verder kijken staat altijd bovenaan. */
+export function inOrder<T>(list: T[], keyOf: (x: T) => string, order?: string[]): T[] {
+  const at = new Map(order?.map((k, i) => [k, i]));
+  const place = (x: T) => (keyOf(x) === 'continue' ? -1 : at.get(keyOf(x)) ?? Number.MAX_SAFE_INTEGER);
+  return [...list].sort((a, b) => place(a) - place(b) || 0);
 }
 
 const DEFAULT_GENRES = ['Actie', 'Komedie', 'Drama', 'Misdaad', 'Thriller', 'Animatie', 'Familie'];
@@ -88,7 +98,7 @@ async function load(kind: string): Promise<PageLayout> {
       delete saved.fixed.recent;
     }
     const d = defaultLayout(kind);
-    cacheStore[slot] = { fixed: { ...d.fixed, ...saved.fixed }, genres: { ...d.genres, ...saved.genres }, providers: { ...d.providers, ...saved.providers } };
+    cacheStore[slot] = { fixed: { ...d.fixed, ...saved.fixed }, genres: { ...d.genres, ...saved.genres }, providers: { ...d.providers, ...saved.providers }, ...(saved.order ? { order: saved.order } : {}) };
   } catch {
     cacheStore[slot] = defaultLayout(kind);
   }
