@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.84.3', date: '2026-12-25', title: "A smaller eye",
+    intro: "The eye in Inhoud bewerken is a bit smaller.",
+    improved: [
+      { title: "Smaller eye in front of folders", text: "In Settings → Inhoud → Inhoud bewerken, the eye in front of every folder is now a bit smaller, so the names of your folders stand out more. The spot you can tap is just as large as before." },
+    ],
+  },
+  {
     version: '1.84.2', date: '2026-12-24', title: "An eye to show or hide folders",
     intro: "In Inhoud bewerken, an eye now shows whether a folder is visible.",
     improved: [
