@@ -328,6 +328,13 @@ function bestReviews(list: ReviewItem[]): ReviewItem[] {
   }).slice(0, 10);
 }
 
+/** Een kleine keuze: hooguit 3 trailers, 2 teasers en 2 bonusvideo's (fragmenten, achter de schermen). Officiële gaan voor. */
+function fewVideos(list: (VideoItem & { official: boolean })[]): VideoItem[] {
+  const sorted = [...list.filter((v) => v.official), ...list.filter((v) => !v.official)];
+  const pick = (test: (type: string) => boolean, most: number) => sorted.filter((v) => test(v.type)).slice(0, most);
+  return [...pick((t) => t === 'Trailer', 3), ...pick((t) => t === 'Teaser', 2), ...pick((t) => t !== 'Trailer' && t !== 'Teaser', 2)];
+}
+
 interface ReviewItem { id: string; author: string; date?: string; rating?: number; content: string }
 interface InfoRow { label: string; value: string; column: 0 | 1 }
 
@@ -384,19 +391,18 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
 
     const videoList = [...J.arr(J.obj(json.videos)?.results), ...J.arr(videosEn.results)];
     const seenVideo = new Set<string>();
-    const videos: VideoItem[] = [];
+    const found: (VideoItem & { official: boolean })[] = [];
     for (const v of videoList) {
       const o = J.obj(v);
       const vkey = J.str(o?.key);
       if (!o || !vkey || J.str(o.site) !== 'YouTube' || seenVideo.has(vkey)) continue;
       seenVideo.add(vkey);
-      videos.push({
+      found.push({
+        official: o.official === true,
         key: vkey, name: J.str(o.name) ?? 'Video', type: J.str(o.type) ?? '',
         thumbnailURL: `https://i.ytimg.com/vi/${vkey}/hqdefault.jpg`, url: `https://www.youtube.com/watch?v=${vkey}`,
       });
     }
-    const order = ['Trailer', 'Teaser', 'Clip', 'Featurette'];
-    videos.sort((a, b) => (order.indexOf(a.type) + 99) % 99 - (order.indexOf(b.type) + 99) % 99);
 
     const credits = J.obj(isMovie ? json.credits : json.aggregate_credits ?? json.credits);
     const cast: CastMember[] = J.arr(credits?.cast).slice(0, 20).map((c) => {
@@ -472,7 +478,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
     }
 
     const full: FullDetails = {
-      videos: videos.slice(0, 10), cast, collection, related, reviews, info,
+      videos: fewVideos(found), cast, collection, related, reviews, info,
       tmdbURL: `https://www.themoviedb.org/${type}/${item.id}`,
     };
     fullCache.set(key, full);

@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { memo, type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { memo, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Animated, Easing, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { languageName, usePrefs } from '@/lib/prefs';
 import type { SourceOption } from '@/lib/sources';
 import type { StreamTech } from '@/lib/types';
-import { reduceMotion } from './motion';
+import { PopIn, reduceMotion } from './motion';
 import { Glass, type MenuAnchor } from './ui';
 
 const WIDTH = 304;
@@ -27,27 +28,27 @@ function language(icon: Row['icon'], label: string, code: string, found: string[
   return { icon, label, value: wanted, has: false, instead: list };
 }
 
-interface Place { id: string; anchor: MenuAnchor; /** Maat van de pagina waar het op ligt */ page: { width: number; height: number } }
+interface Place { id: string; anchor: MenuAnchor }
 export interface InfoHandle { open(place: Place): void }
-/** Ver buiten beeld: zo staat het venster met glas en al klaar, en hoeft het bij een tik alleen nog tevoorschijn te komen */
-const AWAY: Place = { id: '', anchor: { x: -4000, y: 0, width: 44, height: 44 }, page: { width: WIDTH + 36, height: 700 } };
 
-/**
- * Glazen venster dat uit het infoknopje groeit, met de talen en gegevens van een bron. Het knopje zelf blijft gewoon staan.
- * Openen gaat via de ref, zodat de pagina eronder niet opnieuw getekend hoeft te worden.
- */
+/** Venster met de gegevens van een bron. Openen gaat via de ref, zodat de pagina eronder niet opnieuw getekend hoeft te worden. */
 export const InfoWindow = memo(function InfoWindow({ ref, sources, checked }: { ref: Ref<InfoHandle>; sources: SourceOption[]; /** Van welke bronnen alles is opgehaald */ checked: Record<string, true> }) {
   const [place, setPlace] = useState<Place>();
   useImperativeHandle(ref, () => ({ open: setPlace }), []);
-  const { anchor, page } = place ?? AWAY;
-  const source = sources.find((o) => o.id === place?.id) ?? sources[0];
-  const t: StreamTech = source?.tech ?? {};
-  const busy = !!source && !checked[source.id];
+  const source = place && sources.find((o) => o.id === place.id);
+  return source ? <Panel anchor={place.anchor} tech={source.tech ?? {}} busy={!checked[source.id]} onClose={() => setPlace(undefined)} /> : null;
+});
+
+/** Glazen venster bij het infoknopje, dat op dezelfde manier openveert als de keuzemenu's. Het knopje zelf blijft gewoon staan. */
+function Panel({ anchor, tech: t, busy, onClose }: { anchor: MenuAnchor; tech: StreamTech; busy: boolean; onClose(): void }) {
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { audioLang, subtitleLang } = usePrefs();
   const bits = t.sizeBytes && t.duration && t.duration > 60 ? (t.sizeBytes * 8) / t.duration / 1e6 : 0;
   const minutes = t.duration ? Math.round(t.duration / 60) : 0;
   const plain = (icon: Row['icon'], label: string, value: string | false | undefined): Row | undefined => (value ? { icon, label, value } : undefined);
-  const rows = [
+  // Pas tonen als alles binnen is, dan verspringt er niets
+  const rows = busy ? [] : [
     language('volume-high', 'Geluid', audioLang, t.audioLanguages, t.sure?.audio),
     language('chatbubble-ellipses', 'Ondertiteling', subtitleLang, t.subtitles, t.sure?.subtitles),
     plain('film-outline', 'Beeld', [t.videoCodec, t.fps ? `${t.fps} fps` : undefined].filter(Boolean).join(', ')),
@@ -57,46 +58,25 @@ export const InfoWindow = memo(function InfoWindow({ ref, sources, checked }: { 
   const note = busy ? 'Gegevens ophalen' : rows.length ? undefined : 'Geen informatie bekend';
   const full = PAD * 2 + rows.length * ROW + rows.filter((r) => r.instead).length * 18 + (note ? ROW : 0);
 
-  const width = Math.min(WIDTH, page.width - 36);
+  const width = Math.min(WIDTH, screenW - 36);
   const right = anchor.x + anchor.width;
-  const left = place ? Math.max(18, right - width) : anchor.x;
-  const up = anchor.y - full - GAP > 8 || anchor.y > page.height / 2;
+  const left = Math.max(18, right - width);
+  const up = anchor.y - full - GAP > insets.top + 8 || anchor.y > screenH / 2;
 
-  // Groeit vanuit het midden van het knopje. Alleen vergroten, want dat doet de telefoon zelf: dan blijft het vloeiend, ook als er
-  // ondertussen gegevens binnenkomen. Geen doorzichtigheid, want daar kan het glas van iOS niet tegen
-  const small = 0.1;
-  const v = useRef(new Animated.Value(small)).current;
+  // Komen de gegevens binnen terwijl het openstaat, dan groeit het venster rustig mee
   const size = useRef(new Animated.Value(full)).current;
-  const closing = useRef(false);
-  // Voor het tekenen al op de juiste hoogte en klein in het knopje, dan meteen groeien
-  useLayoutEffect(() => {
-    if (!place) return;
-    closing.current = false;
-    size.setValue(full);
-    v.setValue(reduceMotion() ? 1 : small);
-    Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 4 }).start();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [place]);
-  const close = () => {
-    if (closing.current) return;
-    closing.current = true;
-    Animated.timing(v, { toValue: small, duration: reduceMotion() ? 0 : 150, easing: Easing.bezier(0.4, 0, 0.7, 0.4), useNativeDriver: true }).start(() => setPlace(undefined));
-  };
-  // Komen er nog gegevens bij terwijl het openstaat, dan groeit het venster rustig mee
-  const before = useRef({ full, place });
+  const before = useRef(full);
   useEffect(() => {
-    const same = before.current.place === place;
-    const changed = before.current.full !== full;
-    before.current = { full, place };
-    if (same && changed) Animated.spring(size, { toValue: full, useNativeDriver: false, speed: 20, bounciness: 0 }).start();
-  }, [full, place, size]);
-  const middle = GAP + anchor.height / 2;
-  const edge = up ? { bottom: page.height - anchor.y + GAP } : { top: anchor.y + anchor.height + GAP };
+    if (before.current === full) return;
+    before.current = full;
+    Animated.timing(size, { toValue: full, duration: reduceMotion() ? 0 : 220, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [full, size]);
+  const edge = up ? { bottom: screenH - anchor.y + GAP } : { top: anchor.y + anchor.height + GAP };
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents={place ? 'auto' : 'none'} accessibilityViewIsModal={!!place} accessibilityElementsHidden={!place} importantForAccessibility={place ? 'yes' : 'no-hide-descendants'}>
-      {place ? <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Informatie sluiten" /> : null}
-      <Animated.View style={{ position: 'absolute', left, width, ...edge, transformOrigin: [anchor.x + anchor.width / 2 - left, up ? full + middle : -middle, 0], transform: [{ scale: v }] }}>
+    <Modal visible transparent animationType="fade" supportedOrientations={['portrait', 'landscape']} onRequestClose={onClose}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Informatie sluiten" />
+      <PopIn origin={`${Math.round(anchor.x + anchor.width / 2 - left)}px ${up ? '100%' : '0%'}`} style={{ position: 'absolute', left, width, ...edge }}>
         <Animated.View style={{ height: size }}>
         <Glass clear radius={27} style={{ flex: 1 }}>
           {/* Iets donkerder, zodat de tekst ook boven een licht beeld leesbaar blijft */}
@@ -123,7 +103,7 @@ export const InfoWindow = memo(function InfoWindow({ ref, sources, checked }: { 
           </View>
         </Glass>
         </Animated.View>
-      </Animated.View>
-    </View>
+      </PopIn>
+    </Modal>
   );
-});
+}

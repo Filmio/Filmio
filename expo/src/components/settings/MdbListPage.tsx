@@ -131,6 +131,12 @@ function Linked({ apiKey, onUnlink }: { apiKey: string; onUnlink(): void }) {
           </View>
         ))}
       </SettingsCard>
+      {sync.on && sync.missing?.length ? (
+        <SettingsCard>
+          <SettingsRow label="Niet in je playlists" value={`${sync.missing.length} ${sync.missing.length === 1 ? 'titel' : 'titels'}`} last
+            onPress={() => Alert.alert('Niet in je playlists', `Deze titels staan op je watchlist van MDBList, maar niet in je playlists:\n\n${sync.missing!.slice(0, 40).join('\n')}${sync.missing!.length > 40 ? `\nen nog ${sync.missing!.length - 40}` : ''}`)} />
+        </SettingsCard>
+      ) : null}
       <SettingsCard>
         <SettingsRow label="Ontkoppelen" destructive chevron={false} last onPress={() => Alert.alert('MDBList ontkoppelen?', undefined, [{ text: 'Annuleren', style: 'cancel' }, { text: 'Ontkoppelen', style: 'destructive', onPress: onUnlink }])} />
       </SettingsCard>

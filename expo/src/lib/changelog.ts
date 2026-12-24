@@ -26,6 +26,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.67.0', date: '2026-12-24', title: "MDBList stays up to date by itself",
+    intro: "Titles you add to your watchlist on mdblist.com now show up in your Favourites without you having to do anything. Choose source also loads more calmly.",
+    added: [
+      { title: "Checks every five minutes", text: "While the app is open, it looks at MDBList every five minutes, and also right after you come back to the app. Added or removed something on the website? Your Favourites follow. Before, this only happened when you started the app or changed something in it. When the app is closed it waits until you open it again." },
+      { title: "See which titles are missing", text: "Settings → MDBList now shows how many titles on your watchlist are not in your playlists. Tap it to see which ones. Those cannot appear in Favourites, because there is nothing to play." },
+    ],
+    improved: [
+      { title: "Calmer loading on Choose source", text: "The loading animation now stays until everything about that source is in: picture quality, sound and size. Then it all appears at once. The details of the first source, above the Play button, load the same way. Before, pieces of text came in one after the other and the line kept changing." },
+      { title: "Fewer videos on the information page", text: "You now see at most three trailers, two teasers and two extras, such as a clip or a look behind the scenes. Official videos come first. Before, there could be up to ten in a row, often nearly the same." },
+      { title: "Smoother information window", text: "The window behind the i button on Choose source now opens in the same light way as the menus in Settings. Before, it could stutter while growing out of the button." },
+    ],
+    fixed: [
+      { title: "Titles that were not recognised", text: "MDBList uses English titles, while playlists often use Dutch ones. A film such as The Lion King was then not found as De Leeuwenkoning and never reached your Favourites. The app now looks up the title in your own language too." },
+      { title: "Added again on the website", text: "If you removed a favourite in the app and soon after added it again on the website, the app could remove it there once more. It now checks that the first change has arrived, so your later choice counts." },
+    ],
+  },
+  {
     version: '1.66.0', date: '2026-12-24', title: "See that other sources are loading",
     intro: "Choose source now shows that the details of the other sources are on their way.",
     added: [

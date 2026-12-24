@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import { type InfoHandle, InfoWindow } from '@/components/SourceInfo';
 import { Theme } from '@/components/theme';
 import { ButtonGlass, type MenuAnchor } from '@/components/ui';
 import { probeFile } from '@/lib/probe';
-import { formatSize, rememberSource, type SourceOption, type SourceRequest, sortSources, soundLabels, techFromName, useSourcePrefs } from '@/lib/sources';
+import { formatSize, getSourcePrefs, rememberSource, type SourceOption, type SourceRequest, sortSources, soundLabels, techFromName, useSourcePrefs } from '@/lib/sources';
 import type { StreamTech } from '@/lib/types';
 import { unstash } from '@/lib/utils';
 
@@ -31,8 +31,6 @@ export default function SourcePickerScreen() {
   const info = useRef<InfoHandle>(null);
   const [picture, setPicture] = useState(req?.imageURL);
   const [noLogo, setNoLogo] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const root = useRef<any>(null);
 
   useEffect(() => {
     let alive = true;
@@ -56,9 +54,20 @@ export default function SourcePickerScreen() {
       const [first] = await Promise.all([Promise.all(list.map(async (o) => [o.id, clean(o.tech ?? await o.loadTech?.().catch(() => undefined))] as const)), settled]);
       if (control.signal.aborted) return;
       setTech(Object.fromEntries(first));
-      for (let i = 0; i < list.length && !control.signal.aborted; i++) {
-        const o = list[i];
-        if (o.url) await probeFile(o.id, o.url, control.signal).then((t) => add(o.id, t)).catch(() => {});
+      // De bron die bovenaan staat eerst, want daar kijk je als eerste naar
+      const known = new Map<string, StreamTech>(first);
+      for (const o of sortSources(list.map((x) => ({ ...x, tech: known.get(x.id) })), getSourcePrefs().sort)) {
+        if (control.signal.aborted) return;
+        if (o.url) {
+          // Een trage server mag de rest niet ophouden: na een poos tonen we wat er wel bekend is
+          const one = new AbortController();
+          const stop = () => one.abort();
+          const timer = setTimeout(stop, 10_000);
+          control.signal.addEventListener('abort', stop);
+          await probeFile(o.id, o.url, one.signal).then((t) => add(o.id, t)).catch(() => {});
+          clearTimeout(timer);
+          control.signal.removeEventListener('abort', stop);
+        }
         if (!control.signal.aborted) startTransition(() => setChecked((c) => ({ ...c, [o.id]: true })));
       }
     })();
@@ -83,11 +92,7 @@ export default function SourcePickerScreen() {
     // Pas openen als dit venster helemaal weg is
     setTimeout(() => o.play(), 500);
   };
-  // Plaats van het knopje binnen deze pagina, want die ligt als kaart iets lager op het scherm
-  const show = (id: string) => (anchor: MenuAnchor) => root.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
-    Haptics.selectionAsync().catch(() => {});
-    info.current?.open({ id, anchor: { ...anchor, x: anchor.x - x, y: anchor.y - y }, page: { width: w, height: h } });
-  });
+  const show = (id: string) => (anchor: MenuAnchor) => { info.current?.open({ id, anchor }); Haptics.selectionAsync().catch(() => {}); };
 
   const episode = best.episode?.match(/S(\d+): E(\d+)/);
   const under = episode ? `Seizoen ${episode[1]}, aflevering ${episode[2]}` : req.year ? String(req.year) : undefined;
@@ -99,7 +104,7 @@ export default function SourcePickerScreen() {
   const facts = factsOf(best);
 
   return (
-    <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: Theme.background }}>
+    <View style={{ flex: 1, backgroundColor: Theme.background }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <View style={{ height: tall }}>
           <Image source={large} placeholder={large === picture ? undefined : picture} placeholderContentFit="cover" style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={req.wide ? 'center' : 'top'} transition={250} />
@@ -113,10 +118,19 @@ export default function SourcePickerScreen() {
           </View>
           {/* Vaste hoogte: de gegevens komen soms iets later binnen */}
           <View style={{ height: 44, marginVertical: 18, flexDirection: 'row' }}>
-            {facts.map(([value, label], i) => (
-              <View key={label} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: 'rgba(255,255,255,0.35)' }}>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: 19, fontWeight: '800' }}>{value}</Text>
-                <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.62)', fontSize: 12, marginTop: 2 }}>{label}</Text>
+            {checked[best.id] ? (
+              <FadeIn key={best.id} distance={5} style={{ flex: 1, flexDirection: 'row' }}>
+              {facts.map(([value, label], i) => (
+                <View key={label} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: 'rgba(255,255,255,0.35)' }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: 19, fontWeight: '800' }}>{value}</Text>
+                  <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.62)', fontSize: 12, marginTop: 2 }}>{label}</Text>
+                </View>
+              ))}
+              </FadeIn>
+            ) : [52, 62, 40, 46].map((w, i) => (
+              // Ook hier: pas tekst als alles binnen is
+              <View key={w} style={{ flex: 1, borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: 'rgba(255,255,255,0.35)' }}>
+                <Breathe turn={i} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 7 }}><Blank width={w} height={18} /><Blank width={36} height={10} /></Breathe>
               </View>
             ))}
           </View>
@@ -186,23 +200,21 @@ function InfoButton({ size, onPress }: { size: number; onPress(anchor: MenuAncho
 function SourceRow({ option, turn, busy, onInfo, onPress }: { option: SourceOption; turn: number; /** De gegevens worden nog opgehaald */ busy: boolean; onInfo(anchor: MenuAnchor): void; onPress(): void }) {
   const { t, size, sound } = details(option);
   const line = [t.hdr === 'SDR' ? undefined : t.hdr, sound.join(' ') || undefined, size].filter(Boolean).join('  ·  ');
-  // Alles wat al bekend is (soms uit de naam) staat er meteen; alleen wat nog komt, is een leeg vakje
-  const waiting = busy && !line;
-  const empty = waiting && !t.resolution;
-  const waited = useRef(waiting);
-  if (waiting) waited.current = true;
+  // De hele regel blijft leeg tot alles binnen is: anders verspringt de tekst als er nog iets bij komt
+  const waited = useRef(busy);
+  const shown = (node: ReactNode) => (waited.current ? <FadeIn distance={5}>{node}</FadeIn> : node);
   const text = <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: 'rgba(255,255,255,0.68)', fontSize: 15 }}>{line}</Text>;
   return (
     <View style={{ height: 62, flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)' }}>
       {/* Afspelen kan altijd, ook als de gegevens er nog niet zijn */}
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ busy: waiting }} accessibilityLabel={['Deze bron afspelen', t.resolution, line || (waiting ? 'gegevens worden opgehaald' : undefined)].filter(Boolean).join(', ')} style={({ pressed }) => ({ flex: 1, height: 62, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ busy }} accessibilityLabel={['Deze bron afspelen', t.resolution, busy ? 'gegevens worden opgehaald' : line].filter(Boolean).join(', ')} style={({ pressed }) => ({ flex: 1, height: 62, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
         <View style={{ width: 60 }}>
-          {t.resolution ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{t.resolution}</Text>
-            : waiting ? <Breathe turn={turn}><Blank width={46} height={18} /></Breathe> : <Ionicons name="film-outline" size={22} color="rgba(255,255,255,0.75)" />}
+          {busy ? <Breathe turn={turn}><Blank width={46} height={18} /></Breathe>
+            : shown(t.resolution ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{t.resolution}</Text> : <Ionicons name="film-outline" size={22} color="rgba(255,255,255,0.75)" />)}
         </View>
-        <View style={{ flex: 1 }}>{waiting ? <Breathe turn={turn}><Blank width={[178, 150, 128][turn % 3]} height={16} /></Breathe> : waited.current ? <FadeIn distance={5}>{text}</FadeIn> : text}</View>
+        <View style={{ flex: 1 }}>{busy ? <Breathe turn={turn}><Blank width={[178, 150, 128][turn % 3]} height={16} /></Breathe> : shown(text)}</View>
       </Pressable>
-      {empty ? (
+      {busy ? (
         <Breathe turn={turn} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingRight: 2, pointerEvents: 'none' }}><Blank width={27} height={27} /><Blank width={31} height={31} /></Breathe>
       ) : (
         <>

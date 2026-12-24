@@ -11,7 +11,12 @@ import { fetchWithTimeout, J, type Json, normalize, tmdbBackdrop } from './utils
 const API = 'https://api.mdblist.com';
 const IDS_KEY = 'watchtivo.mdbSync.ids';
 const storageKey = (profile: string) => `watchtivo.mdbSync.${profile}`;
-const EVERY = 15 * 60_000;
+/** Zo vaak kijken we op MDBList of er iets is veranderd, zolang de app open is */
+const EVERY = 5 * 60_000;
+/** Terug in de app: meteen kijken, behalve als dat net al is gebeurd */
+const RECENT = 30_000;
+/** Kijkvoortgang en bekeken titels ook zonder teken van verandering af en toe helemaal nalopen */
+const FULL = 30 * 60_000;
 /** Zoveel series per keer: van elke serie moeten de afleveringen bij je aanbieder worden opgehaald */
 const SERIES_PER_RUN = 12;
 
@@ -23,9 +28,11 @@ interface Saved {
   sent?: Record<string, string>; dropped?: string[];
   /** Wat er na de vorige keer aan voortgang en bekeken titels bekend was */
   playing?: string[]; seen?: string[];
+  /** Staat wel op MDBList, maar niet in je playlists */
+  missing?: string[];
   at?: number;
 }
-export interface SyncStatus { profile?: string; on?: boolean; progress?: boolean; watched?: boolean; busy: boolean; error?: string; at?: number }
+export interface SyncStatus { profile?: string; on?: boolean; progress?: boolean; watched?: boolean; busy: boolean; error?: string; at?: number; missing?: string[] }
 let status: SyncStatus = { busy: false };
 const listeners = new Set<() => void>();
 const show = (patch: Partial<SyncStatus>) => { status = { ...status, ...patch }; listeners.forEach((l) => l()); };
@@ -55,7 +62,7 @@ export async function startSync(profile: string) {
 /** Bij ontkoppelen: vergeten wat er gelijk stond. Alles in Watchtivo en op MDBList blijft staan. */
 export async function forgetSync(profile: string) {
   await AsyncStorage.removeItem(storageKey(profile)).catch(() => {});
-  show({ error: undefined, at: undefined });
+  show({ error: undefined, at: undefined, missing: undefined });
 }
 
 // MARK: Verkeer met MDBList
@@ -74,15 +81,23 @@ async function call(apiKey: string, path: string, params: Record<string, string>
 async function pages(apiKey: string, path: string, names: string[]): Promise<Json[]> {
   const out: Json[] = [];
   let cursor: string | undefined;
+  let offset = 0;
   for (let page = 0; page < 40; page++) {
-    const { json, headers } = await call(apiKey, path, { limit: '1000', ...(cursor ? { cursor } : {}) });
+    const { json, headers } = await call(apiKey, path, { limit: '1000', ...(cursor ? { cursor } : offset ? { offset: String(offset) } : {}) });
     if (Array.isArray(json) || !names.some((n) => Array.isArray(json[n]))) throw new Error('MDBList geeft geen antwoord');
     out.push(json);
     const info = J.obj(json.pagination);
     const next = J.str(info?.next_cursor) ?? J.str(json.next_cursor) ?? headers.get('x-next-cursor') ?? undefined;
     const more = info?.has_more ?? headers.get('x-has-more');
     if (more === false || more === 'false') return out;
-    if (!next) { if (more === true || more === 'true') throw new Error('MDBList geeft geen antwoord'); return out; }
+    if (!next) {
+      if (more !== true && more !== 'true') return out;
+      // Wel meer, maar geen verwijzing naar de volgende bladzijde: dan doortellen
+      const size = names.reduce((n, name) => n + J.arr(json[name]).length, 0);
+      if (!size) return out;
+      offset += size;
+      continue;
+    }
     if (next === cursor) throw new Error('MDBList geeft geen antwoord');
     cursor = next;
   }
@@ -115,6 +130,9 @@ async function fetchList(apiKey: string): Promise<Map<string, TMDBItem>> {
   }
   return out;
 }
+
+/** Wanneer er op MDBList voor het laatst iets is veranderd. Lukt dat niet, dan lopen we gewoon alles na. */
+const activity = (apiKey: string) => call(apiKey, '/sync/last_activities').then((r) => JSON.stringify(r.json)).catch(() => undefined);
 
 async function send(apiKey: string, action: 'add' | 'remove', keys: string[]) {
   for (let i = 0; i < keys.length; i += 200) {
@@ -203,6 +221,19 @@ async function sendSeen(apiKey: string, keys: string[], when: (key: string) => n
   }
 }
 
+/**
+ * MDBList geeft Engelse titels, je playlist vaak Nederlandse. Titels die we niet herkennen zoeken we daarom op hun nummer op,
+ * met de titel in jouw taal erbij. Per keer een aantal; de rest volgt de keer erna.
+ */
+const translated = new Map<string, TMDBItem>();
+const TRANSLATE_PER_RUN = 60;
+async function translate(items: [string, TMDBItem][]) {
+  const list = items.filter(([k]) => !translated.has(k)).slice(0, TRANSLATE_PER_RUN);
+  for (let i = 0; i < list.length; i += 6) {
+    await Promise.all(list.slice(i, i + 6).map(async ([k, item]) => { const found = await TMDB.resolve(item.id, '', undefined, item.mediaType).catch(() => undefined); if (found) translated.set(k, found); }));
+  }
+}
+
 let ids: Record<string, number> | undefined;
 /** TMDB-nummer van een titel uit je playlist; zonder nummer alleen als de naam precies klopt. */
 async function tmdbNumber(x: { id: string; title: string; year?: number; tmdbID?: number }, kind: 'movie' | 'series'): Promise<number | undefined> {
@@ -216,7 +247,7 @@ async function tmdbNumber(x: { id: string; title: string; year?: number; tmdbID?
   return item.id;
 }
 
-/** Draait mee zolang de app open is: bij het opstarten, na elke wijziging van een favoriet en daarna af en toe. */
+/** Draait mee zolang de app open is: bij het opstarten, na elke wijziging, als je terugkomt in de app en verder elke vijf minuten. */
 export function MdbSync() {
   const { mdblistKey, activeProfileID, profiles } = useSettings();
   const library = useLibrary();
@@ -229,8 +260,13 @@ export function MdbSync() {
   const dirty = useRef(false);
   const ready = !!mdblistKey && user.loadedProfile === activeProfileID && library.snapshot.loadedAt > 0;
   const single = profiles.length === 1;
+  /** Laatste stand op MDBList en wanneer alles voor het laatst is nagelopen */
+  const seenActivity = useRef<string>(undefined);
+  const fullAt = useRef(0);
+  const confirming = useRef(false);
 
-  const run = async () => {
+  /** light: favorieten altijd, de rest alleen als er iets veranderd is */
+  const run = async (light = false) => {
     const { mdblistKey: key, activeProfileID: profile, library: lib, user: data } = latest.current;
     if (!key || data.loadedProfile !== profile || !lib.snapshot.loadedAt) return;
     if (running.current) { again.current = true; return; }
@@ -244,8 +280,12 @@ export function MdbSync() {
       // Intussen van profiel gewisseld of ontkoppeld: niets meer doen
       const same = () => latest.current.activeProfileID === profile && latest.current.mdblistKey === key;
       const next: Saved = { ...saved };
-      const movieOf = (item: TMDBItem) => lib.matchMovie(item);
-      const seriesOf = (item: TMDBItem) => lib.matchSeries(item);
+      const movieOf = (item: TMDBItem) => { const other = translated.get(`movie:${item.id}`); return lib.matchMovie(item) ?? (other && lib.matchMovie(other)); };
+      const seriesOf = (item: TMDBItem) => { const other = translated.get(`series:${item.id}`); return lib.matchSeries(item) ?? (other && lib.matchSeries(other)); };
+      const own = (item: TMDBItem) => (item.mediaType === 'movie' ? movieOf(item) : seriesOf(item))?.id;
+      const now = wants.progress || wants.watched ? await activity(key) : undefined;
+      const rest = !light || dirty.current || !now || now !== seenActivity.current || Date.now() - fullAt.current > FULL;
+      let sent = false;
 
       if (wants.on) {
         const local = new Map<string, string>();
@@ -257,12 +297,16 @@ export function MdbSync() {
         }
         const remote = await fetchList(key);
         if (!same()) return;
+        await translate([...remote].filter(([k, item]) => !local.has(k) && !saved.both[k] && !own(item)));
+        if (!same()) return;
+        next.missing = [...remote].filter(([k, item]) => !local.has(k) && !saved.both[k] && !own(item)).map(([, item]) => translated.get(`${item.mediaType}:${item.id}`)?.title ?? item.title).filter(Boolean);
         const plan = planSync({
           local, favorites: data.favorites, remote: new Set(remote.keys()), before: saved.both, sent: saved.sent, dropped: new Set(saved.dropped),
-          find: (k) => { const item = remote.get(k)!; return (item.mediaType === 'movie' ? movieOf(item) : seriesOf(item))?.id; },
+          find: (k) => own(remote.get(k)!),
         });
         if (plan.addRemote.length) await send(key, 'add', plan.addRemote);
         if (plan.removeRemote.length) await send(key, 'remove', plan.removeRemote);
+        sent = plan.addRemote.length > 0 || plan.removeRemote.length > 0;
         if (!same()) return;
         // Nieuw gestuurde titels gelden pas als "staat aan beide kanten" als de lijst van MDBList ze de volgende keer laat zien
         next.both = plan.both;
@@ -272,7 +316,7 @@ export function MdbSync() {
         await save(profile, next);
       }
 
-      if (wants.progress || wants.watched) {
+      if (rest && (wants.progress || wants.watched)) {
         // Bij elke titel waar je aan begonnen bent het nummer zoeken: films op zichzelf, afleveringen via hun serie
         const movies = new Map(lib.movies.map((m) => [m.id, m]));
         const series = new Map(lib.series.map((x) => [x.id, x]));
@@ -322,7 +366,7 @@ export function MdbSync() {
           for (const k of plan.clear) {
             const r = remote.get(k)!;
             // Staat de titel nu niet in je bibliotheek (map verborgen, playlist uit), dan heb je hem niet zelf weggehaald
-            if (!(r.item.mediaType === 'movie' ? movieOf(r.item) : seriesOf(r.item))) { done.add(k); continue; }
+            if (!own(r.item)) { done.add(k); continue; }
             const id = r.playback;
             if (id) await call(key, '/scrobble/clear', {}, { id });
           }
@@ -362,15 +406,18 @@ export function MdbSync() {
       const { on, progress, watched } = await load(profile);
       if (!same()) return;
       await save(profile, { ...next, on, progress, watched, at: Date.now() });
-      dirty.current = false;
-      show({ at: Date.now(), error: undefined });
+      if (rest) { dirty.current = false; seenActivity.current = now; fullAt.current = Date.now(); }
+      show({ at: Date.now(), error: undefined, missing: next.missing });
+      // Net iets doorgegeven: even later nakijken of het er echt staat. Pas dan telt een wijziging op de website weer als nieuw
+      if (sent && !confirming.current) { confirming.current = true; setTimeout(() => runRef.current(true), 12_000); } else confirming.current = false;
     } catch (e) {
+      confirming.current = false;
       const text = e instanceof Error ? e.message : '';
       show({ error: /MDBList|sleutel/.test(text) ? text : 'Geen verbinding met MDBList' });
     } finally {
       running.current = false;
       show({ busy: false });
-      if (again.current) { again.current = false; setTimeout(run, 1500); }
+      if (again.current) { again.current = false; setTimeout(() => runRef.current(), 1500); }
     }
   };
   const runRef = useRef(run);
@@ -379,7 +426,8 @@ export function MdbSync() {
   useEffect(() => { request = () => { runRef.current(); }; return () => { request = () => {}; }; }, []);
   useEffect(() => {
     let alive = true;
-    load(activeProfileID).then((s) => { if (alive) show({ profile: activeProfileID, on: s.on ?? single, progress: s.progress ?? s.on ?? single, watched: s.watched ?? s.on ?? single, at: s.at, error: undefined }); });
+    load(activeProfileID).then((s) => { if (alive) show({ profile: activeProfileID, on: s.on ?? single, progress: s.progress ?? s.on ?? single, watched: s.watched ?? s.on ?? single, at: s.at, missing: s.missing, error: undefined }); });
+    seenActivity.current = undefined; fullAt.current = 0;
     return () => { alive = false; };
   }, [activeProfileID, single, mdblistKey]);
   // Kort wachten, zodat een paar hartjes achter elkaar samen gaan
@@ -396,8 +444,10 @@ export function MdbSync() {
     return () => clearTimeout(t);
   }, [ready, user.progress]);
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active' && (dirty.current || Date.now() - (status.at ?? 0) > EVERY)) runRef.current(); });
-    return () => sub.remove();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active' && (dirty.current || Date.now() - (status.at ?? 0) > RECENT)) runRef.current(true); });
+    // iOS zet de app op de achtergrond stil: dan loopt de klok niet en wordt er bij terugkomst meteen gekeken
+    const timer = setInterval(() => { if (AppState.currentState !== 'background') runRef.current(true); }, EVERY);
+    return () => { sub.remove(); clearInterval(timer); };
   }, []);
   return null;
 }
