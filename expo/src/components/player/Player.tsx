@@ -20,7 +20,7 @@ import { findTrack, trackNames, usePrefs } from '@/lib/prefs';
 import { type Chapter, chapterSegments, episodeSegments, merge, type Segment, segmentAt } from '@/lib/segments';
 import { getSourcePrefs, sortSources } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
-import { episodeDisplayTitle, stash } from '@/lib/utils';
+import { episodeDisplayTitle, metaLine, stash, tmdbYear } from '@/lib/utils';
 import { SubtitleText } from '@/components/SubtitleText';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { AppleSurface } from './AppleSurface';
@@ -34,6 +34,7 @@ import { appleCanOpen, engineAvailable, engineOrder, fileType, preferredEngine }
 import { EpisodePanel } from './EpisodePanel';
 import { type MenuItem, PlayerMenu } from './Menu';
 import { NativeSurface } from './NativeSurface';
+import { type PauseInfo, PauseScreen } from './PauseScreen';
 import { type Skip, SkipPill } from './SkipPill';
 import { StreamInfoSheet } from './StreamInfoSheet';
 import { ENGINE_NAMES, type EngineID, type SurfaceHandle, type TrackState } from './types';
@@ -50,6 +51,8 @@ const NO_TRACKS: TrackState = { audio: [], subtitles: [] };
 
 /** Zo lang (ms) blijft het laadicoon bij live tv weg */
 const LIVE_LOADER_DELAY = 2500;
+/** Na zo lang (ms) pauze verschijnt het pauzescherm bij films en series */
+const PAUSE_SCREEN_DELAY = 10_000;
 
 /** Speler voor films, series en live tv, met eigen bediening boven op Apple, KSPlayer of AetherEngine. */
 export function Player({ request: first }: { request: PlaybackRequest }) {
@@ -377,8 +380,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const segments = useMemo(() => merge(request.seriesID ? chapterSegments(chapters, time.duration) : [], online), [chapters, online, time.duration, request.seriesID]);
   const skipped = useRef<Segment>(undefined);
   /** TMDB-nummer van deze film of serie, voor introtijden en online ondertitels */
+  const findOwn = () => (request.seriesID ? library.snapshot.series.find((s) => s.id === request.seriesID) : library.snapshot.movies.find((m) => m.id === request.itemID));
   const findTMDB = async (): Promise<number | undefined> => {
-    const own = request.seriesID ? library.snapshot.series.find((s) => s.id === request.seriesID) : library.snapshot.movies.find((m) => m.id === request.itemID);
+    const own = findOwn();
     if (own?.tmdbID) return own.tmdbID;
     return (await TMDB.resolve(undefined, own?.title ?? request.title, own?.year, request.seriesID ? 'series' : 'movie'))?.id;
   };
@@ -405,6 +409,35 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     setHint(intro.kind === 'recap' ? 'Samenvatting overgeslagen' : 'Intro overgeslagen');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intro, choices.autoSkipIntro]);
+
+  // MARK: Pauzescherm: een poos op pauze, dan logo en beschrijving
+  const vod = !live && !request.archive;
+  const paused = vod && started && !playing && status === 'ready';
+  const atEnd = time.duration > 0 && time.position > time.duration - 2;
+  const canRest = paused && !casting && !atEnd && !locked && !menu && !panel && !scrubbing;
+  const [resting, setResting] = useState(false);
+  useEffect(() => {
+    // Elke tik begint opnieuw te tellen
+    setResting(false);
+    if (!canRest) return;
+    const t = setTimeout(() => { setResting(true); setVisible(false); }, PAUSE_SCREEN_DELAY);
+    return () => clearTimeout(t);
+  }, [canRest, activity]);
+  const loadPauseInfo = async (): Promise<PauseInfo> => {
+    const own = findOwn();
+    const item = await TMDB.resolve(own?.tmdbID, own?.title ?? request.title, own?.year, request.seriesID ? 'series' : 'movie');
+    const [details, season] = await Promise.all([
+      item ? TMDB.detailsOrUndefined(item) : undefined,
+      item && episode ? TMDB.seasonEpisodes(item.id, episode.season) : [],
+    ]);
+    const meta = season.find((e) => e.number === episode?.number);
+    const about = item?.overview || details?.overview || (own && 'plot' in own ? own.plot : undefined);
+    return {
+      logoURL: details?.logoURL ?? request.logoURL,
+      line: episode ? `S${episode.season}: E${episode.number} · ${meta?.name ?? episodeDisplayTitle(episode.title, episode.number)}` : metaLine(tmdbYear(item) ?? own?.year, details, 'movie'),
+      plot: meta?.overview || episode?.plot || about,
+    };
+  };
 
   // MARK: Taal van geluid en ondertiteling (Instellingen → Speler)
   const chosenTracks = useRef({ audio: false, subtitles: false });
@@ -644,7 +677,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     onMore: (anchor) => { loadSources().catch(() => {}); setMenu({ kind: 'more', anchor }); }, onRotate: rotate,
   };
   const ready = status === 'ready';
-  const skipButton = !locked && !menu && !panel && (!!intro || showNext);
+  const skipButton = !locked && !resting && !menu && !panel && (!!intro || showNext);
   const skipPill: Skip | undefined = !skipButton ? undefined
     : showNext && following ? { id: `next-${episode?.id}`, label: 'Volgende aflevering', from: nextFrom, to: time.duration, onPress: () => pickEpisode(following) }
     : intro ? { id: `${intro.kind}-${intro.start}`, label: intro.kind === 'recap' ? 'Samenvatting overslaan' : 'Intro overslaan', from: intro.start, to: intro.end! - 1, onPress: () => skipSegment(intro) }
@@ -660,12 +693,14 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <StatusBar hidden animated />
       {status !== 'error' && !held ? (casting ? <CastSurface key={surfaceKey} request={request} {...surfaceProps} /> : engine === 'apple' ? <AppleSurface key={surfaceKey} {...surfaceProps} /> : <NativeSurface key={surfaceKey} engine={engine} {...surfaceProps} />) : null}
-      {cue ? (
+      {cue && !resting ? (
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: insets.left + 24, right: insets.right + 24, alignItems: 'center' }, cueStyle.position !== 'middle' && { transform: [{ translateY: cueShift }] }, cueStyle.position === 'middle' ? { top: 0, bottom: 0, justifyContent: 'center' }
           : cueStyle.position === 'top' ? { top: insets.top + 16 + cueStyle.margin } : { bottom: insets.bottom + 24 + cueStyle.margin }]}>
           <SubtitleText text={cue} style={choices.subtitleStyle} />
         </Animated.View>
       ) : null}
+
+      {vod ? <PauseScreen key={`${request.itemID}|${episode?.id}`} show={resting} paused={paused} title={request.title} load={loadPauseInfo} remaining={time.duration - time.position} landscape={landscape} /> : null}
 
       <Pressable style={StyleSheet.absoluteFill} onPress={() => (visible ? setVisible(false) : touch())} accessibilityLabel={visible ? 'Bediening verbergen' : 'Bediening tonen'} />
 

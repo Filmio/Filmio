@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.70.0', date: '2026-12-24', title: "A pause screen for films and series",
+    intro: "Leave a film or episode on pause for a while and you see what you were watching.",
+    added: [
+      { title: "Pause screen", text: "Pause a film or episode and leave the player alone for ten seconds. The picture slowly turns darker, and you see the logo, the description and how much time is left. For a series you see the season, the episode and what that episode is about. Tap the screen to bring the buttons back, or press play and the pause screen is gone at once. It does not appear with live TV or while you are casting to your TV." },
+    ],
+  },
+  {
     version: '1.69.1', date: '2026-12-24', title: "Drag tabs into the bar, and calmer live TV",
     intro: "You can now drag a tab back into the tab bar, Live always opens the way you chose in Settings, and the loading icon stays away when a channel starts quickly.",
     improved: [
