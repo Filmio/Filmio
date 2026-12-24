@@ -79,7 +79,7 @@ export function PicturePage() {
   );
 }
 
-const TOOL_NAMES: Record<ToolID, string> = { subtitles: 'Ondertiteling', audio: 'Geluid', more: 'Meer opties', rotate: 'Volledig scherm' };
+const TOOL_NAMES: Record<ToolID, string> = { episodes: 'Afleveringen', subtitles: 'Ondertiteling', audio: 'Geluid', more: 'Meer opties', rotate: 'Volledig scherm' };
 
 export function ButtonsPage() {
   const { tools } = usePrefs();
@@ -96,7 +96,7 @@ export function ButtonsPage() {
           </View>
           {/* Hetzelfde glas als in de speler zelf */}
           <ButtonGlass style={{ alignSelf: 'flex-end', marginVertical: 18, paddingHorizontal: 4 }}>
-            <DragRow ids={tools} size={54} height={52} onChange={(ids) => setPrefs({ tools: ids as ToolID[] })}
+            <DragRow ids={tools} size={51} height={52} onChange={(ids) => setPrefs({ tools: ids as ToolID[] })}
               render={(id) => <View accessibilityLabel={TOOL_NAMES[id as ToolID]}><ToolIcon id={id as ToolID} /></View>} />
           </ButtonGlass>
           <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)' }}><View style={{ width: '42%', height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.75)' }} /></View>

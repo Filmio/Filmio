@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.83.0', date: '2026-12-24', title: "Move the episodes button too",
+    intro: "You now decide where the button for episodes goes in the player.",
+    added: [
+      { title: "Episodes button in Knoppenvolgorde", text: "Go to Settings → Speler → Knoppenvolgorde. The button Afleveringen is now there as well, so you can drag it to any spot between the other buttons. Before, it was always first and could not be moved. In the player you only see it with a series that has more than one episode. The order you already had stays the same." },
+    ],
+  },
+  {
     version: '1.82.0', date: '2026-12-24', title: "Categories in their standard order",
     intro: "A new profile now starts with the live TV categories in the order of your playlist, and Settings is a bit tidier.",
     added: [

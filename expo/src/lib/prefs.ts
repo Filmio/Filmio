@@ -4,7 +4,7 @@ import { ownChoice } from './cleanNames';
 
 /** Alle keuzes uit Instellingen (Inhoud, Speler, Ondertitels, Uiterlijk en Meldingen). Elk profiel heeft eigen keuzes. */
 export type EngineChoice = 'auto' | 'aether' | 'ksplayer';
-export type ToolID = 'subtitles' | 'audio' | 'more' | 'rotate';
+export type ToolID = 'episodes' | 'subtitles' | 'audio' | 'more' | 'rotate';
 export type TabID = 'index' | 'films' | 'series' | 'live' | 'find';
 
 export interface SubtitleStyle {
@@ -23,7 +23,7 @@ export interface SubtitleStyle {
 export const SUBTITLE_DEFAULT: SubtitleStyle = {
   system: false, font: 'system', size: 30, color: '#FFFFFF', background: 'none', edge: 'shadow', edgeColor: '#000000', position: 'bottom', margin: 0, bold: false, italic: false,
 };
-export const TOOLS_DEFAULT: ToolID[] = ['subtitles', 'audio', 'more', 'rotate'];
+export const TOOLS_DEFAULT: ToolID[] = ['episodes', 'subtitles', 'audio', 'more', 'rotate'];
 export const TABS_DEFAULT: TabID[] = ['films', 'series', 'live'];
 
 export interface Prefs {
@@ -127,6 +127,8 @@ export async function loadPrefs(id: string) {
     for (const k of ['hiddenLabels', 'hiddenFolderLabels'] as const) if (saved[k] && !ownChoice(saved[k])) delete saved[k];
     if (saved.subtitleStyle?.size === 22 && !saved.subtitleNormal30) saved.subtitleStyle.size = SUBTITLE_DEFAULT.size;
     delete saved.subtitleNormal30;
+    // De knop Afleveringen stond eerst altijd vooraan en is nu ook te verplaatsen
+    if (saved.tools && !saved.tools.includes('episodes')) saved.tools = ['episodes', ...saved.tools];
     if (saved.tabs) { saved.tabs = saved.tabs.filter((t) => t !== 'index'); if (!saved.tabs.length) delete saved.tabs; }
     next = { ...DEFAULTS, ...saved, subtitleStyle: { ...SUBTITLE_DEFAULT, ...saved.subtitleStyle } };
   } catch { /* standaard */ }

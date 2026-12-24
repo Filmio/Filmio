@@ -190,6 +190,8 @@ function Tools({ landscape, onEpisodes, onSubtitles, onAudio, onMore, onRotate }
   // Volgorde uit Instellingen → Speler → Knoppenvolgorde
   const order = usePref('tools');
   const buttons: Record<ToolID, ReactNode> = {
+    // Alleen bij een serie
+    episodes: onEpisodes ? <BarButton key="episodes" label="Afleveringen" onPress={onEpisodes}><ToolIcon id="episodes" /></BarButton> : null,
     subtitles: <BarButton key="subtitles" label="Ondertiteling" onPress={onSubtitles}><ToolIcon id="subtitles" /></BarButton>,
     audio: <BarButton key="audio" label="Geluid" onPress={onAudio}><ToolIcon id="audio" /></BarButton>,
     more: <BarButton key="more" label="Meer opties" onPress={onMore}><ToolIcon id="more" /></BarButton>,
@@ -201,7 +203,6 @@ function Tools({ landscape, onEpisodes, onSubtitles, onAudio, onMore, onRotate }
   };
   return (
     <ButtonGlass style={{ flexDirection: 'row', paddingHorizontal: 3 }}>
-      {onEpisodes ? <BarButton label="Afleveringen" onPress={onEpisodes}><ToolIcon id="episodes" /></BarButton> : null}
       {order.map((id) => buttons[id])}
     </ButtonGlass>
   );
