@@ -57,7 +57,7 @@ const uint = (b: Uint8Array, at: number, n: number) => { let v = 0; for (let i =
 // MARK: HDR uit het beeld zelf
 
 /** Veel bestanden zetten HDR niet in hun kop, maar alleen in de instellingen van het HEVC-beeld. Geeft het nummer van de lichtcurve (16 = HDR10, 18 = HLG). */
-export function hevcTransfer(setup: Uint8Array | undefined): number | undefined {
+function hevcTransfer(setup: Uint8Array | undefined): number | undefined {
   if (!setup || setup.length < 23) return undefined;
   let at = 23;
   for (let arrays = setup[22]; arrays > 0 && at + 3 <= setup.length; arrays--) {

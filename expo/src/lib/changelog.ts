@@ -26,6 +26,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.63.0', date: '2026-12-24', title: "New episode list in the player",
+    intro: "Choosing another episode while you watch now works with pictures, in a strip along the bottom of the screen.",
+    added: [
+      { title: "Episodes with pictures", text: "Tap the episodes button in the player to open a strip with a picture, title and length for every episode. The one you are watching has a white border, a bar shows how far you got in others, and a check mark means you have seen it. Swipe to the side for more, and tap an episode to play it right away." },
+      { title: "Switch seasons", text: "If a series has more than one season, tap the season button above the strip to choose another one." },
+    ],
+  },
+  {
     version: '1.62.0', date: '2026-12-24', title: "Skip intros more often, clearer glass and HDR labels",
     intro: "The player got clearer glass buttons, finds more intros to skip and behaves better with subtitles. HDR is now shown where it was missing.",
     added: [

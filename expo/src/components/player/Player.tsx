@@ -638,7 +638,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     : intro ? { id: `${intro.kind}-${intro.start}`, label: intro.kind === 'recap' ? 'Samenvatting overslaan' : 'Intro overslaan', from: intro.start, to: intro.end! - 1, onPress: () => skipSegment(intro) }
     : undefined;
   // Ondertitels schuiven rustig mee als de bediening verschijnt of verdwijnt
-  const controls = visible && !locked;
+  const controls = visible && !locked && panel !== 'episodes';
   const cueShift = useRef(new Animated.Value(0)).current;
   const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 : 0) + (skipButton ? 52 : 0));
   useEffect(() => { Animated.timing(cueShift, { toValue: cueTo, duration: reduceMotion() ? 0 : 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [cueTo, cueShift]);
@@ -665,7 +665,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
               <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>Ontgrendelen</Text>
             </ButtonGlass>
           </Pressable>
-        ) : (
+        ) : panel === 'episodes' ? null : (
           <>
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
             <TopBar onLeave={leave} onLock={() => { setLocked(true); touch(); }} casting={casting} onCast={openCast} />
@@ -703,7 +703,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
         </View>
       ) : null}
       {menu ? <PlayerMenu items={menuItems} anchor={menu.anchor} onClose={() => { setMenu(undefined); touch(); }} /> : null}
-      {panel === 'episodes' ? <EpisodePanel episodes={episodes} currentID={episode?.id ?? request.itemID} watched={watched} onPick={pickEpisode} onClose={() => setPanel(undefined)} /> : null}
+      {panel === 'episodes' ? <EpisodePanel episodes={episodes} currentID={episode?.id ?? request.itemID} watched={watched} progress={progress} now={time} fallback={request.imageURL} tmdb={findTMDB} onPick={pickEpisode} onClose={() => setPanel(undefined)} /> : null}
       {panel === 'info' ? <StreamInfoSheet load={() => surface.current?.info() ?? Promise.resolve({})} quality={quality()} engine={casting ? 'Chromecast' : ENGINE_NAMES[engine]} onClose={() => setPanel(undefined)} /> : null}
       {panel === 'guide' && guideChannel ? (
         <ChannelGuide channel={guideChannel} name={guideChannel.name} now={now} at={aired?.programme.start} onClose={() => setPanel(undefined)}
