@@ -4,6 +4,7 @@ import { type ComponentType, type Ref, useEffect, useImperativeHandle, useRef } 
 import { StyleSheet, type ViewProps } from 'react-native';
 import type { Aspect } from '@/lib/playerSession';
 import { getPrefs, languagePattern } from '@/lib/prefs';
+import type { Chapter } from '@/lib/segments';
 import type { EngineID, PlayerTrack, StreamInfo, SurfaceProps } from './types';
 
 type NativeEngine = Exclude<EngineID, 'apple'>;
@@ -24,7 +25,7 @@ const endTrial = () => { AsyncStorage.removeItem(TRIAL).catch(() => {}); };
 
 interface NativeHandle { command(name: string, value: string): Promise<void>; info(): Promise<StreamInfo> }
 interface NativeEvent {
-  type: 'status' | 'playing' | 'time' | 'tracks' | 'cue' | 'end';
+  type: 'status' | 'playing' | 'time' | 'tracks' | 'cue' | 'chapters' | 'end';
   status?: 'loading' | 'ready' | 'error';
   message?: string;
   playing?: boolean;
@@ -35,6 +36,7 @@ interface NativeEvent {
   audioID?: string;
   subtitleID?: string;
   text?: string;
+  chapters?: Chapter[];
 }
 type NativeViewProps = ViewProps & {
   ref?: Ref<NativeHandle>;
@@ -74,6 +76,7 @@ export function NativeSurface({ engine, ref, url, title, subtitle, live, startAt
       else if (e.type === 'time') on.onTime?.(e.position ?? 0, e.duration ?? 0);
       else if (e.type === 'tracks') on.onTracks?.({ audio: e.audio ?? [], subtitles: e.subtitles ?? [], audioID: e.audioID || undefined, subtitleID: e.subtitleID || undefined });
       else if (e.type === 'cue') on.onCue?.(e.text ?? '');
+      else if (e.type === 'chapters') on.onChapters?.(e.chapters ?? []);
       else if (e.type === 'end') on.onEnd?.();
     }} />
   );

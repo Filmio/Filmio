@@ -111,7 +111,10 @@ export function techFromName(raw: string): StreamTech {
   else if (/\b1080P?\b|FHD/.test(n)) t.resolution = '1080p';
   else if (/\b720P?\b/.test(n)) t.resolution = '720p';
   if (/\b(DV|DOLBY ?VISION)\b/.test(n)) t.hdr = 'Dolby Vision';
-  else if (/\bHDR10\+?\b|\bHDR\b/.test(n)) t.hdr = 'HDR';
+  else if (/\bHDR ?10 ?(\+|P(LUS)?\b)/.test(n)) t.hdr = 'HDR10+';
+  else if (/\bHDR ?10\b/.test(n)) t.hdr = 'HDR10';
+  else if (/\bHDR\b/.test(n)) t.hdr = 'HDR';
+  else if (/\bHLG\b/.test(n)) t.hdr = 'HLG';
   if (/\bATMOS\b/.test(n)) t.audio = 'Dolby Atmos';
   else if (/\b(DDP|DD\+|EAC3|E-AC-3)\b/.test(n)) t.audio = 'Dolby Digital+';
   else if (/\b(DD5\.?1|AC3|DOLBY DIGITAL)\b/.test(n)) t.audio = 'Dolby Digital';

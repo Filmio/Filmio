@@ -226,6 +226,9 @@ async function mdblistRatings(tmdbID: number, kind: 'movie' | 'series'): Promise
   }
 }
 
+/** IMDb-nummer van een serie */
+export const seriesIMDb = async (tmdbID: number) => J.str((await get(`/tv/${tmdbID}/external_ids`)).imdb_id);
+
 /** IMDb- en Rotten Tomatoes-score via OMDb (op basis van het IMDb-id uit TMDB). */
 async function omdbRatings(tmdbID: number, kind: 'movie' | 'series'): Promise<Ratings | undefined> {
   if (!OMDB_KEY) return undefined;

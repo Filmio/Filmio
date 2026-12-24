@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ReactNode } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
@@ -7,6 +8,7 @@ import { DragRow } from '@/components/DragRow';
 import { ToolIcon } from '@/components/player/icons';
 import { engineAvailable } from '@/components/player/engines';
 import { openSettingsPage, PickerRow, SettingsCard, SettingsRow, StepperRow, SwitchRow } from '@/components/settingsUI';
+import { ButtonGlass } from '@/components/ui';
 import { FONTS, SubtitleText } from '@/components/SubtitleText';
 import { type EngineChoice, languageName, LANGUAGES, META_LANGUAGES, type Prefs, setPrefs, setSubtitleStyle, SUBTITLE_DEFAULT, TOOLS_DEFAULT, type ToolID, usePrefs } from '@/lib/prefs';
 import { setPlayerPrefs, usePlayerPrefs } from '@/lib/playerSession';
@@ -82,25 +84,36 @@ export function PicturePage() {
 
 const TOOL_NAMES: Record<ToolID, string> = { subtitles: 'Ondertiteling', audio: 'Geluid', more: 'Meer opties', rotate: 'Volledig scherm' };
 
+/** Een stukje film als achtergrond, zodat je ziet hoe het beeld door de knoppen schijnt. */
+function PlayerScene({ children }: { children: ReactNode }) {
+  const hill = (left: number, bottom: number, size: number, color: string) => <View style={{ position: 'absolute', left, bottom, width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />;
+  return (
+    <LinearGradient colors={['#3a4f8f', '#c86b52', '#f0a35a']} locations={[0, 0.62, 1]} style={{ borderRadius: 30, overflow: 'hidden', padding: 20 }}>
+      {hill(228, 74, 62, '#ffe2ae')}
+      {hill(-70, -190, 300, '#5a2f4d')}
+      {hill(130, -205, 330, '#3b2342')}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.28)' }]} />
+      {children}
+    </LinearGradient>
+  );
+}
+
 export function ButtonsPage() {
   const { tools } = usePrefs();
   return (
     <>
       <View style={{ gap: 10 }}>
-        <View style={{ borderRadius: 30, padding: 20, backgroundColor: 'rgba(0,0,0,0.35)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.1)' }}>
-          <View style={{ flexDirection: 'row', gap: 14 }}>
-            <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)' }} />
-            <View style={{ gap: 11, justifyContent: 'center' }}>
-              <View style={{ width: 150, height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.28)' }} />
-              <View style={{ width: 215, height: 9, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.14)' }} />
-            </View>
+        <PlayerScene>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 64, marginBottom: 16 }}>
+            <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 18, fontWeight: '700' }}>Titel</Text>
+            {/* Hetzelfde glas als in de speler zelf */}
+            <ButtonGlass style={{ paddingHorizontal: 3 }}>
+              <DragRow ids={tools} size={48} height={47} onChange={(ids) => setPrefs({ tools: ids as ToolID[] })}
+                render={(id) => <View accessibilityLabel={TOOL_NAMES[id as ToolID]}><ToolIcon id={id as ToolID} /></View>} />
+            </ButtonGlass>
           </View>
-          <View style={{ alignSelf: 'flex-end', marginVertical: 18, borderRadius: 27, backgroundColor: 'rgba(255,255,255,0.13)', paddingHorizontal: 4 }}>
-            <DragRow ids={tools} size={54} height={52} onChange={(ids) => setPrefs({ tools: ids as ToolID[] })}
-              render={(id) => <View accessibilityLabel={TOOL_NAMES[id as ToolID]}><ToolIcon id={id as ToolID} /></View>} />
-          </View>
-          <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)' }}><View style={{ width: '42%', height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.75)' }} /></View>
-        </View>
+          <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)' }}><View style={{ width: '42%', height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.85)' }} /></View>
+        </PlayerScene>
         <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14, paddingHorizontal: 20 }}>Sleep een knop naar links of rechts om hem te verplaatsen</Text>
       </View>
       <CenterButton label="Standaard herstellen" onPress={() => setPrefs({ tools: TOOLS_DEFAULT })} />

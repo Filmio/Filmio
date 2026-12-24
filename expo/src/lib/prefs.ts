@@ -167,11 +167,22 @@ export const languageName = (code: string) => LANGUAGES.find((l) => l.code === c
 export const languagePattern = (code: string) => LANGUAGES.find((l) => l.code === code)?.test.source ?? '';
 const isForced = (label: string) => /forced|geforceerd/i.test(label);
 
-/** Eerste spoor in deze taal; geforceerde ondertitels (alleen voor anderstalige stukjes) tellen apart. */
+const REGIONAL: Record<string, RegExp> = {
+  nl: /vlaams|flemish|vlaanderen|belgi|\bnl[-_ ]?be\b|\(\s*be\s*\)|\bvls\b/i,
+  pt: /bra[sz]il|\bpt[-_ ]?br\b/i,
+  es: /latin|m[eé]xic|\bes[-_ ]?(419|mx)\b/i,
+  fr: /canad|qu[eé]b|\bfr[-_ ]?ca\b/i,
+};
+const EXTRA = /\b(sdh|cc|hi)\b|slechthorend|hearing|commenta/i;
+
+/** Beste spoor in deze taal; geforceerde ondertitels (alleen voor anderstalige stukjes) tellen apart. */
 export function findTrack<T extends { label: string; language?: string }>(tracks: T[], code: string, forced = false): T | undefined {
   const test = LANGUAGES.find((l) => l.code === code)?.test;
   if (!test) return undefined;
-  return tracks.find((t) => isForced(t.label) === forced && ((t.language && test.test(t.language)) || test.test(t.label)));
+  const same = tracks.filter((t) => isForced(t.label) === forced && ((t.language && test.test(t.language)) || test.test(t.label)));
+  // Liefst de gewone versie: Vlaams, Braziliaans enz. of met beschrijving van geluiden alleen als er niets anders is
+  const odd = (t: T) => (REGIONAL[code]?.test(`${t.language ?? ''} ${t.label}`) ? 2 : 0) + (EXTRA.test(t.label) ? 1 : 0);
+  return same.reduce<T | undefined>((best, t) => (!best || odd(t) < odd(best) ? t : best), undefined);
 }
 
 /**

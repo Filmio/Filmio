@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import type { Chapter } from '@/lib/segments';
 import type { Aspect, PlayerPrefs } from '@/lib/playerSession';
 
 /** De spelers waar Watchtivo mee kan afspelen. KSPlayer en AetherEngine zitten alleen in de eigen app. */
@@ -46,6 +47,8 @@ interface SurfaceEvents {
   onTracks?(tracks: TrackState): void;
   /** Ondertitelregel die de app zelf moet tekenen (Apple tekent ze zelf) */
   onCue?(text: string): void;
+  /** Hoofdstukken uit het bestand */
+  onChapters?(chapters: Chapter[]): void;
   onEnd?(): void;
 }
 

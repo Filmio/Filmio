@@ -135,7 +135,7 @@ export function PrivacyPage() {
       <SettingsCard title="Andere diensten">
         <Block title="Je playlist en tv-gids" text="Je aanbieder krijgt je inloggegevens en ziet wat je opent, net als in elke andere app." />
         <Block title="Film- en serie-info" text="TMDB, OMDb en MDBList krijgen de titel of het nummer van een film of serie, om posters, beschrijvingen en scores te geven." />
-        <Block title="Intro overslaan" text="TheIntroDB krijgt het nummer van de aflevering die je kijkt." />
+        <Block title="Intro overslaan" text="TheIntroDB en IntroDB krijgen het nummer van de aflevering die je kijkt." />
         <Block title="MDBList koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, kijkvoortgang en bekeken titels ook naar je eigen MDBList-account." />
         <Block title="Updates en trailers" text="Expo levert updates in Expo Go. GitHub wordt gevraagd naar de nieuwste versie als je zelf controleert. Trailers komen van YouTube." last />
       </SettingsCard>
@@ -151,7 +151,8 @@ export function SourcesPage() {
         {link('TMDB', 'Films en series', 'https://www.themoviedb.org')}
         {link('OMDb', 'Scores', 'https://www.omdbapi.com')}
         {link('MDBList', 'Scores en lijsten', 'https://mdblist.com')}
-        {link('TheIntroDB', "Intro's", 'https://theintrodb.org', true)}
+        {link('TheIntroDB', "Intro's", 'https://theintrodb.org')}
+        {link('IntroDB', "Intro's", 'https://introdb.app', true)}
       </SettingsCard>
     </>
   );

@@ -7,7 +7,7 @@ import { PanResponder, Platform, Pressable, StyleSheet, View } from 'react-nativ
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChannelLogo, clock, elapsed } from '@/components/live/parts';
-import { Glass, type MenuAnchor } from '@/components/ui';
+import { ButtonGlass, type MenuAnchor } from '@/components/ui';
 import { type ToolID, usePref } from '@/lib/prefs';
 import { nowAndNext } from '@/lib/epg';
 import type { Programme } from '@/lib/types';
@@ -46,7 +46,7 @@ function BarButton({ label, onPress, children }: { label: string; onPress(anchor
 function RoundButton({ size, label, onPress, children }: { size: number; label: string; onPress(): void; children: ReactNode }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label}>
-      <Glass style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>{children}</Glass>
+      <ButtonGlass style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>{children}</ButtonGlass>
     </Pressable>
   );
 }
@@ -126,13 +126,13 @@ export function TopBar({ casting, onLeave, onLock, onCast }: { casting: boolean;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 8, left: insets.left + SIDE, right: insets.right + SIDE, flexDirection: 'row', alignItems: 'center' }}>
       <RoundButton size={47} label="Sluiten" onPress={onLeave}><Ionicons name="close" size={26} color="#fff" /></RoundButton>
-      <Glass style={{ flexDirection: 'row', marginLeft: 14, paddingHorizontal: 3 }}>
+      <ButtonGlass style={{ flexDirection: 'row', marginLeft: 14, paddingHorizontal: 3 }}>
         <BarButton label="Bediening vergrendelen" onPress={onLock}><Ionicons name="lock-open-outline" size={22} color="#fff" /></BarButton>
         <BarButton label="Chromecast" onPress={onCast}>{casting ? <MaterialCommunityIcons name="cast-connected" size={23} color="#7FB2FF" /> : icon('cast', 23)}</BarButton>
         {Platform.OS === 'ios'
           ? <View style={{ width: 44, height: 47, alignItems: 'center', justifyContent: 'center' }}><VideoAirPlayButton tint="#fff" activeTint="#7FB2FF" style={{ width: 34, height: 34 }} /></View>
           : <BarButton label="AirPlay" onPress={() => {}}>{icon('cast-variant', 22)}</BarButton>}
-      </Glass>
+      </ButtonGlass>
       <View style={{ flex: 1 }} />
       <Clock />
     </View>
@@ -198,10 +198,10 @@ function Tools({ landscape, onEpisodes, onSubtitles, onAudio, onMore, onRotate }
     ),
   };
   return (
-    <Glass style={{ flexDirection: 'row', paddingHorizontal: 3 }}>
+    <ButtonGlass style={{ flexDirection: 'row', paddingHorizontal: 3 }}>
       {onEpisodes ? <BarButton label="Afleveringen" onPress={onEpisodes}><ToolIcon id="episodes" /></BarButton> : null}
       {order.map((id) => buttons[id])}
-    </Glass>
+    </ButtonGlass>
   );
 }
 

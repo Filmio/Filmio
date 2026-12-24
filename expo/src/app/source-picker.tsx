@@ -106,7 +106,10 @@ const titleOf = (req: SourceRequest, o: SourceOption) => (o.episode ? `${req.tit
 
 /** Alles wat we van een bron weten: uit de naam, aangevuld met wat de server en het bestand zelf vertellen. */
 function details(option: SourceOption) {
-  const t: StreamTech = { ...clean(techFromName(option.rawName)), ...clean(option.tech) };
+  const named = techFromName(option.rawName);
+  const t: StreamTech = { ...clean(named), ...clean(option.tech) };
+  // HDR10+ en Dolby Vision staan soms alleen in de naam: het bestand zelf noemt dan alleen de basis, HDR10
+  if (t.hdr === 'HDR10' && (named.hdr === 'HDR10+' || named.hdr === 'Dolby Vision')) t.hdr = named.hdr;
   return { t, size: formatSize(t.sizeBytes) };
 }
 

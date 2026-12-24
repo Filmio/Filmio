@@ -3,7 +3,7 @@ import { fetch } from 'expo/fetch';
 import { parseMedia } from './probeParse';
 import type { StreamTech } from './types';
 
-const KEY = 'watchtivo.probed.v2';
+const KEY = 'watchtivo.probed.v3';
 const CHUNK = 65_536;
 let known: Record<string, StreamTech> = {};
 const loaded = AsyncStorage.getItem(KEY).then((raw) => { if (raw) known = { ...JSON.parse(raw), ...known }; }).catch(() => {});

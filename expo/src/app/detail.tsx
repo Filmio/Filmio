@@ -301,7 +301,8 @@ export default function DetailScreen() {
         episode: `S${e.season}: E${e.number}`,
         detail: library.categoryName(v.categoryID) ?? e.container?.toUpperCase(),
         tech: e.tech,
-        play: () => playEpisode(e),
+        // Voortgang en vinkjes horen bij de aflevering, welke versie je ook kiest
+        play: () => playEpisode({ ...ep, streamURL: e.streamURL }),
       }] : [];
     });
     const p = userData.progress[ep.id];

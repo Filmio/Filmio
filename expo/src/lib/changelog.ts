@@ -26,6 +26,26 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.62.0', date: '2026-12-24', title: "Skip intros more often, clearer glass and HDR labels",
+    intro: "The player got clearer glass buttons, finds more intros to skip and behaves better with subtitles. HDR is now shown where it was missing.",
+    added: [
+      { title: "More intros to skip", text: "The Skip intro button now looks in three places: the chapters inside the video itself and two public databases kept up to date by viewers. Not every episode is known there, so the button can still be missing for very new or lesser-known series. You can turn it on or off in Settings → Player." },
+      { title: "Pick an episode and it plays the right version", text: "Tap an episode in the player's episode list and it starts right away, in the version that comes first according to your own setting: Settings → Player → sorting of sources. Before, it always used the first version it found." },
+    ],
+    improved: [
+      { title: "Clearer glass buttons in the player", text: "The buttons in the player are now clear glass, so you see more of the picture through them." },
+      { title: "A real preview when you move the buttons", text: "Settings → Player → Button order now shows the same glass buttons on top of a picture, exactly as they look in the player." },
+      { title: "Subtitles move smoothly", text: "When you tap the screen, subtitles now slide up to make room for the buttons and slide back down when the buttons disappear. Before, they jumped." },
+      { title: "Stuck films and episodes", text: "If a film or episode does not start or stops responding, the app now tries the other player by itself after a while, or tells you what is wrong. Before, it could keep loading forever." },
+    ],
+    fixed: [
+      { title: "Loading ring stayed on screen", text: "The loading ring could keep spinning while the film or episode was already playing. This also kept the Skip intro button hidden. The ring now disappears as soon as the picture is moving." },
+      { title: "HDR was not shown", text: "In Choose source, HDR10, HLG and Dolby Vision were often missing, or the label said SDR. Many providers leave this information empty, and the app read that as SDR. It now looks at the video itself, and shows nothing when it really is not known." },
+      { title: "Flemish instead of Dutch subtitles", text: "With Dutch as your subtitle language, the app could pick Flemish when both were available. It now picks regular Dutch, and only uses Flemish if there is nothing else. The same goes for Brazilian Portuguese, Latin American Spanish and Canadian French." },
+      { title: "Progress with another version", text: "If you started an episode in another version from the info page, your progress and the check mark could be missing in the list. They now always belong to the episode, whichever version you choose." },
+    ],
+  },
+  {
     version: '1.61.0', date: '2026-12-24', title: "Smoother menus and a search that is ready",
     intro: "New menus on the info page, a search page that is ready when you open it, and a TV guide that always starts at the current time.",
     added: [

@@ -18,7 +18,8 @@ export function resolutionName(width: number, height: number): string | undefine
   if (width >= 1200 || height >= 700) return '720p';
   return `${height}p`;
 }
-const hdrName = (transfer?: number) => (transfer === 16 ? 'HDR10' : transfer === 18 ? 'HLG' : transfer ? 'SDR' : undefined);
+/** 2 = niet ingevuld: dat zegt niets, dus dan ook geen SDR */
+const hdrName = (transfer?: number) => (transfer === 16 ? 'HDR10' : transfer === 18 ? 'HLG' : transfer && transfer !== 2 ? 'SDR' : undefined);
 
 export async function parseMedia(read: ReadAt): Promise<StreamTech | undefined> {
   const head = await read(0, 64);
@@ -52,6 +53,93 @@ const roundFps = (n: number) => [24, 25, 30, 48, 50, 60, 100, 120].find((x) => M
 
 const text = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
 const uint = (b: Uint8Array, at: number, n: number) => { let v = 0; for (let i = 0; i < n; i++) v = v * 256 + (b[at + i] ?? 0); return v; };
+
+// MARK: HDR uit het beeld zelf
+
+/** Veel bestanden zetten HDR niet in hun kop, maar alleen in de instellingen van het HEVC-beeld. Geeft het nummer van de lichtcurve (16 = HDR10, 18 = HLG). */
+export function hevcTransfer(setup: Uint8Array | undefined): number | undefined {
+  if (!setup || setup.length < 23) return undefined;
+  let at = 23;
+  for (let arrays = setup[22]; arrays > 0 && at + 3 <= setup.length; arrays--) {
+    const type = setup[at] & 0x3f;
+    const count = uint(setup, at + 1, 2);
+    at += 3;
+    for (let i = 0; i < count && at + 2 <= setup.length; i++) {
+      const size = uint(setup, at, 2);
+      if (type === 33) { try { return spsTransfer(setup.subarray(at + 2, at + 2 + size)); } catch { return undefined; } }
+      at += 2 + size;
+    }
+  }
+  return undefined;
+}
+
+/** Leest de beeldinstellingen (SPS) bit voor bit tot aan de kleurgegevens; alles ervoor moet mee om daar te komen. */
+function spsTransfer(nal: Uint8Array): number | undefined {
+  const b: number[] = [];
+  for (let i = 2, zeros = 0; i < nal.length; i++) {
+    if (zeros >= 2 && nal[i] === 3) { zeros = 0; continue; }
+    zeros = nal[i] === 0 ? zeros + 1 : 0;
+    b.push(nal[i]);
+  }
+  let at = 0;
+  const u = (n: number) => {
+    let v = 0;
+    for (; n > 0; n--, at++) {
+      if (at >> 3 >= b.length) throw new Error('te kort');
+      v = v * 2 + ((b[at >> 3] >> (7 - (at & 7))) & 1);
+    }
+    return v;
+  };
+  const ue = () => { let n = 0; while (!u(1)) if (++n > 32) throw new Error('fout'); return 2 ** n - 1 + u(n); };
+  const ues = (n: number) => { for (; n > 0; n--) ue(); };
+
+  u(4);
+  const layers = u(3);
+  u(1); u(96);
+  const sub = Array.from({ length: layers }, () => [u(1), u(1)]);
+  if (layers) u(2 * (8 - layers));
+  for (const [profile, level] of sub) { if (profile) u(88); if (level) u(8); }
+  ue();
+  if (ue() === 3) u(1);
+  ues(2);
+  if (u(1)) ues(4);
+  ues(2);
+  const pocBits = ue() + 4;
+  ues(3 * (u(1) ? layers + 1 : 1));
+  ues(6);
+  if (u(1) && u(1)) {
+    for (let size = 0; size < 4; size++) for (let m = 0; m < 6; m += size === 3 ? 3 : 1) {
+      if (!u(1)) ue();
+      else ues(Math.min(64, 1 << (4 + (size << 1))) + (size > 1 ? 1 : 0));
+    }
+  }
+  u(2);
+  if (u(1)) { u(8); ues(2); u(1); }
+  const sets = ue();
+  if (sets > 64) return undefined;
+  for (let i = 0, deltas = 0; i < sets; i++) {
+    if (i && u(1)) {
+      u(1); ue();
+      let next = 0;
+      for (let j = 0; j <= deltas; j++) if (u(1) || u(1)) next++;
+      deltas = next;
+    } else {
+      deltas = ue() + ue();
+      if (deltas > 32) return undefined;
+      for (let j = 0; j < deltas; j++) { ue(); u(1); }
+    }
+  }
+  if (u(1)) for (let n = ue(); n > 0; n--) u(pocBits + 1);
+  u(2);
+  if (!u(1)) return undefined;
+  if (u(1) && u(8) === 255) u(32);
+  if (u(1)) u(1);
+  if (!u(1)) return undefined;
+  u(4);
+  if (!u(1)) return undefined;
+  u(8);
+  return u(8);
+}
 
 // MARK: mkv en webm
 
@@ -114,11 +202,12 @@ function mkvTracks(b: Uint8Array): StreamTech {
   const str = (e: { start: number; size: number }) => text(b, e.start, e.size).replace(/\0+$/, '');
   for (const entry of children(b, 0, b.length)) {
     if (entry.id !== 0xae) continue;
-    let type = 0; let codec = ''; let name = ''; let width = 0; let height = 0; let channels = 0; let transfer: number | undefined; let dolby = false; let language = ''; let frame = 0;
+    let type = 0; let codec = ''; let name = ''; let width = 0; let height = 0; let channels = 0; let transfer: number | undefined; let dolby = false; let language = ''; let frame = 0; let setup: Uint8Array | undefined;
     for (const e of children(b, entry.start, Math.min(b.length, entry.start + entry.size))) {
       const end = e.start + e.size;
       if (e.id === 0x83) type = uint(b, e.start, e.size);
       else if (e.id === 0x86) codec = str(e);
+      else if (e.id === 0x63a2) setup = b.subarray(e.start, end);
       else if (e.id === 0x536e) name = str(e);
       else if (e.id === 0x22b59d || (e.id === 0x22b59c && !language)) language = str(e);
       else if (e.id === 0x23e383) frame = uint(b, e.start, e.size);
@@ -133,7 +222,7 @@ function mkvTracks(b: Uint8Array): StreamTech {
     }
     if (type === 1 && !t.resolution && !/MJPEG|PNG/i.test(codec)) {
       t.resolution = resolutionName(width, height);
-      t.hdr = dolby ? 'Dolby Vision' : hdrName(transfer) ?? (/AVC|MPEG4|MPEG2/i.test(codec) ? 'SDR' : undefined);
+      t.hdr = dolby ? 'Dolby Vision' : hdrName(transfer) ?? (/HEVC/.test(codec) ? hdrName(hevcTransfer(setup)) : undefined) ?? (/AVC|MPEG4\/ISO\/(SP|ASP|AP)|MPEG2/i.test(codec) ? 'SDR' : undefined);
       t.videoCodec = /HEVC/.test(codec) ? 'HEVC' : /AVC/.test(codec) ? 'H.264' : /AV1/.test(codec) ? 'AV1' : /VP9/.test(codec) ? 'VP9' : undefined;
       if (frame) t.fps = roundFps(1e9 / frame);
     } else if (type === 17) addLanguage(t, 'subtitles', language);
@@ -203,15 +292,17 @@ async function parseMP4(read: ReadAt): Promise<StreamTech | undefined> {
       const size = Math.min(uint(b, 0, 4), b.length);
       let transfer: number | undefined;
       let dolby = /^dv/.test(codec);
+      let setup: Uint8Array | undefined;
       for (let p = 86; p + 8 <= size;) {
         const n = uint(b, p, 4);
         const type = text(b, p + 4, 4);
         if (n < 8) break;
         if (type === 'colr' && text(b, p + 8, 4).startsWith('ncl')) transfer = uint(b, p + 14, 2);
+        if (type === 'hvcC') setup = b.subarray(p + 8, p + n);
         if (type === 'dvcC' || type === 'dvvC') dolby = true;
         p += n;
       }
-      t.hdr = dolby ? 'Dolby Vision' : hdrName(transfer) ?? (/^avc|^mp4v/.test(codec) ? 'SDR' : undefined);
+      t.hdr = dolby ? 'Dolby Vision' : hdrName(transfer) ?? hdrName(hevcTransfer(setup)) ?? (/^avc|^mp4v/.test(codec) ? 'SDR' : undefined);
       t.videoCodec = /^(hvc|hev|dvh)/.test(codec) ? 'HEVC' : /^avc/.test(codec) ? 'H.264' : codec === 'av01' ? 'AV1' : undefined;
       const stts = await find(read, stbl.start, stbl.end, 'stts');
       const step = stts && uint(await read(stts.start, 16), 12, 4);

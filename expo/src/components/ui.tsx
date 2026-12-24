@@ -55,6 +55,21 @@ export function Glass({ children, style, radius = 999, clear }: { children: Reac
   );
 }
 
+/** Knoppen in de speler: helder glas, zodat het beeld erdoorheen schijnt. Ook in het voorbeeld bij Knoppenvolgorde. */
+export function ButtonGlass({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  if (liquidGlass && glassModule) {
+    const { GlassView } = glassModule;
+    return <GlassView glassEffectStyle="clear" isInteractive colorScheme="dark" tintColor="rgba(255,255,255,0.06)" style={[{ borderRadius: 999, overflow: 'hidden' }, style]}>{children}</GlassView>;
+  }
+  return (
+    <View style={[{ borderRadius: 999, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.34)' }, style]}>
+      <BlurView intensity={16} tint="default" style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0.12)']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+      {children}
+    </View>
+  );
+}
+
 /** Wazige, getinte achtergrond op basis van de huidige artwork. */
 export function AmbientBackground({ url }: { url?: string }) {
   return (
