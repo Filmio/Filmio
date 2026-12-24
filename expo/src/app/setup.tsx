@@ -66,19 +66,19 @@ export default function SetupScreen() {
   const frame = { step: before + all.indexOf(step) + 1, total: before + all.length, from, onBack: at > 0 ? () => go(at - 1) : first ? undefined : null };
 
   if (step === 'audio') return (
-    <SetupStep key={step} {...frame} title="In welke taal wil je kijken?" button="Volgende" onSkip={() => go(at + 1)} onNext={() => { setPrefs({ audioLang: audio }); go(at + 1); }}>
+    <SetupStep key={step} {...frame} title="Kies je audiotaal" button="Volgende" onSkip={() => go(at + 1)} onNext={() => { setPrefs({ audioLang: audio }); go(at + 1); }}>
       <LanguageList phone={phone} value={audio} none="Originele taal" onChange={setAudio} />
     </SetupStep>
   );
   if (step === 'subtitles') return (
-    <SetupStep key={step} {...frame} title="Wil je ondertiteling?" button="Volgende" onSkip={() => go(at + 1)}
+    <SetupStep key={step} {...frame} title="Kies je ondertiteltaal" button="Volgende" onSkip={() => go(at + 1)}
       onNext={() => { setPrefs(subs ? { subtitleLang: subs, subtitles: when } : { subtitleLang: '', subtitles: 'off' }); go(at + 1); }}>
       <LanguageList phone={phone} value={subs} none="Geen ondertiteling" onChange={setSubs} />
       {subs ? <Segments label="Tonen bij" value={when} onChange={setWhen} options={[{ value: 'vod', label: 'Films en series' }, { value: 'live', label: 'Live tv' }, { value: 'always', label: 'Altijd' }]} /> : null}
     </SetupStep>
   );
   if (step === 'style') return (
-    <SetupStep key={step} {...frame} title="Hoe lees je het fijnst?" button="Volgende" onSkip={() => go(at + 1)} onNext={() => go(at + 1)}>
+    <SetupStep key={step} {...frame} title="Kies je ondertitelstijl" button="Volgende" onSkip={() => go(at + 1)} onNext={() => go(at + 1)}>
       <Sample text={SAMPLE[subs] ?? SAMPLE.nl} style={prefs.subtitleStyle} />
       <Segments label="Grootte" value={String(prefs.subtitleStyle.size)} options={SIZES} onChange={(size) => setSubtitleStyle({ size: Number(size), system: false })} />
       <Segments label="Stijl" value={lookOf(prefs.subtitleStyle)} onChange={(look) => setSubtitleStyle({ ...LOOKS[look], system: false })}

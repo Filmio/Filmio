@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.74.1', date: '2026-12-24', title: "Clearer questions about audio and subtitles",
+    intro: "The questions you get with a new profile now say exactly what you are choosing.",
+    improved: [
+      { title: "Audio and subtitles named clearly", text: "When you open the app for the first time or add a profile, the titles are now Kies je audiotaal (the language you hear), Kies je ondertiteltaal (the language you read) and Kies je ondertitelstijl (the size and look of the subtitles). Before, the first question only asked in which language you wanted to watch, so it was not clear that it was about the audio." },
+    ],
+  },
+  {
     version: '1.74.0', date: '2026-12-24', title: "A better start",
     intro: "Opening Watchtivo for the first time now takes you through a few short questions, so everything is set the way you like it before you start watching.",
     added: [
