@@ -162,8 +162,7 @@ async function sendSeen(link: string, keys: string[], when: (key: string) => num
 
 /** Titel die de speler nu live doorgeeft */
 let now: string | undefined;
-export const setNowWatching = (key: string | undefined) => { now = key; };
-export const nowWatching = () => now;
+export const traktNow = { get: () => now, set: (key: string | undefined) => { now = key; } };
 
 export const traktService: SyncService = {
   name: 'Trakt',

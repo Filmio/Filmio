@@ -31,7 +31,7 @@ import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
 import { ChannelGuide } from './ChannelGuide';
-import { ArchiveBottom, CenterButtons, LiveBottom, type ToolProps, TopBar, VodBottom } from './Controls';
+import { ArchiveBottom, CenterButtons, EPISODE_LINE, LiveBottom, type ToolProps, TopBar, VodBottom } from './Controls';
 import { appleCanOpen, engineAvailable, engineOrder, fileType, preferredEngine } from './engines';
 import { EpisodePanel } from './EpisodePanel';
 import { type MenuItem, PlayerMenu } from './Menu';
@@ -443,7 +443,24 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     };
   };
 
-  // MARK: Trakt: doorgeven wat je kijkt, terwijl je kijkt
+  /** Logo van de serie, onder in beeld */
+  const [foundLogo, setFoundLogo] = useState<{ series: string; url?: string }>();
+  useEffect(() => {
+    const series = request.seriesID;
+    if (!series || request.logoURL || !library.snapshot.loadedAt) return;
+    let alive = true;
+    (async () => {
+      const own = findOwn();
+      const item = await TMDB.resolve(own?.tmdbID, own?.title ?? request.title, own?.year, 'series');
+      const url = item && (await TMDB.detailsOrUndefined(item))?.logoURL;
+      if (alive) setFoundLogo({ series, url });
+    })().catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request.seriesID, request.logoURL, library.snapshot.loadedAt]);
+  const seriesLogo = request.seriesID ? request.logoURL ?? (foundLogo?.series === request.seriesID ? foundLogo.url : undefined) : undefined;
+
+  // MARK: Trakt en Simkl: doorgeven wat je kijkt, terwijl je kijkt
   useScrobble({
     item: `${request.itemID}|${episode?.id ?? ''}`, active: vod && known && (!request.seriesID || !!episode), playing,
     percent: time.duration > 0 ? (time.position / time.duration) * 100 : 0, finished: (percent) => percent > 93,
@@ -721,8 +738,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     : undefined;
   // Ondertitels schuiven rustig mee als de bediening verschijnt of verdwijnt
   const controls = visible && !locked && panel !== 'episodes';
+  const lifted = vod && subtitle && !landscape ? EPISODE_LINE : 0;
   const cueShift = useRef(new Animated.Value(0)).current;
-  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 : 0) + (skipButton ? 52 : 0));
+  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 + lifted : 0) + (skipButton ? 52 : 0));
   useEffect(() => { Animated.timing(cueShift, { toValue: cueTo, duration: reduceMotion() ? 0 : 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [cueTo, cueShift]);
   const cueStyle = choices.subtitleStyle.system ? { position: 'bottom' as const, margin: 0 } : choices.subtitleStyle;
 
@@ -769,12 +787,12 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
             {live
               ? <LiveBottom name={request.title} logo={request.imageURL} now={now} behind={livePaused || behind > 5 ? behind : undefined} paused={livePaused} programmes={programmes} {...tools} />
               : aired ? <ArchiveBottom name={aired.name} logo={aired.logoURL} programme={aired.programme} programmes={airedGuide} position={time.position} onSeek={seek} onScrub={setScrubbing} {...tools} />
-              : <VodBottom title={request.title} subtitle={subtitle} position={time.position} duration={time.duration} onSeek={seek} onScrub={setScrubbing} {...tools} />}
+              : <VodBottom title={request.title} logo={seriesLogo} subtitle={subtitle} position={time.position} duration={time.duration} onSeek={seek} onScrub={setScrubbing} {...tools} />}
           </>
         )}
       </Animated.View>
 
-      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 : 14)} />
+      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 + lifted : 14)} />
 
       {showLoader && !live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={68} /></View> : null}
       {status === 'error' ? (

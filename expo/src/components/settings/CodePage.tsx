@@ -7,22 +7,36 @@ import { SettingsCard } from '@/components/settingsUI';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
-import { traktSync } from '@/lib/syncs';
-import { type DeviceCode, forgetTrakt, traktCode, traktPoll, useTrakt } from '@/lib/trakt';
+import type { DeviceCode, DeviceLink } from '@/lib/deviceLink';
+import { simklLink } from '@/lib/simkl';
+import { forgetShelf } from '@/lib/simklService';
+import type { ServiceSync } from '@/lib/sync';
+import { simklSync, traktSync } from '@/lib/syncs';
+import { traktLink } from '@/lib/trakt';
 import { useSettings } from '@/state/AppState';
 
-/** Trakt koppelen: een code overnemen op de website van Trakt. Zodra je daar akkoord geeft, gaat deze pagina vanzelf verder. */
-export function TraktPage() {
+interface Service { id: 'trakt' | 'simkl'; name: string; site: string; link: DeviceLink; sync: ServiceSync; /** Wat er na het ontkoppelen nog weg moet */ clean?(link: string): void }
+const TRAKT: Service = { id: 'trakt', name: 'Trakt', site: 'trakt.tv', link: traktLink, sync: traktSync };
+const SIMKL: Service = { id: 'simkl', name: 'Simkl', site: 'simkl.com', link: simklLink, sync: simklSync, clean: forgetShelf };
+export const TraktPage = () => <CodePage service={TRAKT} />;
+export const SimklPage = () => <CodePage service={SIMKL} />;
+
+/** Koppelen met een code op de website van de dienst. Zodra je daar akkoord geeft, gaat deze pagina vanzelf verder. */
+function CodePage({ service }: { service: Service }) {
   const { activeProfileID } = useSettings();
-  const { link, name, ready } = useTrakt(activeProfileID);
+  const { link, name, ready } = service.link.useLink(activeProfileID);
   const [done, setDone] = useState(false);
-  if (done) return <LinkDone service="trakt" name={name} />;
-  if (link) return <LinkedService service="trakt" sync={traktSync} name={name} onUnlink={() => { forgetTrakt(activeProfileID); traktSync.forgetSync(activeProfileID); }} />;
+  const unlink = () => {
+    service.link.forget(activeProfileID).then((old) => { if (old) service.clean?.(old); }).catch(() => {});
+    service.sync.forgetSync(activeProfileID);
+  };
+  if (done) return <LinkDone service={service.id} name={name} />;
+  if (link) return <LinkedService service={service.id} sync={service.sync} name={name} onUnlink={unlink} />;
   if (!ready) return null;
-  return <Connect profile={activeProfileID} onLinked={() => setDone(true)} />;
+  return <Connect service={service} profile={activeProfileID} onLinked={() => setDone(true)} />;
 }
 
-function Connect({ profile, onLinked }: { profile: string; onLinked(): void }) {
+function Connect({ service, profile, onLinked }: { service: Service; profile: string; onLinked(): void }) {
   const [code, setCode] = useState<DeviceCode>();
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
@@ -33,11 +47,11 @@ function Connect({ profile, onLinked }: { profile: string; onLinked(): void }) {
     let alive = true;
     setCode(undefined);
     setError(undefined);
-    traktCode().then((c) => { if (alive) { if (c) setCode(c); else setError('Geen verbinding met Trakt'); } });
+    service.link.getCode().then((c) => { if (alive) { if (c) setCode(c); else setError(`Geen verbinding met ${service.name}`); } });
     return () => { alive = false; };
-  }, [attempt]);
+  }, [attempt, service]);
 
-  // Vragen of de code al is goedgekeurd, in het tempo dat Trakt opgeeft
+  // Vragen of de code al is goedgekeurd, in het tempo dat de dienst opgeeft
   useEffect(() => {
     if (!code) return;
     let alive = true;
@@ -50,7 +64,7 @@ function Connect({ profile, onLinked }: { profile: string; onLinked(): void }) {
       if (busy || !alive) return;
       busy = true;
       last = Date.now();
-      const answer = await traktPoll(profile, code, async () => { await traktSync.startSync(profile); linked.current(); });
+      const answer = await service.link.poll(profile, code, async () => { await service.sync.startSync(profile); linked.current(); });
       busy = false;
       if (answer === 'linked') return;
       if (!alive) return;
@@ -64,11 +78,11 @@ function Connect({ profile, onLinked }: { profile: string; onLinked(): void }) {
     // Terug van de website: niet op de klok wachten
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active' && !busy) plan(); });
     return () => { alive = false; clearTimeout(timer); sub.remove(); };
-  }, [code, profile]);
+  }, [code, profile, service]);
 
   return (
     <FadeIn distance={10} style={{ gap: 18 }}>
-      <SettingsCard><ServiceRow service="trakt" status="Niet gekoppeld" last /></SettingsCard>
+      <SettingsCard><ServiceRow service={service.id} status="Niet gekoppeld" last /></SettingsCard>
       <SettingsCard>
         <View style={{ padding: 18, gap: 18 }}>
           <Step n={1} title="Onthoud deze code" />
@@ -76,9 +90,9 @@ function Connect({ profile, onLinked }: { profile: string; onLinked(): void }) {
             {code ? <Text selectable accessibilityLabel={`Code ${code.code.split('').join(' ')}`} style={{ color: '#fff', fontSize: 34, fontWeight: '800', letterSpacing: 5 }}>{code.code}</Text>
               : error ? <Text style={{ color: '#FF6B5E', fontSize: 16 }}>{error}</Text> : <Loader />}
           </View>
-          <Step n={2} title="Vul hem in op trakt.tv" />
+          <Step n={2} title={`Vul hem in op ${service.site}`} />
           {error ? <BigButton label="Nieuwe code" light onPress={() => setAttempt((n) => n + 1)} />
-            : <BigButton label="Open trakt.tv" icon="open-outline" light disabled={!code} onPress={() => { if (code) Linking.openURL(code.url).catch(() => {}); }} />}
+            : <BigButton label={`Open ${service.site}`} icon="open-outline" light disabled={!code} onPress={() => { if (code) Linking.openURL(code.url).catch(() => {}); }} />}
           {code && !error ? <Text style={{ color: Theme.secondaryText, fontSize: 14.5, textAlign: 'center' }}>Kom daarna terug, dan gaat het vanzelf verder.</Text> : null}
         </View>
       </SettingsCard>

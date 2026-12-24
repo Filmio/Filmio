@@ -26,6 +26,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.84.0', date: '2026-12-24', title: "Connect Simkl",
+    intro: "Watchtivo now works together with Simkl, just like with Trakt and MDBList. The player also shows the logo of the series you watch.",
+    added: [
+      { title: "Connect your Simkl account", text: "Go to Settings → Kijkstatus → Simkl. You see a code there: tap Open simkl.com, approve it and come back. The page then continues by itself. Watchtivo never sees your password. Every profile connects its own account, and you can disconnect at any time." },
+      { title: "Favorites, progress and watched", text: "Your favorites, where you left off and what you have watched stay the same in Watchtivo and Simkl. While you watch, Simkl sees it live. With three switches you choose what takes part. Anime works too, including the seasons that Simkl counts differently." },
+      { title: "Favorites are in Plan to Watch", text: "On Simkl you find your favorites in the list Plan to Watch. Once you have watched a title, Simkl moves it to another list by itself. In Watchtivo it simply stays a favorite. If you remove a favorite that you have already watched, your watch history on Simkl is kept." },
+    ],
+    improved: [
+      { title: "Logo of the series in the player", text: "When you watch a series, the bottom of the player now shows the logo of the series, with the season, the episode and the title below it. Before, that line was above the name. If there is no logo, you see the name of the series." },
+      { title: "Works with several services at once", text: "Have you connected both Trakt and Simkl? Then both of them know what you are watching at the same time." },
+    ],
+  },
+  {
     version: '1.83.0', date: '2026-12-24', title: "Move the episodes button too",
     intro: "You now decide where the button for episodes goes in the player.",
     added: [

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Haptics from 'expo-haptics';
+import { simklReady } from '@/lib/simkl';
 import { tvdbReady } from '@/lib/tvdb';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -140,6 +141,7 @@ export function PrivacyPage() {
         <Block title="Intro overslaan" text="TheIntroDB en IntroDB krijgen het nummer van de aflevering die je kijkt." />
         <Block title="MDBList koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, kijkvoortgang en bekeken titels ook naar je eigen MDBList-account." />
         <Block title="Trakt koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, wat je kijkt en wat je hebt gezien naar je eigen Trakt-account. Je logt in op de website van Trakt; Watchtivo ziet je wachtwoord niet. Ontkoppelen kan altijd." />
+        <Block title="Simkl koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, wat je kijkt en wat je hebt gezien naar je eigen Simkl-account. Je logt in op de website van Simkl; Watchtivo ziet je wachtwoord niet. Ontkoppelen kan altijd." />
         <Block title="Updates en trailers" text="Expo levert updates in Expo Go. GitHub wordt gevraagd naar de nieuwste versie als je zelf controleert. Trailers komen van YouTube." last />
       </SettingsCard>
     </>
@@ -156,6 +158,7 @@ export function SourcesPage() {
         {link('OMDb', 'Scores', 'https://www.omdbapi.com')}
         {link('MDBList', 'Scores en kijkgeschiedenis', 'https://mdblist.com')}
         {link('Trakt', 'Kijkgeschiedenis', 'https://trakt.tv')}
+        {simklReady ? link('Simkl', 'Kijkgeschiedenis', 'https://simkl.com') : null}
         {link('TheIntroDB', "Intro's", 'https://theintrodb.org')}
         {link('IntroDB', "Intro's", 'https://introdb.app', true)}
       </SettingsCard>
