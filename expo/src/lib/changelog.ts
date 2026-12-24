@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.81.0', date: '2026-12-24', title: "Double tap to skip",
+    intro: "Hold your iPhone sideways and double tap the picture to skip, without searching for the buttons.",
+    added: [
+      { title: "Double tap left or right", text: "Turn your iPhone sideways while watching. Double tap the right side of the picture to skip forward, or the left side to go back. It skips just as far as the round buttons in the middle, so the number of seconds you chose in Settings → Speler applies here too. It works for films, series and live TV that can be rewound." },
+      { title: "Keep tapping to go further", text: "Do you want to skip more? Keep tapping on the same side and every tap adds another step. On that side you see how many seconds you have skipped in total. The controls stay hidden, so you keep seeing the picture." },
+    ],
+    improved: [
+      { title: "Single tap still shows the controls", text: "One tap still shows or hides the controls. When your iPhone is sideways, a tap on the left or right side takes a fraction of a second longer, because Watchtivo first waits to see if you tap again. In the middle it responds right away." },
+    ],
+  },
+  {
     version: '1.80.0', date: '2026-12-24', title: "Choose where episode information comes from",
     intro: "TheTVDB is now a separate choice for episodes, and Metadata-bron is simple again.",
     added: [
