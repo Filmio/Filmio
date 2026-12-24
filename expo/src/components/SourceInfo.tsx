@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useRef } from 'react';
+import { memo, type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { languageName, usePrefs } from '@/lib/prefs';
+import type { SourceOption } from '@/lib/sources';
 import type { StreamTech } from '@/lib/types';
 import { reduceMotion } from './motion';
 import { Glass, type MenuAnchor } from './ui';
@@ -26,8 +27,22 @@ function language(icon: Row['icon'], label: string, code: string, found: string[
   return { icon, label, value: wanted, has: false, instead: list };
 }
 
-/** Glazen venster dat uit het infoknopje groeit, met de talen en gegevens van een bron. Het knopje zelf blijft gewoon staan. */
-export function InfoWindow({ anchor, page, tech: t, busy, onClose }: { anchor: MenuAnchor; /** Maat van de pagina waar het op ligt */ page: { width: number; height: number }; tech: StreamTech; busy: boolean; onClose(): void }) {
+interface Place { id: string; anchor: MenuAnchor; /** Maat van de pagina waar het op ligt */ page: { width: number; height: number } }
+export interface InfoHandle { open(place: Place): void }
+/** Ver buiten beeld: zo staat het venster met glas en al klaar, en hoeft het bij een tik alleen nog tevoorschijn te komen */
+const AWAY: Place = { id: '', anchor: { x: -4000, y: 0, width: 44, height: 44 }, page: { width: WIDTH + 36, height: 700 } };
+
+/**
+ * Glazen venster dat uit het infoknopje groeit, met de talen en gegevens van een bron. Het knopje zelf blijft gewoon staan.
+ * Openen gaat via de ref, zodat de pagina eronder niet opnieuw getekend hoeft te worden.
+ */
+export const InfoWindow = memo(function InfoWindow({ ref, sources, checked }: { ref: Ref<InfoHandle>; sources: SourceOption[]; /** Van welke bronnen alles is opgehaald */ checked: Record<string, true> }) {
+  const [place, setPlace] = useState<Place>();
+  useImperativeHandle(ref, () => ({ open: setPlace }), []);
+  const { anchor, page } = place ?? AWAY;
+  const source = sources.find((o) => o.id === place?.id) ?? sources[0];
+  const t: StreamTech = source?.tech ?? {};
+  const busy = !!source && !checked[source.id];
   const { audioLang, subtitleLang } = usePrefs();
   const bits = t.sizeBytes && t.duration && t.duration > 60 ? (t.sizeBytes * 8) / t.duration / 1e6 : 0;
   const minutes = t.duration ? Math.round(t.duration / 60) : 0;
@@ -44,29 +59,43 @@ export function InfoWindow({ anchor, page, tech: t, busy, onClose }: { anchor: M
 
   const width = Math.min(WIDTH, page.width - 36);
   const right = anchor.x + anchor.width;
-  const left = Math.max(18, right - width);
+  const left = place ? Math.max(18, right - width) : anchor.x;
   const up = anchor.y - full - GAP > 8 || anchor.y > page.height / 2;
 
   // Groeit vanuit het midden van het knopje. Alleen vergroten, want dat doet de telefoon zelf: dan blijft het vloeiend, ook als er
   // ondertussen gegevens binnenkomen. Geen doorzichtigheid, want daar kan het glas van iOS niet tegen
   const small = 0.1;
-  const v = useRef(new Animated.Value(reduceMotion() ? 1 : small)).current;
+  const v = useRef(new Animated.Value(small)).current;
+  const size = useRef(new Animated.Value(full)).current;
   const closing = useRef(false);
-  useEffect(() => { Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 17, bounciness: 5 }).start(); }, [v]);
+  // Voor het tekenen al op de juiste hoogte en klein in het knopje, dan meteen groeien
+  useLayoutEffect(() => {
+    if (!place) return;
+    closing.current = false;
+    size.setValue(full);
+    v.setValue(reduceMotion() ? 1 : small);
+    Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 4 }).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place]);
   const close = () => {
     if (closing.current) return;
     closing.current = true;
-    Animated.timing(v, { toValue: small, duration: reduceMotion() ? 0 : 190, easing: Easing.bezier(0.4, 0, 0.7, 0.4), useNativeDriver: true }).start(onClose);
+    Animated.timing(v, { toValue: small, duration: reduceMotion() ? 0 : 150, easing: Easing.bezier(0.4, 0, 0.7, 0.4), useNativeDriver: true }).start(() => setPlace(undefined));
   };
-  // Komen er nog gegevens bij, dan groeit het venster rustig mee
-  const size = useRef(new Animated.Value(full)).current;
-  useEffect(() => { Animated.spring(size, { toValue: full, useNativeDriver: false, speed: 20, bounciness: 0 }).start(); }, [full, size]);
+  // Komen er nog gegevens bij terwijl het openstaat, dan groeit het venster rustig mee
+  const before = useRef({ full, place });
+  useEffect(() => {
+    const same = before.current.place === place;
+    const changed = before.current.full !== full;
+    before.current = { full, place };
+    if (same && changed) Animated.spring(size, { toValue: full, useNativeDriver: false, speed: 20, bounciness: 0 }).start();
+  }, [full, place, size]);
   const middle = GAP + anchor.height / 2;
   const edge = up ? { bottom: page.height - anchor.y + GAP } : { top: anchor.y + anchor.height + GAP };
 
   return (
-    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Informatie sluiten" />
+    <View style={StyleSheet.absoluteFill} pointerEvents={place ? 'auto' : 'none'} accessibilityViewIsModal={!!place} accessibilityElementsHidden={!place} importantForAccessibility={place ? 'yes' : 'no-hide-descendants'}>
+      {place ? <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Informatie sluiten" /> : null}
       <Animated.View style={{ position: 'absolute', left, width, ...edge, transformOrigin: [anchor.x + anchor.width / 2 - left, up ? full + middle : -middle, 0], transform: [{ scale: v }] }}>
         <Animated.View style={{ height: size }}>
         <Glass clear radius={27} style={{ flex: 1 }}>
@@ -97,4 +126,4 @@ export function InfoWindow({ anchor, page, tech: t, busy, onClose }: { anchor: M
       </Animated.View>
     </View>
   );
-}
+});

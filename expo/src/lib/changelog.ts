@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.65.2', date: '2026-12-24', title: "Source information opens faster",
+    intro: "The small information window on Choose source now appears right after your tap.",
+    improved: [
+      { title: "Faster information window", text: "Tap the i button on Choose source and the window comes up straight away and grows smoothly. Before, it was only prepared after your tap, so it appeared with a short delay." },
+    ],
+  },
+  {
     version: '1.65.1', date: '2026-12-24', title: "Quicker metadata language",
     intro: "Small changes in Settings and in the menu under Continue watching.",
     improved: [

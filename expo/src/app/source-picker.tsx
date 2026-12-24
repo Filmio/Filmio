@@ -3,12 +3,12 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bouncy, FadeIn } from '@/components/motion';
-import { InfoWindow } from '@/components/SourceInfo';
+import { type InfoHandle, InfoWindow } from '@/components/SourceInfo';
 import { Theme } from '@/components/theme';
 import { ButtonGlass, type MenuAnchor } from '@/components/ui';
 import { probeFile } from '@/lib/probe';
@@ -27,7 +27,7 @@ export default function SourcePickerScreen() {
   /** Van welke bronnen alles is opgehaald */
   const [checked, setChecked] = useState<Record<string, true>>({});
   /** Het venster dat uit een infoknopje komt */
-  const [info, setInfo] = useState<{ id: string; anchor: MenuAnchor; page: { width: number; height: number } }>();
+  const info = useRef<InfoHandle>(null);
   const [picture, setPicture] = useState(req?.imageURL);
   const [noLogo, setNoLogo] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -48,7 +48,8 @@ export default function SourcePickerScreen() {
     probing.current = control;
     // Pas beginnen als de pagina rustig openstaat: alles tegelijk maakte het openen haperig
     const settled = new Promise((done) => setTimeout(done, 450));
-    const add = (id: string, t?: StreamTech) => { if (t && !control.signal.aborted) setTech((prev) => ({ ...prev, [id]: { ...prev[id], ...clean(t) } })); };
+    // Als overgang: een tik gaat altijd voor het bijwerken van gegevens
+    const add = (id: string, t?: StreamTech) => { if (t && !control.signal.aborted) startTransition(() => setTech((prev) => ({ ...prev, [id]: { ...prev[id], ...clean(t) } }))); };
     (async () => {
       const list = req?.options ?? [];
       const [first] = await Promise.all([Promise.all(list.map(async (o) => [o.id, clean(o.tech ?? await o.loadTech?.().catch(() => undefined))] as const)), settled]);
@@ -57,7 +58,7 @@ export default function SourcePickerScreen() {
       for (let i = 0; i < list.length && !control.signal.aborted; i++) {
         const o = list[i];
         if (o.url) await probeFile(o.id, o.url, control.signal).then((t) => add(o.id, t)).catch(() => {});
-        if (!control.signal.aborted) setChecked((c) => ({ ...c, [o.id]: true }));
+        if (!control.signal.aborted) startTransition(() => setChecked((c) => ({ ...c, [o.id]: true })));
       }
     })();
     return () => control.abort();
@@ -65,10 +66,11 @@ export default function SourcePickerScreen() {
   }, [key]);
 
   // Blijkt later dat een andere bron voor moet, dan schuift die naar boven. De volgorde komt uit Instellingen → Speler
-  const [best, ...others] = useMemo(
+  const sorted = useMemo(
     () => sortSources((req?.options ?? []).map((o) => ({ ...o, tech: { ...clean(o.tech), ...tech[o.id] } })), prefs.sort),
     [req, tech, prefs.sort],
   );
+  const [best, ...others] = sorted;
 
   useEffect(() => { if (!req) router.back(); }, [req]);
   if (!req || !best) return null;
@@ -83,7 +85,7 @@ export default function SourcePickerScreen() {
   // Plaats van het knopje binnen deze pagina, want die ligt als kaart iets lager op het scherm
   const show = (id: string) => (anchor: MenuAnchor) => root.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
     Haptics.selectionAsync().catch(() => {});
-    setInfo({ id, anchor: { ...anchor, x: anchor.x - x, y: anchor.y - y }, page: { width: w, height: h } });
+    info.current?.open({ id, anchor: { ...anchor, x: anchor.x - x, y: anchor.y - y }, page: { width: w, height: h } });
   });
 
   const episode = best.episode?.match(/S(\d+): E(\d+)/);
@@ -94,7 +96,6 @@ export default function SourcePickerScreen() {
   const logo = noLogo ? undefined : req.logoURL;
   const head = (logo ? 104 : 46) + (under ? 28 : 4);
   const facts = factsOf(best);
-  const opened = info && [best, ...others].find((o) => o.id === info.id);
 
   return (
     <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: Theme.background }}>
@@ -137,7 +138,7 @@ export default function SourcePickerScreen() {
       <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Sluiten" style={{ position: 'absolute', left: 18, top: 18 }}>
         <ButtonGlass style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={24} color="#fff" /></ButtonGlass>
       </Pressable>
-      {info && opened ? <InfoWindow anchor={info.anchor} page={info.page} tech={opened.tech ?? {}} busy={!checked[opened.id]} onClose={() => setInfo(undefined)} /> : null}
+      <InfoWindow ref={info} sources={sorted} checked={checked} />
     </View>
   );
 }
