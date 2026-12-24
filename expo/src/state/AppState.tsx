@@ -158,6 +158,8 @@ function bestMatch<T extends { year?: number }>(index: Map<string, T[]>, item: T
   return undefined;
 }
 
+const NEW_PLAYLIST = { enabled: true, showLive: true, showVOD: true, refresh: 'startup', epgRefresh: 'startup' } satisfies Partial<Playlist>;
+
 /** Naam van het eerste profiel zolang de gebruiker het nog niet zelf heeft ingesteld. */
 export const NEW_PROFILE_NAME = 'Mijn profiel';
 
@@ -603,7 +605,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     async addPlaylist(p, password) {
       const snap = await fetchLibrary(p, password);
       if (p.kind === 'xtream') await savePassword(p.id, password);
-      savePlaylists([...playlistsRef.current, { enabled: true, showLive: true, showVOD: true, refresh: 'startup', epgRefresh: 'startup', ...p }]);
+      savePlaylists([...playlistsRef.current, { ...NEW_PLAYLIST, ...p }]);
       episodeCache.current.clear();
       setError(undefined);
       writeSnapshot(p.id, snap);
@@ -613,7 +615,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     },
     async startWithPlaylist(p, password) {
       if (p.kind === 'xtream') await savePassword(p.id, password);
-      const added: Playlist = { enabled: true, showLive: true, showVOD: true, refresh: 'startup', epgRefresh: 'startup', ...p };
+      const added: Playlist = { ...NEW_PLAYLIST, ...p };
       setHomeReady(false);
       setBootRefresh(true);
       savePlaylists([...playlistsRef.current, added]);
@@ -1126,6 +1128,12 @@ export const opensWithButton = async (profileID: string) => {
   const [playlists, page] = await Promise.all([readProfilePlaylists(profileID), readStartPage(profileID)]);
   return playlists.length > 0 && page !== 'live';
 };
+
+/** Een nieuwe playlist klaarzetten voor een profiel dat nog niet open is; zodra het opent, wordt hij geladen. */
+export async function givePlaylist(p: Playlist, password: string, toProfileID: string) {
+  if (p.kind === 'xtream') await savePassword(p.id, password);
+  writeJSON(profileKey(Keys.playlists, toProfileID), [...await readProfilePlaylists(toProfileID), { ...NEW_PLAYLIST, ...p }]);
+}
 
 /** Accounts (met wachtwoord, instellingen en bewaarde inhoud) naar een ander profiel kopiëren. */
 export async function duplicatePlaylists(list: Playlist[], toProfileID: string) {

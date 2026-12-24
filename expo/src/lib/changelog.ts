@@ -26,6 +26,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.78.0', date: '2026-12-24', title: "Choose a playlist while you create a profile",
+    intro: "Adding a profile now goes step by step, and choosing a playlist is one of the steps.",
+    added: [
+      { title: "Use a playlist from another profile", text: "Go to Settings → Profielen → Profiel toevoegen, or tap Toevoegen under Wie kijkt er?. After choosing a name and picture you see the playlists your other profiles use. Tap one or more and the new profile gets its own copy, so you do not have to type the details again. Favourites and what you have watched stay separate for each profile." },
+      { title: "Or add a new playlist right away", text: "On the same screen, tap Nieuwe playlist toevoegen and fill in your Xtream or M3U details. The app checks them immediately and tells you if something is wrong. No other playlists yet? Then you go straight to this form. You can also skip this step and add a playlist later." },
+    ],
+    improved: [
+      { title: "The same steps for every profile", text: "A new profile now follows the same steps as the first time you open the app: name and picture, playlist, audio language, subtitles and subtitle style. The profile is only created after the playlist step, so you can go back without leaving an empty profile behind." },
+    ],
+    fixed: [
+      { title: "Progress bar was one step too long", text: "The bar at the top of the first two steps showed six steps, while there are five. It now shows the right number on every screen." },
+    ],
+  },
+  {
     version: '1.77.1', date: '2026-12-24', title: "A smoother flight to the profile button",
     intro: "Your picture now moves smoothly to the top right when you choose a profile.",
     fixed: [

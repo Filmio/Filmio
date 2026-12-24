@@ -33,7 +33,7 @@ const LOOKS: Record<Look, Partial<SubtitleStyle>> = {
 };
 const lookOf = (s: SubtitleStyle): Look => (s.background !== 'none' ? 'box' : s.color === '#FFE45C' ? 'yellow' : 'shadow');
 
-/** Voorkeuren van een nieuw profiel (ontwerp 1: vraag voor vraag). Met ?first=1 hoort het bij de allereerste keer en zijn er al twee stappen geweest. */
+/** Voorkeuren van een nieuw profiel (ontwerp 1: vraag voor vraag). Playlist en naam zijn dan al geweest. Met ?first=1 hoort het bij de allereerste keer. */
 export default function SetupScreen() {
   const first = useLocalSearchParams<{ first?: string }>().first === '1';
   const { activeProfile } = useSettings();
@@ -49,7 +49,6 @@ export default function SetupScreen() {
 
   const steps: Step[] = ['audio', 'subtitles', 'style'];
   const at = steps.indexOf(step);
-  const before = first ? 2 : 0;
   const go = (to: number) => { Haptics.selectionAsync().catch(() => {}); setFrom(to > at ? 1 : -1); setStep(steps[to]); };
 
   const finish = () => {
@@ -61,7 +60,7 @@ export default function SetupScreen() {
       onCovered: () => { if (router.canDismiss()) router.dismissAll(); router.replace('/'); },
     });
   };
-  const frame = { step: before + at + 1, total: before + steps.length, from, onBack: at > 0 ? () => go(at - 1) : first ? undefined : null };
+  const frame = { step: at + 3, total: steps.length + 2, from, onBack: at > 0 ? () => go(at - 1) : first ? undefined : null };
 
   /** Een tik zet het vinkje, en daarna komt vanzelf de volgende vraag. Zonder ondertiteling is er niets meer te vragen. */
   const pick = (save: () => void, next?: Step) => {
