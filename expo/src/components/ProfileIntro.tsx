@@ -74,6 +74,19 @@ const findSpot = () => new Promise<Spot | undefined>((resolve) => {
 /** Waar de foto in de profielknop komt (TopActionsBar op de beginpagina), nog voordat die pagina er is. */
 const expectedSpot = (width: number, top: number): Spot => ({ x: width - Theme.pad - 38, y: top + 12, size: 30 });
 
+/**
+ * Wacht tot de profielknop op zijn plek staat. Een pagina die net achter een andere vandaan komt, kent de rand boven in het scherm nog niet
+ * en geeft dan even een te hoge plek door; daar moet de foto niet achteraan.
+ */
+async function buttonAt(spot: Spot) {
+  for (const began = Date.now(); Date.now() - began < 900;) {
+    const real = await findSpot();
+    if (real && Math.abs(real.x - spot.x) + Math.abs(real.y - spot.y) < 3) return true;
+    await new Promise(requestAnimationFrame);
+  }
+  return false;
+}
+
 const greeting = () => {
   const hour = new Date().getHours();
   return hour >= 6 && hour < 12 ? 'Goedemorgen' : hour >= 12 && hour < 18 ? 'Goedemiddag' : 'Goedenavond';
@@ -155,12 +168,11 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
       intro.onCovered();
       await settled(intro.opening);
       if (stopped) return;
-      const real = lands ? await findSpot() : undefined;
+      // De foto blijft staan waar hij landde. Staat de knop ergens anders, dan vloeit hij weg in plaats van nog een keer te verschuiven
+      const there = lands && await buttonAt(spot);
       if (stopped) return;
-      // Staat de knop net ergens anders, dan schuift de foto daar nog heen
-      if (real && Math.abs(real.x - spot.x) + Math.abs(real.y - spot.y) > 0.5) await play(...flyTo(real, 160));
-      if (!real) landed.setValue(1);
-      await play(run(v.cover, 0, 320), run(v.photo, real ? 1 : 0, 200));
+      if (!there) landed.setValue(1);
+      await play(run(v.cover, 0, 320), run(v.photo, there ? 1 : 0, 200));
       landed.setValue(1);
       frame = requestAnimationFrame(onDone);
     })();

@@ -31,7 +31,7 @@ const SAMPLE: Record<string, string> = {
   eu: 'Zer moduz zaude?', bg: 'Как си?', ca: 'Com estàs?', et: 'Kuidas sul läheb?', he: 'מה שלומך?', hu: 'Hogy vagy?', is: 'Hvernig hefurðu það?', id: 'Apa kabar?', hr: 'Kako si?', lv: 'Kā tev iet?', lt: 'Kaip sekasi?', uk: 'Як справи?', fa: 'حالت چطوره؟', sr: 'Kako si?', sl: 'Kako si?', sk: 'Ako sa máš?', th: 'สบายดีไหม', cs: 'Jak se máš?', vi: 'Bạn khỏe không?',
 };
 const LATER = 'Je kunt dit later wijzigen in Instellingen.';
-const SIZES = [{ value: '18', label: 'Klein' }, { value: '22', label: 'Normaal' }, { value: '28', label: 'Groot' }];
+const SIZES = [{ value: '24', label: 'Klein' }, { value: '30', label: 'Normaal' }, { value: '36', label: 'Groot' }];
 type Look = 'shadow' | 'box' | 'yellow';
 const LOOKS: Record<Look, Partial<SubtitleStyle>> = {
   shadow: { color: '#FFFFFF', background: 'none', edge: 'shadow' }, box: { color: '#FFFFFF', background: 'half', edge: 'off' }, yellow: { color: '#FFE45C', background: 'none', edge: 'shadow' },

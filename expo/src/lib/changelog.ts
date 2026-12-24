@@ -26,6 +26,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.81.1', date: '2026-12-24', title: "Larger subtitles, and your picture lands in one go",
+    intro: "Subtitles are easier to read, and the picture of a new profile flies straight to its place.",
+    improved: [
+      { title: "Larger subtitles", text: "Normal subtitles were rather small. Normal is now 30 px instead of 22 px. When you create a profile you choose between Klein (24 px), Normaal (30 px) and Groot (36 px), and the example shows the real size. Were your subtitles still at the old normal size? Then they become larger automatically. If you picked another size yourself, it stays the way it was. You can change it at any time in Settings → Ondertitels." },
+    ],
+    fixed: [
+      { title: "Picture moved twice after creating a profile", text: "When you finished creating a profile, your picture first flew to the profile button at the top right and then moved up a little more. The start page was still hidden at that moment and briefly reported the wrong place for the button. Your picture now lands once and stays there, and the app only appears when the button is in the right place." },
+    ],
+  },
+  {
     version: '1.81.0', date: '2026-12-24', title: "Double tap to skip",
     intro: "Hold your iPhone sideways and double tap the picture to skip, without searching for the buttons.",
     added: [
