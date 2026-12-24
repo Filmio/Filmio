@@ -1123,10 +1123,10 @@ function ProfileLibrary({ children }: { children: ReactNode }) {
 
 /** Playlists van een (ander) profiel lezen, bv. om te dupliceren. */
 export const readProfilePlaylists = (profileID: string) => readJSON<Playlist[]>(profileKey(Keys.playlists, profileID), []);
-/** Opent dit profiel op een pagina met de profielknop? Live heeft hem niet, en zonder playlist kom je op het welkomscherm. */
-export const opensWithButton = async (profileID: string) => {
+/** Waar dit profiel op opent. Op Live staat geen profielknop, en zonder playlist kom je op het welkomscherm. */
+export const profileOpening = async (profileID: string) => {
   const [playlists, page] = await Promise.all([readProfilePlaylists(profileID), readStartPage(profileID)]);
-  return playlists.length > 0 && page !== 'live';
+  return playlists.length === 0 ? 'welcome' : page === 'live' ? 'plain' : 'button';
 };
 
 /** Een nieuwe playlist klaarzetten voor een profiel dat nog niet open is; zodra het opent, wordt hij geladen. */

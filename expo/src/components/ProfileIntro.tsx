@@ -8,6 +8,7 @@ import { Text } from '@/components/Text';
 import { avatarSource } from '@/lib/avatars';
 import { BlurredBackdrop } from './MediaHome';
 import { reduceMotion } from './motion';
+import { useAmbientURL } from './settingsUI';
 import { Theme } from './theme';
 
 interface Spot { x: number; y: number; size: number }
@@ -17,14 +18,40 @@ interface Intro {
   from?: Spot;
   /** Beeld achter de begroeting */
   picture?: string;
-  /** Staat er straks een profielknop op de pagina die opent? Zo niet, dan vervaagt de foto. */
-  hasButton: Promise<boolean>;
+  /** Waar het profiel op opent: alleen op een pagina met de profielknop vliegt de foto, anders vervaagt hij */
+  opening: Promise<Opening>;
   /** Het scherm is bedekt en er beweegt niets meer: nu van profiel wisselen of naar de app gaan */
   onCovered(): void;
 }
-let show: ((intro: Intro) => void) | undefined;
+/** Een pagina met de profielknop, een zonder (Live), of het welkomscherm als er nog geen playlist is */
+export type Opening = 'button' | 'plain' | 'welcome';
+/** Wisselen vanuit de app zelf: meteen van het ene naar het andere profiel overvloeien. */
+interface Switch { opening: Promise<Opening>; onSwitch(): void }
+let show: ((intro: Intro | Switch) => void) | undefined;
 /** Laat de foto van het gekozen profiel naar de profielknop rechtsboven vliegen, terwijl de app eronder verschijnt. */
 export const playProfileIntro = (intro: Intro) => { if (show) show(intro); else intro.onCovered(); };
+
+export const switchProfile = (to: Switch) => { if (show) show(to); else to.onSwitch(); };
+
+// MARK: - Wachten op de app
+
+/** Staan de tabbladen van het gekozen profiel er? */
+let appOpen = false;
+export const setAppOpen = (open: boolean) => { appOpen = open; };
+/** Wacht tot de app erachter klaar is: de tabbladen staan er, en een paar beeldjes op rij zonder vertraging. */
+async function settled(opening: Promise<Opening>) {
+  const needsApp = await opening !== 'welcome';
+  const began = Date.now();
+  let last = began;
+  for (let smooth = 0; Date.now() - began < 6000;) {
+    await new Promise(requestAnimationFrame);
+    const now = Date.now();
+    smooth = now - last < 30 ? smooth + 1 : 0;
+    last = now;
+    const passed = now - began;
+    if ((appOpen || !needsApp) && passed > 170 && (smooth >= 6 || passed > 1700)) return;
+  }
+}
 
 // MARK: - De profielknop waar de foto landt
 
@@ -54,9 +81,31 @@ const greeting = () => {
 
 /** Staat boven de hele app, buiten de profielen, zodat hij blijft staan terwijl het profiel wisselt. */
 export function ProfileIntroHost() {
-  const [intro, setIntro] = useState<Intro>();
+  const [intro, setIntro] = useState<Intro | Switch>();
   useEffect(() => { show = setIntro; return () => { show = undefined; }; }, []);
-  return intro ? <ProfileIntro intro={intro} onDone={() => setIntro(undefined)} /> : null;
+  const done = () => setIntro(undefined);
+  if (!intro) return null;
+  return 'onSwitch' in intro ? <ProfileSwitch to={intro} onDone={done} /> : <ProfileIntro intro={intro} onDone={done} />;
+}
+
+/** Dezelfde wazige achtergrond als de pagina's schuift er even overheen, zodat je het wisselen zelf niet ziet. */
+function ProfileSwitch({ to, onDone }: { to: Switch; onDone(): void }) {
+  const ambient = useAmbientURL();
+  const cover = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const fade = (toValue: number, duration: number) => new Promise<void>((resolve) => {
+      Animated.timing(cover, { toValue, duration, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(() => resolve());
+    });
+    (async () => {
+      await fade(1, 170);
+      to.onSwitch();
+      await settled(to.opening);
+      await fade(0, 260);
+      onDone();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: Theme.background, opacity: cover }]}><BlurredBackdrop url={ambient} heroHeight={700} /></Animated.View>;
 }
 
 /** Zo lang blijft de begroeting minstens staan, zodat je hem kunt lezen. */
@@ -86,19 +135,6 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
       const ease = Easing.bezier(0.5, 0, 0.15, 1);
       return [run(v.x, s.x + s.size / 2 - start.x - start.size / 2, duration, ease), run(v.y, s.y + s.size / 2 - start.y - start.size / 2, duration, ease), run(v.scale, s.size / start.size, duration, ease)];
     };
-    /** Wachten tot de app erachter klaar is: een paar beeldjes op rij zonder vertraging. */
-    const settled = () => new Promise<void>((resolve) => {
-      const began = Date.now();
-      let last = began;
-      let smooth = 0;
-      const check = () => {
-        const now = Date.now();
-        smooth = now - last < 30 ? smooth + 1 : 0;
-        last = now;
-        if ((smooth >= 6 && now - began > 170) || now - began > 1700) resolve(); else frame = requestAnimationFrame(check);
-      };
-      frame = requestAnimationFrame(check);
-    });
 
     (async () => {
       landed.setValue(0);
@@ -109,7 +145,7 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
         await play(run(v.photo, 1, 420), run(v.words, 1, 420, undefined, 120), run(v.scale, 1, calm ? 0 : 520, Easing.bezier(0.2, 0.8, 0.2, 1)));
         await wait(READ);
       }
-      const lands = !calm && await intro.hasButton;
+      const lands = !calm && await intro.opening === 'button';
       if (stopped) return;
       // Eerst de vlucht, met verder niets erbij: het laden van de app zou hem laten haperen
       if (lands) await play(...flyTo(spot, 560), run(v.words, 0, 160));
@@ -117,7 +153,7 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
       await covering;
       if (stopped) return;
       intro.onCovered();
-      await settled();
+      await settled(intro.opening);
       if (stopped) return;
       const real = lands ? await findSpot() : undefined;
       if (stopped) return;

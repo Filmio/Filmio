@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.78.1', date: '2026-12-24', title: "Switch profiles directly, and subtitles in your own language",
+    intro: "Switching profiles at the top right no longer shows the logo, and the language of your iPhone is now really at the top of the subtitle languages.",
+    improved: [
+      { title: "Switch profiles without the logo", text: "Tap your picture at the top right and choose another profile: the app now flows straight into that profile. Before, the Watchtivo logo appeared in between, as if the app was starting again." },
+    ],
+    fixed: [
+      { title: "Start page no longer slides in from the side", text: "After choosing a profile under Wie kijkt er?, the start page moved in from the side while your picture was already at the top right. Now the page stays in place and gently appears around your picture." },
+      { title: "Right language at the top", text: "On the screen Standaard ondertiteling, English could be at the top even if your iPhone is set to another language. Watchtivo now uses the language from the settings of your iPhone. It is at the top and already checked, with Geen ondertiteling right below it. All other languages follow in alphabetical order." },
+    ],
+  },
+  {
     version: '1.78.0', date: '2026-12-24', title: "Choose a playlist while you create a profile",
     intro: "Adding a profile now goes step by step, and choosing a playlist is one of the steps.",
     added: [

@@ -37,7 +37,8 @@ export default function RootLayout() {
           headerTitleStyle: { color: '#fff' },
         }}
       >
-        <Stack.Screen name="(tabs)" />
+        {/* Na het kiezen van een profiel wordt dit scherm vervangen; standaard schuift het dan van opzij binnen */}
+        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="detail" />
         {/* Vanuit de balk met mappen: rustig in elkaar overvloeien. Schuiven botst met de balk, die de andere kant op beweegt */}

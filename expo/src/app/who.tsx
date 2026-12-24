@@ -12,7 +12,7 @@ import { PosterWall } from '@/components/PosterWall';
 import { playProfileIntro } from '@/components/ProfileIntro';
 import { Theme } from '@/components/theme';
 import { GlassMenu, type MenuAnchor, ProfileAvatar } from '@/components/ui';
-import { opensWithButton, profileColor, useSettings } from '@/state/AppState';
+import { profileOpening, profileColor, useSettings } from '@/state/AppState';
 
 /** Als los scherm (bv. vanaf het welkomstscherm). */
 export default function WhoIsWatchingScreen() {
@@ -83,7 +83,7 @@ export function WhoIsWatching({ onChosen, loading, still }: { onChosen(): void; 
     const node = refs.current[id];
     if (!node) { done(); return; }
     node.measureInWindow((x: number, y: number, w: number) =>
-      playProfileIntro({ name: p.name, image: p.image, color: profileColor(p, index), from: { x: x + (w - size) / 2, y, size }, hasButton: opensWithButton(id), onCovered: done }));
+      playProfileIntro({ name: p.name, image: p.image, color: profileColor(p, index), from: { x: x + (w - size) / 2, y, size }, opening: profileOpening(id), onCovered: done }));
   };
 
   return (

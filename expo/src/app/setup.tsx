@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { getLocales } from 'expo-localization';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -10,14 +11,18 @@ import { SettingsCard, SettingsRow, useAmbientURL } from '@/components/settingsU
 import { Segments, SetupStep, useFilmPicture } from '@/components/SetupStep';
 import { SubtitleText } from '@/components/SubtitleText';
 import { LANGUAGES, languageName, setPrefs, setSubtitleStyle, type SubtitleStyle, usePrefs } from '@/lib/prefs';
-import { markWhoDone, opensWithButton, profileColor, useSettings } from '@/state/AppState';
+import { markWhoDone, profileOpening, profileColor, useSettings } from '@/state/AppState';
 
 type Step = 'audio' | 'subtitles' | 'style';
 
 /** De taal van de iPhone staat bij de ondertiteling bovenaan en vast aangevinkt. */
 const phoneLanguage = () => {
-  const code = Intl.DateTimeFormat().resolvedOptions().locale.slice(0, 2).toLowerCase();
-  return languageName(code) ? code : 'nl';
+  // Intl geeft de taal van de app (in Expo Go altijd Engels); dit is de lijst uit Instellingen van de iPhone, op volgorde
+  for (const { languageCode } of getLocales()) {
+    const code = languageCode === 'nb' || languageCode === 'nn' ? 'no' : languageCode;
+    if (code && languageName(code)) return code;
+  }
+  return 'nl';
 };
 /** Eén zin in elke taal, als voorbeeld van de ondertiteling */
 const SAMPLE: Record<string, string> = {
@@ -56,7 +61,7 @@ export default function SetupScreen() {
     setEnding(true);
     markWhoDone();
     playProfileIntro({
-      name: activeProfile.name, image: activeProfile.image, color: profileColor(activeProfile), picture, hasButton: opensWithButton(activeProfile.id),
+      name: activeProfile.name, image: activeProfile.image, color: profileColor(activeProfile), picture, opening: profileOpening(activeProfile.id),
       onCovered: () => { if (router.canDismiss()) router.dismissAll(); router.replace('/'); },
     });
   };

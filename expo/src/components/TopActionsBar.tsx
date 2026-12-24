@@ -2,9 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
-import { useSettings } from '@/state/AppState';
+import { profileOpening, useSettings } from '@/state/AppState';
 import { MENU_ROW, MorphBar, MorphRow } from './MorphBar';
-import { landed, useLandingSpot } from './ProfileIntro';
+import { landed, switchProfile, useLandingSpot } from './ProfileIntro';
 import { Theme } from './theme';
 import { ProfileAvatar } from './ui';
 
@@ -27,7 +27,7 @@ export function TopActionsBar() {
           <>
             <Text style={{ height: TITLE, color: 'rgba(255,255,255,0.55)', fontSize: 13.5, fontWeight: '500', paddingHorizontal: 24, paddingTop: 9 }}>Profielen</Text>
             {settings.profiles.map((p, i) => (
-              <MorphRow key={p.id} icon={<ProfileAvatar size={25} profile={p} index={i} />} label={p.name} checked={p.id === settings.activeProfileID} onPress={() => close(() => settings.selectProfile(p.id))} />
+              <MorphRow key={p.id} icon={<ProfileAvatar size={25} profile={p} index={i} />} label={p.name} checked={p.id === settings.activeProfileID} onPress={() => close(() => { if (p.id !== settings.activeProfileID) switchProfile({ opening: profileOpening(p.id), onSwitch: () => settings.selectProfile(p.id) }); })} />
             ))}
             <View style={{ height: LINE, justifyContent: 'center', marginHorizontal: 24 }}><View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.25)' }} /></View>
             <MorphRow icon={<Ionicons name="people-outline" size={20} color="#fff" />} label="Profielen beheren" onPress={() => close(() => router.push({ pathname: '/settings-page', params: { page: 'profielen' } }))} />
