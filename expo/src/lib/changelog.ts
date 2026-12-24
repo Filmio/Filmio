@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.85.2', date: '2026-12-25', title: "A simpler Over page",
+    intro: "Bronnen en licenties took the place of Privacy.",
+    improved: [
+      { title: "Bronnen en licenties as a tile", text: "In Settings → Over, Bronnen en licenties is now one of the four tiles. The separate row at the bottom is gone, so everything fits together. The page Privacy has been removed." },
+    ],
+  },
+  {
     version: '1.85.1', date: '2026-12-25', title: "A proper privacy statement",
     intro: "The privacy page is now a clear and complete statement.",
     improved: [

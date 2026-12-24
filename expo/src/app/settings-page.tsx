@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type ComponentType, useEffect, useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, View } from 'react-native';
 import { Text } from '@/components/Text';
-import { AboutPage, PrivacyPage, SourcesPage } from '@/components/settings/AboutPages';
+import { AboutPage, SourcesPage } from '@/components/settings/AboutPages';
 import { ContentPage, LayoutPages } from '@/components/settings/ContentPages';
 import { LabelsPage, LookPage, TabsPage, ThemePage } from '@/components/settings/LookPages';
 import { DownloadsPage } from '@/components/settings/DownloadsPage';
@@ -24,7 +24,7 @@ const PAGES: Record<string, [title: string, page: ComponentType]> = {
   speler: ['Speler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], ondertitels: ['Ondertitels', SubtitlesPage],
   kijkstatus: ['Kijkstatus', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', TraktPage], simkl: ['Simkl', SimklPage], profielen: ['Profielen', Profiles],
   uiterlijk: ['Uiterlijk', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk indelen', TabsPage], labels: ['Zenderlabels en categorieën verbergen', LabelsPage], meldingen: ['Meldingen', NotificationsPage],
-  taal: ['Taal', LanguagePage], premium: ['Watchtivo Premium', ComingSoon], over: ['', AboutPage], privacy: ['Privacy', PrivacyPage], bronnen: ['Bronnen en licenties', SourcesPage],
+  taal: ['Taal', LanguagePage], premium: ['Watchtivo Premium', ComingSoon], over: ['', AboutPage], bronnen: ['Bronnen en licenties', SourcesPage],
 };
 const LANGUAGE_TITLES: Record<string, string> = { audioLang: 'Audiotaal', subtitleLang: 'Ondertiteltaal' };
 
