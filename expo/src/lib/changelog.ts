@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.84.2', date: '2026-12-24', title: "An eye to show or hide folders",
+    intro: "In Inhoud bewerken, an eye now shows whether a folder is visible.",
+    improved: [
+      { title: "Eye instead of red and green icons", text: "Go to Settings → Inhoud → Inhoud bewerken. In front of every folder of Live tv, Films and Series there is now an eye. An open eye means the folder is visible, and an eye with a line through it means it is hidden. Tap the eye to change it. Before, there was a red minus and a green plus, which looked as if you were deleting or adding a folder." },
+    ],
+  },
+  {
     version: '1.84.1', date: '2026-12-24', title: "The turning ring is back",
     intro: "The previous loading icon is back, choosing a profile no longer shows a black screen, and the times for skipping an intro now come from IntroDB only.",
     fixed: [
