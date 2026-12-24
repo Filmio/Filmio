@@ -8,12 +8,13 @@ import { Alert, Animated, Easing, ScrollView, StyleSheet, useWindowDimensions, V
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bouncy, FadeIn, reduceMotion } from '@/components/motion';
-import { prefetchPicture } from '@/components/MediaHome';
+import { prefetchPage } from '@/components/MediaHome';
 import { PosterWall } from '@/components/PosterWall';
 import { playProfileIntro } from '@/components/ProfileIntro';
 import { Theme } from '@/components/theme';
 import { GlassMenu, type MenuAnchor, ProfileAvatar } from '@/components/ui';
-import { profileOpening, profileColor, profilePicture, useSettings } from '@/state/AppState';
+import type { Opening } from '@/lib/homeCache';
+import { profileOpening, profileColor, profilePage, useSettings } from '@/state/AppState';
 
 /** Als los scherm (bv. vanaf het welkomstscherm). */
 export default function WhoIsWatchingScreen() {
@@ -31,7 +32,7 @@ const startedAt = Date.now();
  * Openpagina (ontwerp B met D): eerst het logo midden op de posterwand zolang de app laadt; bij "Wie kijkt er?"
  * schuift het daarna omhoog en komen de profielen eronder.
  */
-export function WhoIsWatching({ onChosen, loading, still }: { onChosen(): void; /** Nog aan het laden: alleen het logo */ loading?: boolean; /** Meteen de profielen, zonder opening */ still?: boolean }) {
+export function WhoIsWatching({ onChosen, onReveal, loading, still }: { onChosen(): void; /** Het profiel dat al open is staat erachter klaar: laat dit scherm wegvloeien */ onReveal?(): void; /** Nog aan het laden: alleen het logo */ loading?: boolean; /** Meteen de profielen, zonder opening */ still?: boolean }) {
   const settings = useSettings();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -49,12 +50,12 @@ export function WhoIsWatching({ onChosen, loading, still }: { onChosen(): void; 
   const logoTop = insets.top + 44;
   const size = Math.min(110, (Math.min(width, 520) - 120) / 2);
 
-  // Het beeld waar elk profiel mee opent alvast klaarzetten: dan staat het er zodra je kiest
-  const pictures = useRef<Record<string, string | undefined>>({});
+  // De pagina waar elk profiel mee opent alvast klaarzetten: dan staat hij er zodra je kiest
+  const pages = useRef<Record<string, Opening | undefined>>({});
   const who = settings.profiles.map((p) => p.id).join();
   useEffect(() => {
     if (!settings.ready) return;
-    for (const id of who.split(',')) profilePicture(id).then((url) => { pictures.current[id] = url; if (url) prefetchPicture(url); }).catch(() => {});
+    for (const id of who.split(',')) profilePage(id).then((page) => { pages.current[id] = page; if (page) prefetchPage(page); }).catch(() => {});
   }, [who, settings.ready]);
 
   const refs = useRef<Record<string, any>>({});
@@ -92,7 +93,7 @@ export function WhoIsWatching({ onChosen, loading, still }: { onChosen(): void; 
     const node = refs.current[id];
     if (!node) { done(); return; }
     node.measureInWindow((x: number, y: number, w: number) =>
-      playProfileIntro({ name: p.name, image: p.image, color: profileColor(p, index), from: { x: x + (w - size) / 2, y, size }, hero: pictures.current[id], opening: profileOpening(id), onCovered: done }));
+      playProfileIntro({ name: p.name, image: p.image, color: profileColor(p, index), from: { x: x + (w - size) / 2, y, size }, page: pages.current[id], opening: profileOpening(id), onReveal: id === settings.activeProfileID ? onReveal : undefined, onCovered: done }));
   };
 
   return (

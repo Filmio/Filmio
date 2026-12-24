@@ -6,7 +6,8 @@ import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/Text';
 import { avatarSource } from '@/lib/avatars';
-import { BlurredBackdrop, OpeningPicture } from './MediaHome';
+import type { Opening as Page } from '@/lib/homeCache';
+import { BlurredBackdrop, OpeningPage } from './MediaHome';
 import { reduceMotion } from './motion';
 import { setAmbientURL } from '@/lib/utils';
 import { useAmbientURL } from './settingsUI';
@@ -19,8 +20,10 @@ interface Intro {
   from?: Spot;
   /** Wazig beeld achter de begroeting */
   picture?: string;
-  /** Beeld waar de app straks mee opent: dat staat er al terwijl de foto vliegt */
-  hero?: string;
+  /** Pagina waar de app straks mee opent: die staat er al terwijl de foto vliegt */
+  page?: Page;
+  /** De app staat al helemaal klaar achter "Wie kijkt er?": laat dat scherm wegvloeien, dan is er niets te bedekken */
+  onReveal?(): void;
   /** Waar het profiel op opent: alleen op een pagina met de profielknop vliegt de foto, anders vervaagt hij */
   opening: Promise<Opening>;
   /** Het scherm is bedekt en er beweegt niets meer: nu van profiel wisselen of naar de app gaan */
@@ -164,9 +167,21 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
       landed.setValue(0);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       const spot = expectedSpot(width, top);
+      if (intro.onReveal) {
+        const lands = !calm && await intro.opening === 'button';
+        if (stopped) return;
+        intro.onReveal();
+        await play(...(lands ? flyTo(spot, 560) : [run(v.photo, 0, 260)]));
+        if (stopped) return;
+        landed.setValue(1);
+        await play(run(v.photo, 0, 90));
+        intro.onCovered();
+        onDone();
+        return;
+      }
       // Eerst het beeld klaar, anders vloeit het scherm even naar zwart. Daarna komt het op terwijl de foto vliegt
       const covering = (async () => {
-        if (intro.hero) await Promise.race([new Promise<void>((resolve) => { pictured.current = resolve; }), wait(350)]);
+        if (intro.page) await Promise.race([new Promise<void>((resolve) => { pictured.current = resolve; }), wait(350)]);
         await play(run(v.cover, 1, intro.from ? 380 : 220));
       })();
       if (!intro.from) {
@@ -181,7 +196,7 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
       await covering;
       if (stopped) return;
       arriving = true;
-      if (intro.hero) setAmbientURL(intro.hero);
+      if (intro.page) setAmbientURL(intro.page.hero.imageURL);
       intro.onCovered();
       await settled(intro.opening);
       if (stopped) return;
@@ -202,7 +217,7 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
   return (
     <View style={StyleSheet.absoluteFill}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: Theme.background, opacity: v.cover }]}>
-        {intro.hero ? <OpeningPicture url={intro.hero} onReady={() => pictured.current()} /> : <BlurredBackdrop url={intro.picture ?? ambient} heroHeight={700} instant />}
+        {intro.page && !intro.onReveal ? <OpeningPage page={intro.page} onReady={() => pictured.current()} /> : <BlurredBackdrop url={intro.picture ?? ambient} heroHeight={700} instant />}
       </Animated.View>
       <Animated.View style={{ position: 'absolute', left: start.x, top: start.y, width: size, height: size, opacity: v.photo, transform: [{ translateX: v.x }, { translateY: v.y }, { scale: v.scale }] }}>
         {intro.image ? <Image source={avatarSource(intro.image)} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" cachePolicy="memory-disk" priority="high" /> : (

@@ -1,7 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Asset } from 'expo-asset';
+import { File, Paths } from 'expo-file-system';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { simklReady } from '@/lib/simkl';
+import { traktReady } from '@/lib/trakt';
 import { tvdbReady } from '@/lib/tvdb';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -36,6 +39,16 @@ async function newestVersion(): Promise<string> {
   return version;
 }
 
+/** Het plaatje met logo en naam, onder een nette naam: die staat bovenaan in het deelvenster. */
+async function shareCard(): Promise<string> {
+  const target = new File(Paths.cache, 'Watchtivo.jpg');
+  const [{ localUri }] = await Asset.loadAsync(require('../../../assets/share.jpg') as number);
+  if (!localUri) throw new Error('share');
+  if (target.exists) target.delete();
+  await new File(localUri).copy(target);
+  return target.uri;
+}
+
 /** Instellingen → Over (ontwerp B): logo, wat er nieuw is en vier tegels. */
 export function AboutPage() {
   const release = RELEASES[0];
@@ -56,7 +69,12 @@ export function AboutPage() {
       Alert.alert(`Versie ${version} staat klaar`, inExpoGo ? 'Sluit Watchtivo helemaal af en open de app opnieuw om bij te werken.' : 'Open FlareStore en werk Watchtivo daar bij.');
     } catch { setUpdate('failed'); }
   };
-  const share = () => { Share.share({ message: `Watchtivo: films, series en live tv uit je eigen playlist, op één plek.\n${SITE}` }).catch(() => {}); };
+  const share = async () => {
+    const message = `Watchtivo: films, series en live tv uit je eigen playlist, op één plek.\n${SITE}`;
+    // Met het logo en de naam als plaatje erbij; lukt dat niet, dan alleen de tekst
+    const url = await shareCard().catch(() => undefined);
+    Share.share(url ? { message, url } : { message }).catch(() => {});
+  };
   const report = () => Alert.alert('Probleem melden', 'Je melding komt op GitHub en is voor iedereen te lezen. Zet er geen wachtwoorden of playlistgegevens in. Je hebt een GitHub-account nodig.', [
     { text: 'Annuleren', style: 'cancel' },
     { text: 'Doorgaan', onPress: () => {
@@ -130,19 +148,24 @@ function Block({ title, text, last }: { title: string; text: string; last?: bool
 export function PrivacyPage() {
   return (
     <>
-      <SettingsCard title="Op je telefoon">
-        <Block title="Je gegevens" text="Profielen, favorieten, kijkvoortgang en instellingen staan op dit toestel, tenzij je zelf een dienst koppelt. Watchtivo heeft geen eigen server en geen account." />
-        <Block title="Wachtwoorden" text="Je Xtream-wachtwoord staat in de beveiligde sleutelhanger van je iPhone. Een M3U-link wordt bij je playlist bewaard, ook als er een wachtwoord in staat." />
-        <Block title="Geen volgen" text="Er zitten geen advertenties of meetdiensten in de app." last />
+      <SettingsCard title="Op je iPhone">
+        <Block title="Geen account, geen server" text="Watchtivo heeft zelf geen account en geen server. Je profielen, favorieten, kijkvoortgang, instellingen en downloads staan op je iPhone." />
+        <Block title="Je playlist" text="Het wachtwoord van een Xtream-playlist staat in de sleutelhanger van je iPhone. De films, series en zenders bewaart de app zelf. In die links zit ook je inlog, want zonder inlog speelt er niets af." />
+        <Block title="Geen reclame en geen volgen" text="De app heeft geen advertenties en houdt geen statistieken over je bij." />
+        <Block title="Verwijderen" text="Verwijder je een profiel, dan gaan de gegevens, playlists en wachtwoorden van dat profiel mee weg." last />
       </SettingsCard>
-      <SettingsCard title="Andere diensten">
-        <Block title="Je playlist en tv-gids" text="Je aanbieder krijgt je inloggegevens en ziet wat je opent, net als in elke andere app." />
-        <Block title="Film- en serie-info" text="TMDB, TheTVDB (als je die kiest), OMDb en MDBList krijgen de titel of het nummer van een film of serie, om posters, beschrijvingen en scores te geven." />
-        <Block title="Intro overslaan" text="IntroDB krijgt het nummer van de aflevering die je kijkt." />
-        <Block title="MDBList koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, kijkvoortgang en bekeken titels ook naar je eigen MDBList-account." />
-        <Block title="Trakt koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, wat je kijkt en wat je hebt gezien naar je eigen Trakt-account. Je logt in op de website van Trakt; Watchtivo ziet je wachtwoord niet. Ontkoppelen kan altijd." />
-        <Block title="Simkl koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, wat je kijkt en wat je hebt gezien naar je eigen Simkl-account. Je logt in op de website van Simkl; Watchtivo ziet je wachtwoord niet. Ontkoppelen kan altijd." />
-        <Block title="Updates en trailers" text="Expo levert updates in Expo Go. GitHub wordt gevraagd naar de nieuwste versie als je zelf controleert. Trailers komen van YouTube." last />
+      <SettingsCard title="Wie krijgt wat">
+        <Block title="Je aanbieder" text="Krijgt je inlog en ziet welke zender, film of serie je opent." />
+        <Block title={tvdbReady ? 'TMDB, TheTVDB en OMDb' : 'TMDB en OMDb'} text={`Krijgen de titel of het nummer van een film of serie, voor posters, teksten en scores.${tvdbReady ? ' TheTVDB alleen als je die kiest voor afleveringen.' : ''}`} />
+        <Block title="IntroDB" text="Krijgt het nummer van de aflevering die je kijkt, voor Intro overslaan." />
+        <Block title="YouTube" text="Alleen als je een trailer opent." />
+        <Block title="Chromecast en AirPlay" text="Kijk je op je tv, dan krijgt de tv de link van wat je afspeelt." />
+        <Block title={inExpoGo ? 'Expo en GitHub' : 'GitHub'} text={`${inExpoGo ? 'Expo levert de updates. ' : ''}GitHub krijgt een vraag als je zelf op updates controleert of een probleem meldt.`} last />
+      </SettingsCard>
+      <SettingsCard title="Alleen als je zelf koppelt">
+        <Block title="MDBList" text="Krijgt je favorieten, kijkvoortgang en wat je hebt gezien, en geeft extra scores terug." last={!traktReady && !simklReady} />
+        {traktReady ? <Block title="Trakt" text="Krijgt je favorieten, wat je kijkt en wat je hebt gezien. Je logt in op de site van Trakt, dus Watchtivo ziet je wachtwoord niet. Watchtivo is geen app van Trakt en is niet door Trakt goedgekeurd." last={!simklReady} /> : null}
+        {simklReady ? <Block title="Simkl" text="Krijgt je favorieten, wat je kijkt en wat je hebt gezien. Je logt in op de site van Simkl, dus Watchtivo ziet je wachtwoord niet." last /> : null}
       </SettingsCard>
     </>
   );
@@ -161,8 +184,6 @@ export function SourcesPage() {
         {simklReady ? link('Simkl', 'Kijkgeschiedenis', 'https://simkl.com') : null}
         {link('IntroDB', "Intro's", 'https://introdb.app', true)}
       </SettingsCard>
-      {/* Trakt verplicht deze zin */}
-      <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13, paddingHorizontal: 20 }}>Watchtivo uses Trakt but is not endorsed or certified by Trakt.</Text>
     </>
   );
 }

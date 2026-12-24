@@ -1,5 +1,6 @@
 import MaskedViewBase from '@react-native-masked-view/masked-view';
 import { Image } from 'expo-image';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { type ComponentType, type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -22,7 +23,8 @@ import { GENRE_ROWS, PROVIDER_ROWS, resolveGenreRow, resolveProviderRow, runLimi
 import { FIXED_ROWS, type FixedRowID, inOrder, usePageLayout } from '@/lib/layout';
 import { usePrefs } from '@/lib/prefs';
 import { learnGenres } from '@/lib/genres';
-import { cachedHome, saveHome } from '@/lib/homeCache';
+import { cachedHome, type Opening, saveHome, type TopRow } from '@/lib/homeCache';
+import { posterNow } from '@/lib/posters';
 import { sortTitles } from '@/lib/sortTitles';
 import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt';
 import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
@@ -33,7 +35,7 @@ import { useTabActive, useTabsOnTop } from '@/lib/activeTab';
 import { Bouncy } from './motion';
 import { Rise, TabEnter } from './TabEnter';
 import { Theme } from './theme';
-import { Card, Glass, openDetail, openList, PageDots, PosterRow, ProgressBar, RatingChips, SectionHeader, TitleLogo } from './ui';
+import { Card, Glass, openDetail, openList, PageDots, PosterFace, PosterRow, ProgressBar, RatingChips, SectionHeader, TitleLogo } from './ui';
 import { profileArriving } from './ProfileIntro';
 import { TopActionsBar } from './TopActionsBar';
 
@@ -350,12 +352,18 @@ function MediaPage({ kind }: { kind: HomeKind }) {
 
   // Alle rijen onder de slide, in de volgorde van Bewerken; ze komen na elkaar binnen
   const sections: { key: string; node: ReactNode }[] = [];
+  /** Dezelfde rijen in het kort, voor als je straks een profiel kiest */
+  const inShort: (() => TopRow)[] = [];
   const row = (key: string, title: string, items: PosterItem[], all: () => PosterItem[], listTitle = title, hideHeart = false) => {
-    if (items.length) sections.push({ key, node: <PosterRow still title={title} items={items} hideHeart={hideHeart} onSeeAll={() => openList(listTitle, all(), hideHeart)} /> });
+    if (!items.length) return;
+    inShort.push(() => ({ title, items: items.slice(0, 5).map((p) => ({ id: p.id, image: posterNow(p), rank: p.rank, name: settings.showPosterTitles ? p.title : undefined })) }));
+    sections.push({ key, node: <PosterRow still title={title} items={items} hideHeart={hideHeart} onSeeAll={() => openList(listTitle, all(), hideHeart)} /> });
   };
   const fixedRows: Record<FixedRowID, () => void> = {
     continue: () => {
-      if (continueWatching.length) sections.push({ key: 'continue', node: (
+      if (!continueWatching.length) return;
+      inShort.push(() => ({ title: 'Verder kijken', wide: true, items: continueWatching.slice(0, 3).map((p) => ({ id: p.id, image: p.imageURL, logo: p.logoURL, name: p.title, line: continueLine(p), done: progressFraction(p) })) }));
+      sections.push({ key: 'continue', node: (
         <View style={{ gap: 12 }}>
           <SectionHeader title="Verder kijken" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Theme.pad, gap: 14 }}>
@@ -371,6 +379,14 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   };
   for (const r of inOrder(FIXED_ROWS, (x) => x.id, layout?.order?.fixed)) if (show(r.id)) fixedRows[r.id]();
   for (const r of genreRows) row(r.id, r.title, r.items, () => wholeRows.current.get(r.id) ?? r.items);
+  // Onthouden hoe de bovenkant eruitziet: die staat er dan meteen bij het kiezen van dit profiel
+  const shortRef = useRef(inShort);
+  shortRef.current = inShort;
+  useEffect(() => {
+    if (kind === 'all' || !library.homeReady) return;
+    const timer = setTimeout(() => saveHome(kind, { top: shortRef.current.slice(0, 2).map((make) => make()) }), 1500);
+    return () => clearTimeout(timer);
+  }, [kind, library.homeReady, trendingAll, continueWatching, recentMovies, recentSeries, favoriteRow, genreRows, layout, settings.showPosterTitles]);
 
   return (
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
@@ -481,19 +497,41 @@ const HeroShade = () => (
 );
 const heroHeightOf = (width: number, height: number) => Math.max(460, height * (width > height ? 0.78 : 0.6));
 
-/** De bovenkant van Films of Series, precies zoals die straks opent; staat er al terwijl de app nog laadt. */
-export function OpeningPicture({ url, onReady }: { url: string; onReady(): void }) {
+/** Films of Series, precies zoals die straks opent, maar zonder dat er iets te bedienen is; staat er al terwijl de app nog laadt. */
+export function OpeningPage({ page: { hero, slides, rows }, onReady }: { page: Opening; onReady(): void }) {
   const { width, height } = useWindowDimensions();
+  const { top } = useSafeAreaInsets();
   const tall = heroHeightOf(width, height);
   return (
-    <>
-      <BlurredBackdrop url={url} heroHeight={tall} instant />
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height: tall }}><HeroImage url={url} instant onReady={onReady} /><HeroShade /></View>
-    </>
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <BlurredBackdrop url={hero.imageURL} heroHeight={tall} instant />
+      <View style={{ flex: 1, overflow: 'hidden', gap: 30 }}>
+        <View style={{ gap: 22 }}>
+          <View style={{ height: tall }}><HeroImage url={hero.imageURL!} instant onReady={onReady} /><HeroShade /><HeroInfo entry={hero} width={width} height={tall} /></View>
+          {slides > 1 ? <PageDots count={slides} index={0} /> : null}
+        </View>
+        {rows.map((r) => (
+          <View key={r.title} style={{ gap: 12 }}>
+            <SectionHeader title={r.title} arrow={!r.wide} />
+            <View style={{ flexDirection: 'row', paddingHorizontal: Theme.pad, gap: r.wide ? 14 : 12 }}>
+              {r.items.map((x) => (r.wide ? <ContinueFace key={x.id} image={x.image} logo={x.logo} title={x.name ?? ''} line={x.line ?? ''} done={x.done ?? 0} /> : <PosterFace key={x.id} image={x.image} rank={x.rank} title={x.name} />))}
+            </View>
+          </View>
+        ))}
+      </View>
+      {/* Geen echt glas: dat wordt op een iPhone niet getekend zolang het nog opkomt */}
+      <View style={[styles.pill, { top: top + 5, left: Theme.pad, width: 46, height: 44, alignItems: 'center' }]}><Ionicons name="menu" size={26} color="#fff" /></View>
+      <View style={[styles.pill, { top: top + 4, right: Theme.pad, width: 106, height: 46, paddingLeft: 18.5 }]}><Ionicons name="search" size={25} color="#fff" /></View>
+    </View>
   );
 }
-/** Alvast ophalen, zodat het beeld er meteen staat als je het profiel kiest. */
-export const prefetchPicture = (url: string) => Image.prefetch([url, softImage(url).url], 'memory-disk').catch(() => false);
+const styles = StyleSheet.create({ pill: { position: 'absolute', borderRadius: 23, justifyContent: 'center', backgroundColor: 'rgba(62,66,57,0.6)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' } });
+
+/** Alle beelden van die pagina alvast ophalen, zodat ze er meteen staan als je het profiel kiest. */
+export const prefetchPage = ({ hero, rows }: Opening) => {
+  const urls = [hero.imageURL, hero.imageURL && softImage(hero.imageURL).url, hero.logoURL, ...rows.flatMap((r) => r.items.flatMap((x) => [x.image, x.logo]))].filter((x): x is string => !!x);
+  Image.prefetch(urls, 'memory-disk').catch(() => false);
+};
 
 /**
  * Afbeeldingslaag van de slide, los van de lijst: schuift mee met swipen en rekt
@@ -529,9 +567,12 @@ function HeroBackdrop({ entries, index, width, height, scrollY, heroX }: {
   );
 }
 
-function HeroText({ entry, width, height }: { entry: HeroEntry; width: number; height: number }) {
+const HeroText = ({ entry, width, height }: { entry: HeroEntry; width: number; height: number }) => (
+  <Pressable onPress={() => openDetail(entry)}><HeroInfo entry={entry} width={width} height={height} /></Pressable>
+);
+function HeroInfo({ entry, width, height }: { entry: HeroEntry; width: number; height: number }) {
   return (
-    <Pressable onPress={() => openDetail(entry)} style={{ width, height, justifyContent: 'flex-end' }}>
+    <View style={{ width, height, justifyContent: 'flex-end' }}>
       <View style={{ alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingBottom: 4 }}>
         <TitleLogo logoURL={entry.logoURL} title={entry.title} maxWidth={Math.min(320, width - 60)} maxHeight={130} />
         {entry.meta ? <Text style={{ color: 'rgba(255,255,255,0.92)', fontSize: 17, fontWeight: '500', textAlign: 'center' }}>{entry.meta}</Text> : null}
@@ -540,7 +581,29 @@ function HeroText({ entry, width, height }: { entry: HeroEntry; width: number; h
           <Text numberOfLines={3} style={{ color: 'rgba(255,255,255,0.72)', fontSize: 16, textAlign: 'center', maxWidth: 640 }}>{entry.overview}</Text>
         ) : null}
       </View>
-    </Pressable>
+    </View>
+  );
+}
+
+const continueLine = (p: WatchProgress) => { const left = remainingMinutes(p); return [p.subtitle, left > 0 ? `nog ${left} min` : undefined].filter(Boolean).join(' · '); };
+/** Uiterlijk van een kaart bij Verder kijken */
+function ContinueFace({ image, logo, title, line, done }: { image?: string; logo?: string; title: string; line: string; done: number }) {
+  return (
+    <View style={{ width: 274, gap: 10 }}>
+      <View style={{ width: 274, height: 154, borderRadius: 16, overflow: 'hidden', backgroundColor: Theme.card, justifyContent: 'flex-end' }}>
+        {image ? <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.75)']} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
+        <View style={{ padding: 12, gap: 12 }}>
+          {logo ? <TitleLogo logoURL={logo} title={title} maxWidth={180} maxHeight={56} align="left" />
+            : <Text numberOfLines={1} style={{ color: '#fff', fontSize: 28, fontWeight: '900', letterSpacing: -0.5 }}>{title.toUpperCase()}</Text>}
+          <ProgressBar value={done} />
+        </View>
+      </View>
+      <View style={{ gap: 3 }}>
+        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17, fontWeight: '600' }}>{title}</Text>
+        <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 15 }}>{line}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -560,32 +623,7 @@ function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
     else if (series) openDetail({ subject: { series } });
     else play(requestFromProgress(progress));
   };
-  const remaining = remainingMinutes(progress);
-  const subtitle = [progress.subtitle, remaining > 0 ? `nog ${remaining} min` : undefined].filter(Boolean).join(' · ');
-  const box = { width: 274, height: 154, borderRadius: 16, overflow: 'hidden', backgroundColor: Theme.card, justifyContent: 'flex-end' } as const;
-  const face = (
-    <>
-        {progress.imageURL ? <Image source={progress.imageURL} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.75)']} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
-        <View style={{ padding: 12, gap: 12 }}>
-          {progress.logoURL ? (
-            <TitleLogo logoURL={progress.logoURL} title={progress.title} maxWidth={180} maxHeight={56} align="left" />
-          ) : (
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 28, fontWeight: '900', letterSpacing: -0.5 }}>{progress.title.toUpperCase()}</Text>
-          )}
-          <ProgressBar value={progressFraction(progress)} />
-        </View>
-    </>
-  );
-  const card = (
-    <View style={{ width: 274, gap: 10 }}>
-      <View style={box}>{face}</View>
-      <View style={{ gap: 3 }}>
-        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17, fontWeight: '600' }}>{progress.title}</Text>
-        <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 15 }}>{subtitle}</Text>
-      </View>
-    </View>
-  );
+  const card = <ContinueFace image={progress.imageURL} logo={progress.logoURL} title={progress.title} line={continueLine(progress)} done={progressFraction(progress)} />;
   // Pas opzoeken als het menu opengaat
   const subject = menu.anchor ? find() : undefined;
   return (

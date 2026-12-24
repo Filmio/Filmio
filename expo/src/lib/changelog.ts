@@ -26,6 +26,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.85.0', date: '2026-12-25', title: "Your whole page right away, and folders in search",
+    intro: "After you choose a profile the whole page is there at once, and in search you can tell channels with the same name apart.",
+    added: [
+      { title: "Folder of a channel in search", text: "Is the same channel in your playlist more than once? In search you now see below each one which folder it is in, for example Nederland or Nederland 4K. That line replaces the programme that comes next. A channel you find only once still shows what comes next." },
+    ],
+    improved: [
+      { title: "The whole page at once when choosing a profile", text: "Choosing a profile first only showed the large picture at the top, and the rest of the page came later. Watchtivo now prepares your start page behind \"Wie kijkt er?\". If you choose the profile you used last, that screen fades away and the complete page is already there, including the tab bar. If you choose another profile, you immediately see its page as you left it, with the title, the buttons and the first rows, while Watchtivo opens it." },
+      { title: "Privacy is written again", text: "The text in Settings → Over → Privacy was not correct everywhere. It now says in short, plain sentences what stays on your iPhone, which service gets what, and what is only sent when you connect a service yourself. For example, it now tells you that your login is part of the links to your films and channels, and that your TV gets the link when you use Chromecast or AirPlay." },
+      { title: "Shorter Bronnen en licenties", text: "The line below the list in Settings → Over → Bronnen en licenties is gone." },
+    ],
+    fixed: [
+      { title: "Logo and name when sharing Watchtivo", text: "If you tapped Watchtivo delen in Settings → Over, only a line of text was shared. Now a picture with the logo and the name goes with it, and you also see it at the top of the share window." },
+    ],
+  },
+  {
     version: '1.84.3', date: '2026-12-25', title: "A smaller eye",
     intro: "The eye in Inhoud bewerken is a bit smaller.",
     improved: [

@@ -11,7 +11,10 @@ export interface HomePage {
   hero: HeroEntry[];
   trending: PosterItem[];
   rows: { id: string; title: string; items: PosterItem[] }[];
+  /** De eerste rijen precies zoals ze in beeld stonden: die staan er meteen als je een profiel kiest */
+  top?: TopRow[];
 }
+export interface TopRow { title: string; wide?: boolean; items: { id: string; image?: string; rank?: number; /** Alleen bij Verder kijken */ name?: string; logo?: string; line?: string; done?: number }[] }
 
 const pages = new Map<string, HomePage>();
 let profile = 'default';
@@ -52,8 +55,12 @@ async function preload(kind: string, profileID: string): Promise<HomePage | unde
   }
   return pages.get(name);
 }
-/** De eerste slide waar Films of Series van dit profiel mee opent, ook als het profiel nog niet gekozen is. */
-export const openingPicture = async (profileID: string, kind: 'movie' | 'series') => (await preload(kind, profileID))?.hero[0]?.imageURL;
+/** Hoe Films of Series van dit profiel opent, ook als het profiel nog niet gekozen is. */
+export interface Opening { hero: HeroEntry; slides: number; rows: TopRow[] }
+export async function openingOf(profileID: string, kind: 'movie' | 'series'): Promise<Opening | undefined> {
+  const page = await preload(kind, profileID);
+  return page?.hero[0]?.imageURL ? { hero: page.hero[0], slides: page.hero.length, rows: page.top ?? [] } : undefined;
+}
 export const cachedHome = (kind: string) => pages.get(pageName(kind));
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();

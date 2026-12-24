@@ -20,7 +20,7 @@ import { useLiveGroups } from '@/lib/live';
 import { getPrefs } from '@/lib/prefs';
 import { prepareSearch, tileImages, useSearchHome } from '@/lib/searchHome';
 import * as TMDB from '@/lib/tmdb';
-import type { Movie, PosterItem, Series, TMDBItem } from '@/lib/types';
+import type { Channel, Movie, PosterItem, Series, TMDBItem } from '@/lib/types';
 import { normalize, posterFromMovie, posterFromSeries, tmdbBackdrop, tmdbYear } from '@/lib/utils';
 import { useLibrary } from '@/state/AppState';
 
@@ -91,6 +91,17 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
     const found = library.search(debounced);
     return { ...found, channels: found.channels.filter((c) => !hiddenChannels.has(c.id)) };
   }, [debounced, library, hiddenChannels]);
+  // Komt een zender vaker voor ("RTL 4", "Canal+ | RTL 4"), dan staat de map erbij om ze uit elkaar te houden
+  const folderOf = useMemo(() => {
+    const names = (c: Channel) => [`n:${normalize(c.name.split(/[|:]/).pop() ?? c.name)}`, ...(c.epgID ? [`e:${c.epgID.toLowerCase()}`] : [])];
+    const count = new Map<string, number>();
+    for (const c of results.channels) for (const n of names(c)) count.set(n, (count.get(n) ?? 0) + 1);
+    const twice = new Set(results.channels.filter((c) => names(c).some((n) => (count.get(n) ?? 0) > 1)).map((c) => c.id));
+    const out = new Map<string, string>();
+    if (!twice.size) return out;
+    for (const g of liveGroups) for (const f of g.folders) if (!f.hidden) for (const c of f.channels) if (twice.has(c.id)) out.set(c.id, out.has(c.id) ? `${out.get(c.id)} · ${f.name}` : f.name);
+    return out;
+  }, [results, liveGroups]);
 
 
   // Beste resultaat: exacte of begin-match, met afbeelding en beschrijving van TMDB
@@ -235,7 +246,7 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
           {(filter === 'all' || filter === 'live') && results.channels.length ? (
             <View style={{ gap: 10, paddingHorizontal: PAD }}>
               <Text style={styles.label}>TV KANALEN</Text>
-              {results.channels.slice(0, filter === 'all' ? 6 : 80).map((c) => <ChannelRow key={c.id} channel={c} />)}
+              {results.channels.slice(0, filter === 'all' ? 6 : 80).map((c) => <ChannelRow key={c.id} channel={c} folder={folderOf.get(c.id)} />)}
             </View>
           ) : null}
         </ScrollView>

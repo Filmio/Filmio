@@ -2,7 +2,7 @@ import AsyncStorage from '@/lib/store';
 import { useEffect, useState } from 'react';
 import * as TMDB from './tmdb';
 import type { PosterItem } from './types';
-import { usePref } from './prefs';
+import { getPrefs, usePref } from './prefs';
 import { subjectKind, tmdbPoster } from './utils';
 
 /**
@@ -67,6 +67,12 @@ async function lookup(item: PosterItem): Promise<string> {
   scheduleSave();
   return url;
 }
+
+/** De poster zoals die nu in beeld staat, zonder iets op te zoeken. */
+export const posterNow = (item: PosterItem) => {
+  const playlist = item.subject.movie?.posterURL ?? item.subject.series?.posterURL;
+  return (getPrefs().posterSource === 'playlist' && playlist) || tmdbPoster(item.subject.tmdb) || memory.get(item.id) || item.posterURL || playlist;
+};
 
 /** Geeft de TMDB-poster, of de playlist-poster als TMDB er geen heeft. `undefined` = nog aan het laden. */
 export function usePoster(item: PosterItem, /** Plaatjes die niet te laden waren */ broken: string[] = []): string | undefined | null {

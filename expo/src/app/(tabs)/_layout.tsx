@@ -1,8 +1,8 @@
 import { Redirect, usePathname } from 'expo-router';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { WhoIsWatching } from '../who';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { BlurredBackdrop } from '@/components/MediaHome';
 import { setAppOpen } from '@/components/ProfileIntro';
 import { useAmbientURL } from '@/components/settingsUI';
@@ -12,14 +12,16 @@ import { clearActiveTab, setActivePath } from '@/lib/activeTab';
 import { ALL_TABS, firstTab, TAB_ITEMS, visibleTabs } from '@/lib/tabs';
 import { markWhoDone, useLibrary, useSettings, useWhoDone } from '@/state/AppState';
 
+/** Zo lang (ms) blijft het logo hooguit staan terwijl de app erachter wordt klaargezet */
+const PATIENCE = 2200;
 let whoShown = false;
 /** Het logo hoort alleen bij het openen van de app, niet bij het wisselen van profiel */
 let opened = false;
 
 /** Houdt bij welk tabblad open is; pas vanaf het moment dat de tabbladen er echt staan. */
-function TrackTab({ path }: { path: string }) {
+function TrackTab({ path, onReady }: { path: string; onReady(): void }) {
   useLayoutEffect(() => { setActivePath(path); }, [path]);
-  useEffect(() => { opened = true; setAppOpen(true); return () => { setAppOpen(false); clearActiveTab(); }; }, []);
+  useEffect(() => { opened = true; setAppOpen(true); onReady(); return () => { setAppOpen(false); clearActiveTab(); }; }, [onReady]);
   return null;
 }
 
@@ -46,24 +48,30 @@ export default function TabsLayout() {
   const fresh = needWho && single && library.ready && !library.playlists.length;
   useEffect(() => { if (fresh) { whoShown = true; markWhoDone(); } }, [fresh]);
   const askWho = needWho && !fresh && (!single || library.ready);
-  // Opent de app, dan eerst wachten op de keuzes van het gekozen profiel (tabbladen, opstartpagina).
-  // Eén en hetzelfde scherm voor laden en kiezen, zodat het logo zonder sprong omhoog kan schuiven.
-  if (askWho || !library.ready || prefsProfile !== settings.activeProfileID) {
-    if (opened && !askWho) return <View style={{ flex: 1, backgroundColor: Theme.background }}><BlurredBackdrop url={ambient} heroHeight={700} /></View>;
-    return <WhoIsWatching loading={!askWho} onChosen={doneWho} />;
-  }
-  if (!library.playlists.length) return <Redirect href="/welcome" />;
+  /** De keuzes van het gekozen profiel (tabbladen, opstartpagina) zijn gelezen */
+  const ready = library.ready && prefsProfile === settings.activeProfileID;
+  // Achter "Wie kijkt er?" staat de app van het vorige profiel al klaar: kies je dat weer, dan is de hele pagina er meteen
+  const [behind, setBehind] = useState(false);
+  const tabsReady = useCallback(() => setBehind(true), []);
+  // Duurt het klaarzetten lang, dan toch alvast de profielen tonen
+  const [patient, setPatient] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setPatient(false), PATIENCE); return () => clearTimeout(t); }, []);
+  const shown = useRef(new Animated.Value(1)).current;
+  const reveal = () => { Animated.timing(shown, { toValue: 0, duration: 460, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(); };
+
+  if (!ready && opened && !askWho) return <View style={{ flex: 1, backgroundColor: Theme.background }}><BlurredBackdrop url={ambient} heroHeight={700} /></View>;
+  if (ready && !askWho && !library.playlists.length) return <Redirect href="/welcome" />;
   // Tabbladen verbergen als geen enkel actief account die inhoud levert
   const active = library.playlists.filter((p) => p.enabled !== false);
   const hasVOD = active.some((p) => p.showVOD !== false);
   const hasLive = active.some((p) => p.showLive !== false);
   const tabs = visibleTabs(prefs.tabs, hasVOD, hasLive);
   // De tabbalk slaat een verborgen Start over en pakt dan altijd het eerste tabblad; daarom hier zelf naar de opstartpagina
-  if (path === '/' && !tabs.includes('index')) return <Redirect href={`/${firstTab(prefs, tabs) as 'films'}`} />;
+  const elsewhere = path === '/' && !tabs.includes('index');
 
-  return (
+  const page = !ready || !library.playlists.length ? null : elsewhere ? <Redirect href={`/${firstTab(prefs, tabs) as 'films'}`} /> : (
     <View style={{ flex: 1 }}>
-    <TrackTab path={path} />
+    <TrackTab path={path} onReady={tabsReady} />
     <NativeTabs
       // Een andere volgorde vraagt om een nieuwe balk
       key={tabs.join()}
@@ -84,6 +92,15 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Instellingen</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
+    </View>
+  );
+  // Eén en hetzelfde scherm voor laden en kiezen, zodat het logo zonder sprong omhoog kan schuiven
+  const who = askWho || !ready;
+  const waiting = patient && !behind && (!ready || library.playlists.length > 0);
+  return (
+    <View style={{ flex: 1, backgroundColor: Theme.background }}>
+      {page}
+      {who ? <Animated.View key="who" accessibilityViewIsModal style={[StyleSheet.absoluteFill, { opacity: shown }]}><WhoIsWatching loading={!askWho || waiting} onReveal={behind && library.snapshot.loadedAt > 0 ? reveal : undefined} onChosen={doneWho} /></Animated.View> : null}
     </View>
   );
 }
