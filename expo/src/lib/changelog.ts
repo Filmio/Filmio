@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.85.1', date: '2026-12-25', title: "A proper privacy statement",
+    intro: "The privacy page is now a clear and complete statement.",
+    improved: [
+      { title: "Privacy statement rewritten", text: "Settings → Over → Privacy now reads as a real privacy statement. It has four parts: the starting point, what is stored on your device, which outside services receive something and why, and what is exchanged when you connect an account. New are the notes about your IP address, about what stays with a service after you disconnect it, and the date of the last change." },
+    ],
+  },
+  {
     version: '1.85.0', date: '2026-12-25', title: "Your whole page right away, and folders in search",
     intro: "After you choose a profile the whole page is there at once, and in search you can tell channels with the same name apart.",
     added: [

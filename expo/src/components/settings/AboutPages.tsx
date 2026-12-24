@@ -148,25 +148,31 @@ function Block({ title, text, last }: { title: string; text: string; last?: bool
 export function PrivacyPage() {
   return (
     <>
-      <SettingsCard title="Op je iPhone">
-        <Block title="Geen account, geen server" text="Watchtivo heeft zelf geen account en geen server. Je profielen, favorieten, kijkvoortgang, instellingen en downloads staan op je iPhone." />
-        <Block title="Je playlist" text="Het wachtwoord van een Xtream-playlist staat in de sleutelhanger van je iPhone. De films, series en zenders bewaart de app zelf. In die links zit ook je inlog, want zonder inlog speelt er niets af." />
-        <Block title="Geen reclame en geen volgen" text="De app heeft geen advertenties en houdt geen statistieken over je bij." />
-        <Block title="Verwijderen" text="Verwijder je een profiel, dan gaan de gegevens, playlists en wachtwoorden van dat profiel mee weg." last />
+      <SettingsCard title="Privacyverklaring">
+        <Block title="Uitgangspunt" text="Watchtivo verwerkt alleen gegevens die nodig zijn om de app te laten werken. Je hebt geen account nodig en Watchtivo heeft geen eigen server waarop gegevens worden verzameld." />
+        <Block title="Geen advertenties of statistieken" text="De app bevat geen advertenties, trackers of analysesoftware. Er worden geen gebruiksgegevens aan de makers van Watchtivo verstuurd." last />
       </SettingsCard>
-      <SettingsCard title="Wie krijgt wat">
-        <Block title="Je aanbieder" text="Krijgt je inlog en ziet welke zender, film of serie je opent." />
-        <Block title={tvdbReady ? 'TMDB, TheTVDB en OMDb' : 'TMDB en OMDb'} text={`Krijgen de titel of het nummer van een film of serie, voor posters, teksten en scores.${tvdbReady ? ' TheTVDB alleen als je die kiest voor afleveringen.' : ''}`} />
-        <Block title="IntroDB" text="Krijgt het nummer van de aflevering die je kijkt, voor Intro overslaan." />
-        <Block title="YouTube" text="Alleen als je een trailer opent." />
-        <Block title="Chromecast en AirPlay" text="Kijk je op je tv, dan krijgt de tv de link van wat je afspeelt." />
-        <Block title={inExpoGo ? 'Expo en GitHub' : 'GitHub'} text={`${inExpoGo ? 'Expo levert de updates. ' : ''}GitHub krijgt een vraag als je zelf op updates controleert of een probleem meldt.`} last />
+      <SettingsCard title="Opslag op je toestel">
+        <Block title="Profielgegevens" text="Profielen, favorieten, kijkvoortgang, instellingen en downloads worden lokaal op je toestel opgeslagen." />
+        <Block title="Inloggegevens" text="Het wachtwoord van een Xtream-playlist wordt bewaard in de beveiligde sleutelhanger van je toestel. De links naar films, series en zenders bevatten ook je inloggegevens. Dat is nodig om ze te kunnen afspelen. Deze links worden in de app bewaard." />
+        <Block title="Verwijderen" text="Bij het verwijderen van een profiel worden ook de bijbehorende gegevens, playlists en wachtwoorden van je toestel verwijderd." last />
       </SettingsCard>
-      <SettingsCard title="Alleen als je zelf koppelt">
-        <Block title="MDBList" text="Krijgt je favorieten, kijkvoortgang en wat je hebt gezien, en geeft extra scores terug." last={!traktReady && !simklReady} />
-        {traktReady ? <Block title="Trakt" text="Krijgt je favorieten, wat je kijkt en wat je hebt gezien. Je logt in op de site van Trakt, dus Watchtivo ziet je wachtwoord niet. Watchtivo is geen app van Trakt en is niet door Trakt goedgekeurd." last={!simklReady} /> : null}
-        {simklReady ? <Block title="Simkl" text="Krijgt je favorieten, wat je kijkt en wat je hebt gezien. Je logt in op de site van Simkl, dus Watchtivo ziet je wachtwoord niet." last /> : null}
+      <SettingsCard title="Externe diensten">
+        <Block title="Je aanbieder" text="Je aanbieder ontvangt je inloggegevens en kan zien welke zenders, films en series je opent." />
+        <Block title={tvdbReady ? 'TMDB, TheTVDB en OMDb' : 'TMDB en OMDb'} text={`Deze diensten ontvangen de titel of het nummer van een film of serie, om afbeeldingen, beschrijvingen en scores te leveren.${tvdbReady ? ' TheTVDB wordt alleen gebruikt als je deze dienst kiest voor afleveringsgegevens.' : ''}`} />
+        <Block title="IntroDB" text="IntroDB ontvangt het nummer van de aflevering die je bekijkt, voor de functie Intro overslaan." />
+        <Block title="YouTube" text="YouTube wordt gebruikt voor trailers." />
+        <Block title="Chromecast en AirPlay" text="Speel je iets af op een ander apparaat, dan ontvangt dat apparaat de link naar de video." />
+        <Block title={inExpoGo ? 'Expo en GitHub' : 'GitHub'} text={`${inExpoGo ? 'Expo levert de updates van de app. ' : ''}GitHub wordt geraadpleegd wanneer je controleert op updates of een probleem meldt. Een melding is openbaar.`} />
+        <Block title="IP-adres" text="Net als bij elke internetverbinding kunnen deze diensten je IP-adres zien. Op de verwerking door deze partijen is hun eigen privacybeleid van toepassing." last />
       </SettingsCard>
+      <SettingsCard title="Gekoppelde accounts">
+        <Block title="Koppelen is optioneel" text="Gegevens worden alleen met deze diensten uitgewisseld als je zelf een account koppelt. Je kunt de koppeling op elk moment verbreken. Gegevens die al bij de dienst staan, blijven daar bewaard." />
+        <Block title="MDBList" text="Wisselt favorieten, kijkvoortgang en bekeken titels uit en levert aanvullende scores." last={!traktReady && !simklReady} />
+        {traktReady ? <Block title="Trakt" text="Wisselt favorieten, kijkvoortgang en bekeken titels uit. Je logt in op de website van Trakt; Watchtivo heeft geen toegang tot je wachtwoord. Watchtivo is niet verbonden aan of goedgekeurd door Trakt." last={!simklReady} /> : null}
+        {simklReady ? <Block title="Simkl" text="Wisselt favorieten, kijkvoortgang en bekeken titels uit. Je logt in op de website van Simkl; Watchtivo heeft geen toegang tot je wachtwoord." last /> : null}
+      </SettingsCard>
+      <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13, textAlign: 'center' }}>Laatst bijgewerkt op 25 december 2026</Text>
     </>
   );
 }
