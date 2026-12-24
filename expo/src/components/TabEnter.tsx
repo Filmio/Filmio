@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, 
 import { Animated, Easing, type StyleProp, type ViewStyle } from 'react-native';
 import { getActiveTab, subscribeTab } from '@/lib/activeTab';
 import { FadeIn, reduceMotion } from './motion';
+import { profileArriving } from './ProfileIntro';
 
 /**
  * Binnenkomst van een tabblad: de kop staat meteen stil in beeld, de inhoud verschijnt en schuift zacht omhoog.
@@ -23,6 +24,8 @@ export function TabEnter({ tab, children }: { tab: string; children: ReactNode }
       clock.value.setValue(0);
       if (!now) { clock.startedAt = 0; return; }
       clock.startedAt = Date.now();
+      // Net een profiel gekozen: de pagina staat dan nog achter het beeld en moet er meteen helemaal zijn
+      if (profileArriving()) { clock.value.setValue(TOTAL); return; }
       Animated.timing(clock.value, { toValue: TOTAL, duration: TOTAL, easing: Easing.linear, useNativeDriver: true }).start();
     };
     check();

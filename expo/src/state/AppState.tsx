@@ -7,10 +7,11 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { type EPG, loadEPG, tidy } from '@/lib/epg';
 import { loadM3U, XtreamClient } from '@/lib/playlist';
 import { setMdblistMetadataKey } from '@/lib/tmdb';
-import { forgetTrakt } from '@/lib/trakt';
+import { simklLink } from '@/lib/simkl';
+import { traktLink } from '@/lib/trakt';
 import { deleteLayouts, setLayoutProfile, startLayouts } from '@/lib/layout';
 import { readGuide, saveGuide } from '@/lib/guideArchive';
-import { preloadHome, readEPG, saveEPG } from '@/lib/homeCache';
+import { openingOf, preloadHome, readEPG, saveEPG } from '@/lib/homeCache';
 import { deleteLiveProfile, setLiveProfile, stampNewChannels, useChannelNames, useHiddenMedia } from '@/lib/live';
 import { describeFailures, epgNotice, isOffline, type Notice, type PlaylistFailure, toFailure } from '@/lib/refreshErrors';
 import {
@@ -1080,8 +1081,9 @@ function SettingsProvider({ children }: { children: ReactNode }) {
       for (const base of [Keys.favorites, Keys.watched, Keys.watchlist]) writeJSON(profileKey(base, id), []);
       deleteLiveProfile(id);
       deletePrefs(id);
-      forgetTrakt(id);
-      AsyncStorage.multiRemove([`watchtivo.mdbSync.${id}`, `watchtivo.traktSync.${id}`, ...['watchtivo.playerPrefs', 'watchtivo.sourcePrefs', Keys.mdblistKey, Keys.showPosterTitles].map((base) => profileKey(base, id))]).catch(() => {});
+      traktLink.forget(id).catch(() => {});
+      simklLink.forget(id).then((link) => { if (link) AsyncStorage.removeItem(`watchtivo.simklShelf.${link}`).catch(() => {}); }).catch(() => {});
+      AsyncStorage.multiRemove([`watchtivo.mdbSync.${id}`, `watchtivo.traktSync.${id}`, `watchtivo.simklSync.${id}`, ...['watchtivo.playerPrefs', 'watchtivo.sourcePrefs', Keys.mdblistKey, Keys.showPosterTitles].map((base) => profileKey(base, id))]).catch(() => {});
       deleteLayouts(id);
       let list = profiles.filter((x) => x.id !== id);
       // Laatste profiel verwijderd: begin met een nieuw, leeg profiel
@@ -1142,6 +1144,12 @@ export const readProfilePlaylists = (profileID: string) => readJSON<Playlist[]>(
 export const profileOpening = async (profileID: string) => {
   const [playlists, page] = await Promise.all([readProfilePlaylists(profileID), readStartPage(profileID)]);
   return playlists.length === 0 ? 'welcome' : page === 'live' ? 'plain' : 'button';
+};
+
+/** De bovenkant van de pagina waar dit profiel op opent; leeg bij Live of als het profiel nog nooit open is geweest. */
+export const profilePage = async (profileID: string) => {
+  const page = await readStartPage(profileID);
+  return page === 'films' || page === 'series' ? openingOf(profileID, page === 'films' ? 'movie' : 'series') : undefined;
 };
 
 /** Een nieuwe playlist klaarzetten voor een profiel dat nog niet open is; zodra het opent, wordt hij geladen. */

@@ -13,7 +13,7 @@ import { Theme } from '@/components/theme';
 import type { ServiceSync, SyncPart } from '@/lib/sync';
 import { useSettings } from '@/state/AppState';
 
-/** Onderdelen die elke koppeling (MDBList, Trakt) gebruikt. */
+/** Onderdelen die elke koppeling (MDBList, Trakt, Simkl) gebruikt. */
 export function BigButton({ label, onPress, light, busy, disabled, icon }: { label: string; onPress(): void; light?: boolean; busy?: boolean; disabled?: boolean; icon?: keyof typeof Ionicons.glyphMap }) {
   const color = light ? '#111' : '#fff';
   return (
@@ -34,7 +34,7 @@ export function Step({ n, title }: { n: number; title: string }) {
 }
 
 /** "Gelukt", vlak na het koppelen. */
-export function LinkDone({ service, name }: { service: 'mdblist' | 'trakt'; name?: string }) {
+export function LinkDone({ service, name }: { service: keyof typeof SERVICES; name?: string }) {
   useEffect(() => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); }, []);
   return (
     <View style={{ alignItems: 'center', gap: 26, paddingTop: 70 }}>
@@ -52,7 +52,7 @@ export function LinkDone({ service, name }: { service: 'mdblist' | 'trakt'; name
 }
 
 /** Overzicht van een koppeling: hoe het ermee staat en wat er meedoet. */
-export function LinkedService({ service, sync: link, name, problem: trouble, onUnlink }: { service: 'mdblist' | 'trakt'; sync: ServiceSync; name?: string; /** Iets mis met het account zelf */ problem?: string; onUnlink(): void }) {
+export function LinkedService({ service, sync: link, name, problem: trouble, onUnlink }: { service: keyof typeof SERVICES; sync: ServiceSync; name?: string; /** Iets mis met het account zelf */ problem?: string; onUnlink(): void }) {
   const label = link.service.name;
   const sync = link.useStatus();
   const { busy, button } = useSyncButton(sync, link.syncNow);

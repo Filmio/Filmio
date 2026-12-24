@@ -1,15 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { getLocales } from 'expo-localization';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { playProfileIntro } from '@/components/ProfileIntro';
 import { SettingsCard, SettingsRow, useAmbientURL } from '@/components/settingsUI';
 import { Segments, SetupStep, useFilmPicture } from '@/components/SetupStep';
-import { SubtitleText } from '@/components/SubtitleText';
+import { SubtitleStage, SubtitleText } from '@/components/SubtitleText';
 import { LANGUAGES, languageName, setPrefs, setSubtitleStyle, type SubtitleStyle, usePrefs } from '@/lib/prefs';
 import { markWhoDone, profileOpening, profileColor, useSettings } from '@/state/AppState';
 
@@ -31,7 +28,7 @@ const SAMPLE: Record<string, string> = {
   eu: 'Zer moduz zaude?', bg: 'Как си?', ca: 'Com estàs?', et: 'Kuidas sul läheb?', he: 'מה שלומך?', hu: 'Hogy vagy?', is: 'Hvernig hefurðu það?', id: 'Apa kabar?', hr: 'Kako si?', lv: 'Kā tev iet?', lt: 'Kaip sekasi?', uk: 'Як справи?', fa: 'حالت چطوره؟', sr: 'Kako si?', sl: 'Kako si?', sk: 'Ako sa máš?', th: 'สบายดีไหม', cs: 'Jak se máš?', vi: 'Bạn khỏe không?',
 };
 const LATER = 'Je kunt dit later wijzigen in Instellingen.';
-const SIZES = [{ value: '18', label: 'Klein' }, { value: '22', label: 'Normaal' }, { value: '28', label: 'Groot' }];
+const SIZES = [{ value: '24', label: 'Klein' }, { value: '30', label: 'Normaal' }, { value: '36', label: 'Groot' }];
 type Look = 'shadow' | 'box' | 'yellow';
 const LOOKS: Record<Look, Partial<SubtitleStyle>> = {
   shadow: { color: '#FFFFFF', background: 'none', edge: 'shadow' }, box: { color: '#FFFFFF', background: 'half', edge: 'off' }, yellow: { color: '#FFE45C', background: 'none', edge: 'shadow' },
@@ -89,7 +86,7 @@ export default function SetupScreen() {
   );
   return (
     <SetupStep key={step} {...frame} title="Stijl van ondertitels" text={`Zo staan de ondertitels in beeld.\n${LATER}`} button="Beginnen met kijken" busy={ending} onNext={finish}>
-      <Sample text={SAMPLE[subs] ?? SAMPLE.nl} style={prefs.subtitleStyle} />
+      <SubtitleStage><SubtitleText text={SAMPLE[subs] ?? SAMPLE.nl} style={prefs.subtitleStyle} /></SubtitleStage>
       <Segments label="Grootte" value={String(prefs.subtitleStyle.size)} options={SIZES} onChange={(size) => setSubtitleStyle({ size: Number(size), system: false })} />
       <Segments label="Stijl" value={lookOf(prefs.subtitleStyle)} onChange={(look) => setSubtitleStyle({ ...LOOKS[look], system: false })}
         options={[{ value: 'shadow', label: 'Schaduw' }, { value: 'box', label: 'Vlak' }, { value: 'yellow', label: 'Geel' }]} />
@@ -111,14 +108,3 @@ function LanguageList({ top, value, none, onChange }: { top: string[]; value: st
   return <>{card(top)}{card(LANGUAGES.map((l) => l.code).filter((code) => !top.includes(code)))}</>;
 }
 
-/** Beeld uit een film van nu, met de ondertiteling zoals die in de speler komt. */
-function Sample({ text, style }: { text: string; style: SubtitleStyle }) {
-  const url = useFilmPicture();
-  return (
-    <LinearGradient colors={['#454860', '#262838']} style={{ aspectRatio: 16 / 9, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 16 }}>
-      {url ? <Image source={url} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
-      <LinearGradient colors={['transparent', 'rgba(0,0,0,0.55)']} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
-      <View accessible accessibilityLabel={`Voorbeeld: ${text}`}><SubtitleText text={text} style={style} /></View>
-    </LinearGradient>
-  );
-}

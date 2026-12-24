@@ -3,7 +3,7 @@ import { type SFSymbol, SymbolView } from 'expo-symbols';
 import { Platform, View } from 'react-native';
 import type { ToolID } from '@/lib/prefs';
 
-type IconID = ToolID | 'collapse' | 'episodes';
+type IconID = ToolID | 'collapse';
 type Fallback = keyof typeof MaterialCommunityIcons.glyphMap;
 
 /** Op de iPhone de iconen van Apple zelf; elders het icoon dat er het meest op lijkt. */

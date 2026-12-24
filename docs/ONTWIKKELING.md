@@ -4,7 +4,7 @@
 - De app had eerder een andere naam. Bewaarde gegevens heten nu `watchtivo.…`; `expo/src/lib/store.ts` leest ook nog wat onder
   de oude naam staat. Gebruik in de app altijd die `store` (nooit AsyncStorage rechtstreeks) en haal dat vangnet niet weg:
   anders zijn gebruikers hun playlists, favorieten en instellingen kwijt. De slug `lumio` in `app.json` hoort bij het Expo-project en moet blijven.
-- Geen sleutels, wachtwoorden of tokens in de code: die staan in GitHub Secrets (`EXPO_TOKEN`, `TMDB_KEY`, `OMDB_KEY`, `TRAKT_ID`).
+- Geen sleutels, wachtwoorden of tokens in de code: die staan in GitHub Secrets (`EXPO_TOKEN`, `TMDB_KEY`, `OMDB_KEY`, `TRAKT_ID`, `SIMKL_ID`, `TVDB_KEY`).
 - Geen ongebruikte code bewaren; `npm run typecheck` in `expo/` meldt die. Het uitgewerkte Premium-ontwerp (pagina, abonnement, tickets)
   is apart bewaard als zip bij de eigenaar.
 - Elke push naar `main` die `expo/` raakt, publiceert automatisch een update voor Expo Go.

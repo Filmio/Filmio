@@ -3,7 +3,7 @@ name: Watchtivo voor Expo Go
 # Publiceert de Expo-app (map expo/) als update voor Expo Go, via GitHub Actions
 # in plaats van EAS Workflows (die gebruiken het beperkte CI-tegoed van Expo).
 # Nodig als repository-secret: EXPO_TOKEN (Expo access token), TMDB_KEY en OMDB_KEY (posters en scores).
-# Mag ook: TRAKT_ID (Client ID van Trakt); zonder staat Trakt in de app op "Binnenkort".
+# Mag ook: TRAKT_ID (Client ID van Trakt); zonder staat Trakt in de app op "Binnenkort". Net zo SIMKL_ID (Client ID van Simkl).
 
 on:
   push:
@@ -42,6 +42,8 @@ jobs:
           TMDB: ${{ secrets.TMDB_KEY }}
           OMDB: ${{ secrets.OMDB_KEY }}
           TRAKT: ${{ secrets.TRAKT_ID }}
+          TVDB: ${{ secrets.TVDB_KEY }}
+          SIMKL: ${{ secrets.SIMKL_ID }}
         run: |
           # Werkt een sleutel niet, dan niet publiceren: de vorige versie blijft dan gewoon staan
           fout=0
@@ -57,6 +59,20 @@ jobs:
           else
             echo "::notice::TRAKT_ID ontbreekt, Trakt staat op Binnenkort"
           fi
+          TVDB="$(printf %s "$TVDB" | xargs)"
+          if [ -n "$TVDB" ]; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 -H 'Content-Type: application/json' -d "{\"apikey\":\"$TVDB\"}" https://api4.thetvdb.com/v4/login)
+            [ "$code" = 200 ] && echo "::notice::TVDB_KEY werkt" || { echo "::error::TVDB_KEY werkt niet (antwoord $code, lengte ${#TVDB})"; fout=1; }
+          else
+            echo "::notice::TVDB_KEY ontbreekt, TheTVDB is niet te kiezen voor afleveringen"
+          fi
+          SIMKL="$(printf %s "$SIMKL" | xargs)"
+          if [ -n "$SIMKL" ]; then
+            code=$(curl -s -o /tmp/simkl.json -w '%{http_code}' --max-time 30 --retry 2 -A Watchtivo/1.0 "https://api.simkl.com/oauth2/device?client_id=$SIMKL&app-name=watchtivo&app-version=1.0" --data-urlencode "client_id=$SIMKL" --data-urlencode 'scope=media:read media:write')
+            if [ "$code" = 200 ] && grep -q user_code /tmp/simkl.json; then echo "::notice::SIMKL_ID werkt"; else echo "::error::SIMKL_ID werkt niet (antwoord $code, lengte ${#SIMKL}, $(jq -r '.error // empty' /tmp/simkl.json 2>/dev/null))"; fout=1; fi
+          else
+            echo "::notice::SIMKL_ID ontbreekt, Simkl staat op Binnenkort"
+          fi
           exit $fout
 
       - name: Pakketten installeren
@@ -70,4 +86,6 @@ jobs:
           EXPO_PUBLIC_TMDB_KEY: ${{ secrets.TMDB_KEY }}
           EXPO_PUBLIC_OMDB_KEY: ${{ secrets.OMDB_KEY }}
           EXPO_PUBLIC_TRAKT_ID: ${{ secrets.TRAKT_ID }}
+          EXPO_PUBLIC_TVDB_KEY: ${{ secrets.TVDB_KEY }}
+          EXPO_PUBLIC_SIMKL_ID: ${{ secrets.SIMKL_ID }}
         run: npx --yes eas-cli@latest update --channel main --platform ios --message "Watchtivo update" --non-interactive

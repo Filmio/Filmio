@@ -8,7 +8,7 @@ import { nowAndNext } from '@/lib/epg';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { Theme } from './theme';
 
-export function ChannelRow({ channel }: { channel: Channel }) {
+export function ChannelRow({ channel, folder }: { channel: Channel; /** Map waar hij in staat, als dezelfde zender vaker voorkomt; komt in plaats van wat er straks is */ folder?: string }) {
   const { favorites, toggleFavorite } = useUserData();
   const isFavorite = favorites.has(channel.id);
   const { epg } = useLibrary();
@@ -35,7 +35,12 @@ export function ChannelRow({ channel }: { channel: Channel }) {
         {now ? (
           <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13 }}>Nu: {now.title}</Text>
         ) : channel.number ? <Text style={{ color: Theme.secondaryText, fontSize: 13 }}>Kanaal {channel.number}</Text> : null}
-        {next ? <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 12 }}>{time(next.start)} {next.title}</Text> : null}
+        {folder ? (
+          <View accessible accessibilityLabel={`Map ${folder}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Ionicons name="folder-outline" size={13} color="rgba(255,255,255,0.7)" />
+            <Text numberOfLines={1} style={{ flex: 1, color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>{folder}</Text>
+          </View>
+        ) : next ? <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 12 }}>{time(next.start)} {next.title}</Text> : null}
       </View>
       {isFavorite ? <Ionicons name="heart" size={15} color="#fff" /> : null}
       <Ionicons name="play" size={15} color={Theme.secondaryText} />

@@ -4,7 +4,7 @@ import { ownChoice } from './cleanNames';
 
 /** Alle keuzes uit Instellingen (Inhoud, Speler, Ondertitels, Uiterlijk en Meldingen). Elk profiel heeft eigen keuzes. */
 export type EngineChoice = 'auto' | 'aether' | 'ksplayer';
-export type ToolID = 'subtitles' | 'audio' | 'more' | 'rotate';
+export type ToolID = 'episodes' | 'subtitles' | 'audio' | 'more' | 'rotate';
 export type TabID = 'index' | 'films' | 'series' | 'live' | 'find';
 
 export interface SubtitleStyle {
@@ -21,16 +21,17 @@ export interface SubtitleStyle {
   italic: boolean;
 }
 export const SUBTITLE_DEFAULT: SubtitleStyle = {
-  system: false, font: 'system', size: 22, color: '#FFFFFF', background: 'none', edge: 'shadow', edgeColor: '#000000', position: 'bottom', margin: 0, bold: false, italic: false,
+  system: false, font: 'system', size: 30, color: '#FFFFFF', background: 'none', edge: 'shadow', edgeColor: '#000000', position: 'bottom', margin: 0, bold: false, italic: false,
 };
-export const TOOLS_DEFAULT: ToolID[] = ['subtitles', 'audio', 'more', 'rotate'];
+export const TOOLS_DEFAULT: ToolID[] = ['episodes', 'subtitles', 'audio', 'more', 'rotate'];
 export const TABS_DEFAULT: TabID[] = ['films', 'series', 'live'];
 
 export interface Prefs {
   // Inhoud
   channelSort: 'manual' | 'az' | 'za' | 'number';
   channelFavSort: 'default' | 'az' | 'added';
-  channelFolderSort: 'manual' | 'az' | 'za';
+  /** default = zoals in de playlist, manual = je eigen volgorde */
+  channelFolderSort: 'default' | 'manual' | 'az' | 'za';
   titleSort: 'recent' | 'az' | 'year' | 'rating' | 'playlist';
   titleFavSort: 'default' | 'az' | 'added' | 'year';
   hideAnime: boolean;
@@ -56,9 +57,13 @@ export interface Prefs {
   liveWindow: number;
   liveStep: number;
   subtitleStyle: SubtitleStyle;
+  /** Bewaard sinds normale ondertitels 30 px zijn; daarvoor was dat 22 */
+  subtitleNormal30: boolean;
   // Uiterlijk
   metaLang: string;
   posterSource: 'tmdb' | 'playlist';
+  /** Titels, beschrijvingen en beelden van afleveringen */
+  episodeSource: 'tmdb' | 'tvdb';
   startPage: TabID;
   clock: '24' | '12';
   tabs: TabID[];
@@ -77,12 +82,12 @@ export interface Prefs {
 }
 
 const DEFAULTS: Prefs = {
-  channelSort: 'manual', channelFavSort: 'default', channelFolderSort: 'manual', titleSort: 'recent', titleFavSort: 'default',
+  channelSort: 'manual', channelFavSort: 'default', channelFolderSort: 'default', titleSort: 'recent', titleFavSort: 'default',
   hideAnime: false, hideAdult: false,
   engineLive: 'auto', engineVOD: 'auto', audioLang: '', subtitles: 'vod', subtitleLang: '', forced: false, asyncDecode: true,
   tools: TOOLS_DEFAULT, autoNext: true, nextButton: true, nextBefore: 0, skipIntro: true, autoSkipIntro: false, back: 10, forward: 10,
-  liveRewind: true, liveWindow: 60, liveStep: 15, subtitleStyle: SUBTITLE_DEFAULT,
-  metaLang: 'nl-NL', posterSource: 'tmdb', startPage: 'films', clock: '24', tabs: TABS_DEFAULT,
+  liveRewind: true, liveWindow: 60, liveStep: 15, subtitleStyle: SUBTITLE_DEFAULT, subtitleNormal30: true,
+  metaLang: 'nl-NL', posterSource: 'tmdb', episodeSource: 'tmdb', startPage: 'films', clock: '24', tabs: TABS_DEFAULT,
   hideChannelNames: false, rawLogos: true,
   posterScore: 'none',
   hiddenLabels: [], hiddenFolderLabels: [], engineOnce: true,
@@ -109,9 +114,21 @@ export async function loadPrefs(id: string) {
     for (const k of Object.keys(saved)) if (!(k in DEFAULTS)) delete (saved as Record<string, unknown>)[k];
     // De speler van Apple is geen keuze meer
     for (const k of ['engineLive', 'engineVOD'] as const) if ((saved[k] as string) === 'apple' || !saved.engineOnce) delete saved[k];
+    // In 1.79.0 was TheTVDB nog een metadata-bron; nu is het een keuze voor afleveringen
+    if ((saved.posterSource as string) === 'tvdb') { delete saved.posterSource; saved.episodeSource = 'tvdb'; }
+    // Vroeger was handmatig de standaard: wie de mappen al eens versleepte, houdt zijn eigen volgorde
+    if (!saved.channelFolderSort) {
+      const live = await AsyncStorage.getItem(id === 'default' ? 'watchtivo.live' : `watchtivo.live.${id}`);
+      const order = live ? (JSON.parse(live) as { order?: object }).order : undefined;
+      if (Object.keys(order ?? {}).some((k) => !/:(movie|series)$/.test(k))) saved.channelFolderSort = 'manual';
+    }
     // Zenders en mappen hadden eerst samen één lijst
     if (saved.hiddenLabels && !saved.hiddenFolderLabels) saved.hiddenFolderLabels = saved.hiddenLabels;
     for (const k of ['hiddenLabels', 'hiddenFolderLabels'] as const) if (saved[k] && !ownChoice(saved[k])) delete saved[k];
+    if (saved.subtitleStyle?.size === 22 && !saved.subtitleNormal30) saved.subtitleStyle.size = SUBTITLE_DEFAULT.size;
+    delete saved.subtitleNormal30;
+    // De knop Afleveringen stond eerst altijd vooraan en is nu ook te verplaatsen
+    if (saved.tools && !saved.tools.includes('episodes')) saved.tools = ['episodes', ...saved.tools];
     if (saved.tabs) { saved.tabs = saved.tabs.filter((t) => t !== 'index'); if (!saved.tabs.length) delete saved.tabs; }
     next = { ...DEFAULTS, ...saved, subtitleStyle: { ...SUBTITLE_DEFAULT, ...saved.subtitleStyle } };
   } catch { /* standaard */ }

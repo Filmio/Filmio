@@ -11,12 +11,15 @@ export interface HomePage {
   hero: HeroEntry[];
   trending: PosterItem[];
   rows: { id: string; title: string; items: PosterItem[] }[];
+  /** De eerste rijen precies zoals ze in beeld stonden: die staan er meteen als je een profiel kiest */
+  top?: TopRow[];
 }
+export interface TopRow { title: string; wide?: boolean; items: { id: string; image?: string; rank?: number; /** Alleen bij Verder kijken */ name?: string; logo?: string; line?: string; done?: number }[] }
 
 const pages = new Map<string, HomePage>();
 let profile = 'default';
 const file = (name: string, app = APP_NAME) => new File(Paths.document, `${app}-${name.replace(/[^A-Za-z0-9._-]/g, '')}.json`);
-const pageName = (kind: string) => `home-${kind}-${profile}`;
+const pageName = (kind: string, id = profile) => `home-${kind}-${id}`;
 
 async function read<T>(name: string): Promise<T | undefined> {
   try {
@@ -42,12 +45,21 @@ async function write(name: string, value: unknown) {
 /** Vóór het eerste scherm inlezen, zodat Films en Series direct gevuld zijn. */
 export async function preloadHome(profileID: string) {
   profile = profileID;
-  await Promise.all(['movie', 'series'].map(async (kind) => {
-    const name = pageName(kind);
-    if (pages.has(name)) return;
+  await Promise.all(['movie', 'series'].map((kind) => preload(kind, profileID)));
+}
+async function preload(kind: string, profileID: string): Promise<HomePage | undefined> {
+  const name = pageName(kind, profileID);
+  if (!pages.has(name)) {
     const page = await read<HomePage>(name);
-    if (page && Array.isArray(page.hero) && Array.isArray(page.trending) && Array.isArray(page.rows)) pages.set(name, page);
-  }));
+    if (page && Array.isArray(page.hero) && Array.isArray(page.trending) && Array.isArray(page.rows) && !pages.has(name)) pages.set(name, page);
+  }
+  return pages.get(name);
+}
+/** Hoe Films of Series van dit profiel opent, ook als het profiel nog niet gekozen is. */
+export interface Opening { hero: HeroEntry; slides: number; rows: TopRow[] }
+export async function openingOf(profileID: string, kind: 'movie' | 'series'): Promise<Opening | undefined> {
+  const page = await preload(kind, profileID);
+  return page?.hero[0]?.imageURL ? { hero: page.hero[0], slides: page.hero.length, rows: page.top ?? [] } : undefined;
 }
 export const cachedHome = (kind: string) => pages.get(pageName(kind));
 

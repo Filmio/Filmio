@@ -2,6 +2,7 @@ import AsyncStorage from '@/lib/store';
 import type { MediaKind, Ratings, TMDBDetails, TMDBItem } from './types';
 import { OMDB_KEY, TMDB_KEY } from './keys';
 import { getPrefs } from './prefs';
+import { withTVDB } from './tvdb';
 import { fetchWithTimeout, J, type Json, tmdbImage, normalize } from './utils';
 
 /** Taal van titels en beschrijvingen (Instellingen → Uiterlijk → Metadata-taal) */
@@ -231,8 +232,12 @@ async function mdblistRatings(tmdbID: number, kind: 'movie' | 'series'): Promise
   }
 }
 
-/** IMDb-nummer van een serie */
-export const seriesIMDb = async (tmdbID: number) => J.str((await get(`/tv/${tmdbID}/external_ids`)).imdb_id);
+/** Nummers van een serie bij IMDb en TheTVDB */
+export async function titleIDs(tmdbID: number) {
+  const ids = await get(`/tv/${tmdbID}/external_ids`);
+  return { imdb: J.str(ids.imdb_id), tvdb: J.int(ids.tvdb_id) };
+}
+export const seriesIMDb = async (tmdbID: number) => (await titleIDs(tmdbID)).imdb;
 
 /** IMDb- en Rotten Tomatoes-score via OMDb (op basis van het IMDb-id uit TMDB). */
 async function omdbRatings(tmdbID: number, kind: 'movie' | 'series'): Promise<Ratings | undefined> {
@@ -514,8 +519,9 @@ export async function seasonEpisodes(tvID: number, season: number): Promise<Seas
         runtime: J.int(o.runtime),
       };
     });
-    seasonCache.set(key, list);
-    return list;
+    const best = await withTVDB(tvID, season, list);
+    if (best.final) seasonCache.set(key, best.list);
+    return best.list;
   } catch {
     return [];
   }
@@ -628,7 +634,7 @@ export async function personDetails(id: number): Promise<PersonDetails | undefin
   }
 }
 
-/** Na het wisselen van taal alles opnieuw opvragen. */
+/** Na het wisselen van taal of bron alles opnieuw opvragen. */
 export function clearMetadata() {
   detailCache.clear(); trendingCache.clear(); fullCache.clear(); seasonCache.clear();
 }

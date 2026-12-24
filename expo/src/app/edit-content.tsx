@@ -65,14 +65,14 @@ export default function EditContentScreen() {
       <Pressable onPress={press} hitSlop={12} accessibilityRole="button"><Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>{action}</Text></Pressable>
     </View>
   );
-  /** Rode min verbergt, groene plus toont; tik op de naam om hem te wijzigen. */
+  /** Oogje open = zichtbaar, met een streep erdoor = verborgen; tik op de naam om hem te wijzigen. */
   const content = (f: MediaFolder, hidden: boolean) => (
     <>
       <Pressable onPress={() => toggle(f)} hitSlop={{ top: 6, bottom: 6, left: 14, right: 6 }} accessibilityRole="button" accessibilityLabel={hidden ? `${f.name} tonen` : `${f.name} verbergen`} style={{ width: 40, height: ROW, justifyContent: 'center' }}>
-        <Ionicons name={hidden ? 'add-circle' : 'remove-circle'} size={26} color={hidden ? '#34C759' : '#FF6B5E'} />
+        <Ionicons name={hidden ? 'eye-off-outline' : 'eye-outline'} size={21} color={hidden ? 'rgba(255,255,255,0.45)' : '#fff'} />
       </Pressable>
       <Pressable onPress={() => askFolderName(f)} accessibilityLabel={`Naam van ${f.name} wijzigen`} style={{ flex: 1, height: ROW, justifyContent: 'center' }}>
-        <Text numberOfLines={1} style={{ color: hidden ? 'rgba(255,255,255,0.6)' : '#fff', fontSize: 17 }}>{f.name}</Text>
+        <Text numberOfLines={1} style={{ color: hidden ? 'rgba(255,255,255,0.55)' : '#fff', fontSize: 17 }}>{f.name}</Text>
         <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13 }}>
           {[`${f.count} ${tab === 'live' ? (f.count === 1 ? 'zender' : 'zenders') : f.count === 1 ? 'titel' : 'titels'}`, f.name !== f.original ? f.original : undefined].filter(Boolean).join(' · ')}
         </Text>

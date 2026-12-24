@@ -7,7 +7,7 @@ import * as TMDB from './tmdb';
 import { type Episode, isFinished, type Series, type TMDBItem, type WatchProgress } from './types';
 import { J, type Json, normalize, tmdbBackdrop } from './utils';
 
-/** Favorieten, kijkvoortgang en bekeken titels gelijk houden met een dienst (MDBList, Trakt). Elk profiel kiest zelf wat er meedoet. */
+/** Favorieten, kijkvoortgang en bekeken titels gelijk houden met een dienst (MDBList, Trakt, Simkl). Elk profiel kiest zelf wat er meedoet. */
 const IDS_KEY = 'watchtivo.mdbSync.ids';
 /** Zo vaak kijken we bij de dienst of er iets is veranderd, zolang de app open is */
 const EVERY = 5 * 60_000;
@@ -55,6 +55,12 @@ export interface SyncService {
   sendSeen(auth: string, keys: string[], when: (key: string) => number): Promise<void>;
   /** Wordt deze titel op dit moment al live doorgegeven door de speler? */
   watching?(key: string): boolean;
+  /** Staat er wel, maar op een andere lijst (bekeken, bezig): dan is een favoriet daar niet weggehaald en hoeft hij er niet bij */
+  elsewhere?(key: string): TMDBItem | undefined;
+  /** Zo vaak kijken (ms) als de dienst dat minder vaak wil */
+  every?: number;
+  /** Bewaart per film of serie maar één plek waar je gebleven bent */
+  onePerTitle?: boolean;
 }
 
 export const asItem = (id: number, kind: 'movie' | 'series', o?: Json): TMDBItem => {
@@ -179,6 +185,7 @@ export function createSync(service: SyncService, useLink: () => string) {
           }
           const remote = await service.fetchList(key);
           if (!same()) return;
+          for (const k of [...local.keys(), ...Object.keys(saved.both)]) { const item = remote.has(k) ? undefined : service.elsewhere?.(k); if (item) remote.set(k, item); }
           await translate([...remote].filter(([k, item]) => !local.has(k) && !saved.both[k] && !own(item)));
           if (!same()) return;
           next.missing = [...remote].filter(([k, item]) => !local.has(k) && !saved.both[k] && !own(item)).map(([, item]) => translated.get(`${item.mediaType}:${item.id}`)?.title ?? item.title).filter(Boolean);
@@ -248,7 +255,10 @@ export function createSync(service: SyncService, useLink: () => string) {
               done.add(k);
               pulled.push({ ...entry, position: (r.percent / 100) * entry.duration, updatedAt: r.at || started });
             }
-            const push = plan.push.filter((k) => !service.watching?.(k)).sort((a, b) => local.get(b)!.at - local.get(a)!.at);
+            const titles = new Set<string>();
+            const push = plan.push.filter((k) => !service.watching?.(k)).sort((a, b) => local.get(b)!.at - local.get(a)!.at)
+              // De nieuwste aflevering telt; een oudere zou die overschrijven
+              .filter((k) => { const title = k.split(':', 2).join(':'); if (!service.onePerTitle || !titles.has(title)) { titles.add(title); return true; } return false; });
             for (const k of push.slice(0, 40)) await service.sendPosition(key, k, local.get(k)!.percent);
             for (const k of plan.clear) {
               const r = remote.get(k)!;
@@ -332,9 +342,9 @@ export function createSync(service: SyncService, useLink: () => string) {
       return () => clearTimeout(t);
     }, [ready, user.progress]);
     useEffect(() => {
-      const sub = AppState.addEventListener('change', (s) => { if (s === 'active' && (dirty.current || Date.now() - (status.at ?? 0) > RECENT)) runRef.current(true); });
+      const sub = AppState.addEventListener('change', (s) => { if (s === 'active' && (dirty.current || Date.now() - (status.at ?? 0) > (service.every ?? RECENT))) runRef.current(true); });
       // iOS zet de app op de achtergrond stil: dan loopt de klok niet en wordt er bij terugkomst meteen gekeken
-      const timer = setInterval(() => { if (AppState.currentState !== 'background') runRef.current(true); }, EVERY);
+      const timer = setInterval(() => { if (AppState.currentState !== 'background') runRef.current(true); }, service.every ?? EVERY);
       return () => { sub.remove(); clearInterval(timer); };
     }, []);
     return null;

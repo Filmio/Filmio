@@ -9,7 +9,8 @@ import { useEffect } from 'react';
 import { Theme } from '@/components/theme';
 import { useCast } from '@/lib/cast';
 import { planEpisodeAlerts } from '@/lib/episodeAlerts';
-import { mdbSync, traktSync } from '@/lib/syncs';
+import { simklReady } from '@/lib/simkl';
+import { mdbSync, simklSync, traktSync } from '@/lib/syncs';
 import { keepUpright } from '@/lib/orientation';
 import { usePref } from '@/lib/prefs';
 import { prepareSearch } from '@/lib/searchHome';
@@ -74,6 +75,7 @@ export default function RootLayout() {
       <SearchPrepare />
       <mdbSync.Sync />
       {traktReady ? <traktSync.Sync /> : null}
+      {simklReady ? <simklSync.Sync /> : null}
     </AppProviders>
     <ProfileIntroHost />
     </>

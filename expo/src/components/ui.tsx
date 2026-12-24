@@ -175,11 +175,11 @@ export function PageDots({ count, index }: { count: number; index: number }) {
   );
 }
 
-export function SectionHeader({ title, onPress }: { title: string; onPress?: () => void }) {
+export function SectionHeader({ title, onPress, arrow = !!onPress }: { title: string; onPress?: () => void; arrow?: boolean }) {
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: Theme.pad }}>
       <Text style={{ color: '#fff', fontSize: 21, fontWeight: '600' }}>{title}</Text>
-      {onPress ? <Ionicons name="chevron-forward" size={20} color="#fff" /> : null}
+      {arrow ? <Ionicons name="chevron-forward" size={20} color="#fff" /> : null}
     </View>
   );
   return onPress ? <Pressable onPress={onPress}>{content}</Pressable> : content;
@@ -226,6 +226,17 @@ function NoPoster({ item, width }: { item: PosterItem; width: number }) {
 }
 
 const SCORE_NAMES = { none: '', imdb: 'IMDb', tmdb: 'TMDB', rt: 'RT' };
+/** Alleen het uiterlijk van een poster */
+export const PosterFace = ({ image, rank, title }: { image?: string; rank?: number; title?: string }) => (
+  <View style={{ width: Theme.posterWidth }}>
+    <View style={{ aspectRatio: 2 / 3, borderRadius: Theme.posterRadius, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.07)' }}>
+      {image ? <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      {rank ? <Text style={[styles.rank, { position: 'absolute', top: 6, left: 9 }]}>{rank}</Text> : null}
+    </View>
+    {title ? <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 13, fontWeight: '500', marginTop: 6, textAlign: 'center' }}>{title}</Text> : null}
+  </View>
+);
+
 export const PosterCard = memo(function PosterCard({ item, width = Theme.posterWidth, dimsUnavailable = false, hideHeart = false }: { item: PosterItem; width?: number; dimsUnavailable?: boolean; /** In Favorieten is een hartje overbodig */ hideHeart?: boolean }) {
   const { favorites, watched } = useMarks();
   const { showPosterTitles } = useSettings();

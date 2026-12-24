@@ -26,6 +26,139 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.86.0', date: '2026-12-25', title: "Logos for films in the player",
+    intro: "The player now shows the logo of a film, just like with series.",
+    added: [
+      { title: "Logo of the film", text: "When you watch a film, the bottom of the player now shows the logo of that film instead of its name in plain letters. With series you already saw the logo, with the episode below it. If there is no logo for a film, you still see its name." },
+    ],
+  },
+  {
+    version: '1.85.2', date: '2026-12-25', title: "A simpler Over page",
+    intro: "Bronnen en licenties took the place of Privacy.",
+    improved: [
+      { title: "Bronnen en licenties as a tile", text: "In Settings → Over, Bronnen en licenties is now one of the four tiles. The separate row at the bottom is gone, so everything fits together. The page Privacy has been removed." },
+    ],
+  },
+  {
+    version: '1.85.1', date: '2026-12-25', title: "A proper privacy statement",
+    intro: "The privacy page is now a clear and complete statement.",
+    improved: [
+      { title: "Privacy statement rewritten", text: "Settings → Over → Privacy now reads as a real privacy statement. It has four parts: the starting point, what is stored on your device, which outside services receive something and why, and what is exchanged when you connect an account. New are the notes about your IP address, about what stays with a service after you disconnect it, and the date of the last change." },
+    ],
+  },
+  {
+    version: '1.85.0', date: '2026-12-25', title: "Your whole page right away, and folders in search",
+    intro: "After you choose a profile the whole page is there at once, and in search you can tell channels with the same name apart.",
+    added: [
+      { title: "Folder of a channel in search", text: "Is the same channel in your playlist more than once? In search you now see below each one which folder it is in, for example Nederland or Nederland 4K. That line replaces the programme that comes next. A channel you find only once still shows what comes next." },
+    ],
+    improved: [
+      { title: "The whole page at once when choosing a profile", text: "Choosing a profile first only showed the large picture at the top, and the rest of the page came later. Watchtivo now prepares your start page behind \"Wie kijkt er?\". If you choose the profile you used last, that screen fades away and the complete page is already there, including the tab bar. If you choose another profile, you immediately see its page as you left it, with the title, the buttons and the first rows, while Watchtivo opens it." },
+      { title: "Privacy is written again", text: "The text in Settings → Over → Privacy was not correct everywhere. It now says in short, plain sentences what stays on your iPhone, which service gets what, and what is only sent when you connect a service yourself. For example, it now tells you that your login is part of the links to your films and channels, and that your TV gets the link when you use Chromecast or AirPlay." },
+      { title: "Shorter Bronnen en licenties", text: "The line below the list in Settings → Over → Bronnen en licenties is gone." },
+    ],
+    fixed: [
+      { title: "Logo and name when sharing Watchtivo", text: "If you tapped Watchtivo delen in Settings → Over, only a line of text was shared. Now a picture with the logo and the name goes with it, and you also see it at the top of the share window." },
+    ],
+  },
+  {
+    version: '1.84.3', date: '2026-12-25', title: "A smaller eye",
+    intro: "The eye in Inhoud bewerken is a bit smaller.",
+    improved: [
+      { title: "Smaller eye in front of folders", text: "In Settings → Inhoud → Inhoud bewerken, the eye in front of every folder is now a bit smaller, so the names of your folders stand out more. The spot you can tap is just as large as before." },
+    ],
+  },
+  {
+    version: '1.84.2', date: '2026-12-24', title: "An eye to show or hide folders",
+    intro: "In Inhoud bewerken, an eye now shows whether a folder is visible.",
+    improved: [
+      { title: "Eye instead of red and green icons", text: "Go to Settings → Inhoud → Inhoud bewerken. In front of every folder of Live tv, Films and Series there is now an eye. An open eye means the folder is visible, and an eye with a line through it means it is hidden. Tap the eye to change it. Before, there was a red minus and a green plus, which looked as if you were deleting or adding a folder." },
+    ],
+  },
+  {
+    version: '1.84.1', date: '2026-12-24', title: "The turning ring is back",
+    intro: "The previous loading icon is back, choosing a profile no longer shows a black screen, and the times for skipping an intro now come from IntroDB only.",
+    fixed: [
+      { title: "No black screen when choosing a profile", text: "After you chose a profile, the screen turned black while your picture flew to the top right, and only then the app appeared. Now you see the picture your start page opens with right away, during the flight. The rest of the page appears around it as soon as it is ready. The first time you open a new profile you see a soft background instead." },
+    ],
+    improved: [
+      { title: "Same example for subtitles", text: "When you create a profile and choose the style of your subtitles, the example now has the same background as in Settings → Ondertitels, instead of a picture from a film." },
+      { title: "Previous loading icon", text: "The rings that spread out from the middle are gone. You see the thin turning ring again, everywhere the app is loading: in the player, on pages and in Settings. With live TV it turns around the pause button." },
+      { title: "Only IntroDB", text: "Watchtivo used two services with nearly the same name to know where an intro, a recap and the credits are: TheIntroDB and IntroDB. That was confusing, so TheIntroDB is gone. Watchtivo first looks in the video file itself and then asks IntroDB. Viewers add these times themselves, so the button Intro overslaan can appear with fewer episodes than before. Your choices in Settings → Speler stay the same." },
+    ],
+  },
+  {
+    version: '1.84.0', date: '2026-12-24', title: "Connect Simkl",
+    intro: "Watchtivo now works together with Simkl, just like with Trakt and MDBList. The player also shows the logo of the series you watch.",
+    added: [
+      { title: "Connect your Simkl account", text: "Go to Settings → Kijkstatus → Simkl. You see a code there: tap Open simkl.com, approve it and come back. The page then continues by itself. Watchtivo never sees your password. Every profile connects its own account, and you can disconnect at any time." },
+      { title: "Favorites, progress and watched", text: "Your favorites, where you left off and what you have watched stay the same in Watchtivo and Simkl. While you watch, Simkl sees it live. With three switches you choose what takes part. Anime works too, including the seasons that Simkl counts differently." },
+      { title: "Favorites are in Plan to Watch", text: "On Simkl you find your favorites in the list Plan to Watch. Once you have watched a title, Simkl moves it to another list by itself. In Watchtivo it simply stays a favorite. If you remove a favorite that you have already watched, your watch history on Simkl is kept." },
+    ],
+    improved: [
+      { title: "Logo of the series in the player", text: "When you watch a series, the bottom of the player now shows the logo of the series, with the season, the episode and the title below it. Before, that line was above the name. If there is no logo, you see the name of the series." },
+      { title: "Works with several services at once", text: "Have you connected both Trakt and Simkl? Then both of them know what you are watching at the same time." },
+    ],
+  },
+  {
+    version: '1.83.0', date: '2026-12-24', title: "Move the episodes button too",
+    intro: "You now decide where the button for episodes goes in the player.",
+    added: [
+      { title: "Episodes button in Knoppenvolgorde", text: "Go to Settings → Speler → Knoppenvolgorde. The button Afleveringen is now there as well, so you can drag it to any spot between the other buttons. Before, it was always first and could not be moved. In the player you only see it with a series that has more than one episode. The order you already had stays the same." },
+    ],
+  },
+  {
+    version: '1.82.0', date: '2026-12-24', title: "Categories in their standard order",
+    intro: "A new profile now starts with the live TV categories in the order of your playlist, and Settings is a bit tidier.",
+    added: [
+      { title: "Standaard volgorde for categories", text: "Go to Settings → Inhoud. Under Live tv sortering, Categorieën now has the choice Standaard volgorde: your live TV categories then appear exactly as in your playlist. Every new profile starts with this. Before, a new profile was set to Handmatig, even though nothing had been moved yet." },
+      { title: "Your own order is kept", text: "If you drag a category to another spot, Categorieën switches to Handmatig by itself. You can go back to Standaard volgorde at any time. Your own order is remembered, so it returns when you choose Handmatig again. Nothing changes in the profiles you already have." },
+    ],
+    improved: [
+      { title: "Groepen removed from Settings", text: "Groepen was in Settings under Personalisatie, but only said that it was coming later. It is gone for now, so you only see things you can really use." },
+      { title: "MDBList described correctly", text: "In Settings → Over → Bronnen en licenties, MDBList now says Scores en kijkgeschiedenis. Before, it said scores and lists, while MDBList can also keep what you have watched, just like Trakt." },
+    ],
+  },
+  {
+    version: '1.81.1', date: '2026-12-24', title: "Larger subtitles, and your picture lands in one go",
+    intro: "Subtitles are easier to read, and the picture of a new profile flies straight to its place.",
+    improved: [
+      { title: "Larger subtitles", text: "Normal subtitles were rather small. Normal is now 30 px instead of 22 px. When you create a profile you choose between Klein (24 px), Normaal (30 px) and Groot (36 px), and the example shows the real size. Were your subtitles still at the old normal size? Then they become larger automatically. If you picked another size yourself, it stays the way it was. You can change it at any time in Settings → Ondertitels." },
+    ],
+    fixed: [
+      { title: "Picture moved twice after creating a profile", text: "When you finished creating a profile, your picture first flew to the profile button at the top right and then moved up a little more. The start page was still hidden at that moment and briefly reported the wrong place for the button. Your picture now lands once and stays there, and the app only appears when the button is in the right place." },
+    ],
+  },
+  {
+    version: '1.81.0', date: '2026-12-24', title: "Double tap to skip",
+    intro: "Hold your iPhone sideways and double tap the picture to skip, without searching for the buttons.",
+    added: [
+      { title: "Double tap left or right", text: "Turn your iPhone sideways while watching. Double tap the right side of the picture to skip forward, or the left side to go back. It skips just as far as the round buttons in the middle, so the number of seconds you chose in Settings → Speler applies here too. It works for films, series and live TV that can be rewound." },
+      { title: "Keep tapping to go further", text: "Do you want to skip more? Keep tapping on the same side and every tap adds another step. On that side you see how many seconds you have skipped in total. The controls stay hidden, so you keep seeing the picture." },
+    ],
+    improved: [
+      { title: "Single tap still shows the controls", text: "One tap still shows or hides the controls. When your iPhone is sideways, a tap on the left or right side takes a fraction of a second longer, because Watchtivo first waits to see if you tap again. In the middle it responds right away." },
+    ],
+  },
+  {
+    version: '1.80.0', date: '2026-12-24', title: "Choose where episode information comes from",
+    intro: "TheTVDB is now a separate choice for episodes, and Metadata-bron is simple again.",
+    added: [
+      { title: "Afleveringsgegevens", text: "Go to Settings → Uiterlijk. Right below Metadata-bron you now find Afleveringsgegevens, where you choose TMDB or TheTVDB. This decides where the titles, descriptions, pictures and dates of episodes come from, on the page of a series, in the player and when downloading. If TheTVDB does not have something, you see what TMDB has." },
+    ],
+    improved: [
+      { title: "Metadata-bron: TMDB or Provider", text: "Metadata-bron now only has TMDB and Provider. Provider was called Playlist before and uses the posters of your own provider. Had you already chosen TheTVDB there? Then it is now set for episodes automatically, and the posters come from TMDB again." },
+    ],
+  },
+  {
+    version: '1.79.0', date: '2026-12-24', title: "TheTVDB as a source for posters and descriptions",
+    intro: "You can now choose where posters, pictures and descriptions come from: TMDB, TheTVDB or your playlist.",
+    added: [
+      { title: "Choose TheTVDB", text: "Go to Settings → Uiterlijk → Metadata-bron and pick TheTVDB. Posters, backdrops, logos, titles, descriptions and episode pictures then come from TheTVDB, in the language you chose at Metadata-taal. This is especially useful for series, or if you prefer the posters of TheTVDB. You can switch back to TMDB at any time." },
+      { title: "Nothing goes missing", text: "If TheTVDB does not have something, you keep seeing the version from TMDB. Trending titles, cast, trailers and scores always come from the same places as before. On the information page you can see at the bottom that TheTVDB was used, with a link to its website." },
+    ],
+  },
+  {
     version: '1.78.2', date: '2026-12-24', title: "Checked from start to finish",
     intro: "No new features this time. The whole app was checked, and everything that could go wrong or be faster was dealt with.",
     improved: [

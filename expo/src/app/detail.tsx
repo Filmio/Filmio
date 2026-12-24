@@ -22,7 +22,9 @@ import { episodeKey, toggleEpisodeReminder, useReminders } from '@/lib/reminders
 import { artKey, useCustomBackdrop } from '@/lib/customArt';
 import { chooseAndPlay, type SourceOption } from '@/lib/sources';
 import { play } from '@/lib/player';
+import { usePref } from '@/lib/prefs';
 import * as TMDB from '@/lib/tmdb';
+import { tvdbReady } from '@/lib/tvdb';
 import {
   type DetailSubject, type Episode, isFinished, type PlaybackRequest, type PosterItem, progressFraction, type Ratings, remainingMinutes, type TMDBDetails, type TMDBItem,
 } from '@/lib/types';
@@ -61,6 +63,7 @@ function SoonCard({ logoURL, title, label, date, reminded, onHold }: { logoURL?:
 }
 
 export default function DetailScreen() {
+  const episodeSource = usePref('episodeSource');
   const { key, autoplay } = useLocalSearchParams<{ key: string; autoplay?: string }>();
   const initial = unstash<DetailSubject>(key) ?? {};
   const library = useLibrary();
@@ -535,6 +538,10 @@ export default function DetailScreen() {
                   </View>
                 ))}
               </View>
+              {/* TheTVDB is gratis zolang deze vermelding met link erbij staat */}
+              {tvdbReady && subject.series && episodeSource === 'tvdb' ? (
+                <Text onPress={() => Linking.openURL('https://thetvdb.com')} accessibilityRole="link" style={{ color: Theme.secondaryText, fontSize: 13, textDecorationLine: 'underline' }}>Afleveringsgegevens van TheTVDB</Text>
+              ) : null}
             </View>
           ) : null}
         </View>

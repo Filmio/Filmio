@@ -31,7 +31,7 @@ import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
 import { ChannelGuide } from './ChannelGuide';
-import { ArchiveBottom, CenterButtons, LiveBottom, type ToolProps, TopBar, VodBottom } from './Controls';
+import { ArchiveBottom, CenterButtons, EPISODE_LINE, LiveBottom, type ToolProps, TopBar, VodBottom } from './Controls';
 import { appleCanOpen, engineAvailable, engineOrder, fileType, preferredEngine } from './engines';
 import { EpisodePanel } from './EpisodePanel';
 import { type MenuItem, PlayerMenu } from './Menu';
@@ -40,6 +40,7 @@ import { type PauseInfo, PauseScreen } from './PauseScreen';
 import { type Skip, SkipPill } from './SkipPill';
 import { StreamInfoSheet } from './StreamInfoSheet';
 import { SwipeLayer, SwipePill, type SwipePillHandle } from './SwipeLayer';
+import { SkipFlash, type SkipFlashHandle, TapLayer } from './TapLayer';
 import { ENGINE_NAMES, type EngineID, type SurfaceHandle, type TrackState } from './types';
 
 const HIDE_AFTER = 4000;
@@ -442,7 +443,24 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     };
   };
 
-  // MARK: Trakt: doorgeven wat je kijkt, terwijl je kijkt
+  /** Logo van de film of serie, onder in beeld */
+  const [foundLogo, setFoundLogo] = useState<{ title: string; url?: string }>();
+  const title = vod ? request.seriesID ?? request.itemID : undefined;
+  useEffect(() => {
+    if (!title || request.logoURL || !library.snapshot.loadedAt) return;
+    let alive = true;
+    (async () => {
+      const own = findOwn();
+      const item = await TMDB.resolve(own?.tmdbID, own?.title ?? request.title, own?.year, request.seriesID ? 'series' : 'movie');
+      const url = item && (await TMDB.detailsOrUndefined(item))?.logoURL;
+      if (alive) setFoundLogo({ title, url });
+    })().catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [title, request.logoURL, library.snapshot.loadedAt]);
+  const logo = title ? request.logoURL ?? (foundLogo?.title === title ? foundLogo.url : undefined) : undefined;
+
+  // MARK: Trakt en Simkl: doorgeven wat je kijkt, terwijl je kijkt
   useScrobble({
     item: `${request.itemID}|${episode?.id ?? ''}`, active: vod && known && (!request.seriesID || !!episode), playing,
     percent: time.duration > 0 ? (time.position / time.duration) * 100 : 0, finished: (percent) => percent > 93,
@@ -582,7 +600,8 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       setBehind(late);
     }
   };
-  const seek = (seconds: number) => {
+  /** quiet: de bediening niet tevoorschijn halen (dubbel tikken op het beeld) */
+  const seek = (seconds: number, quiet = false) => {
     const target = Math.max(0, !live && time.duration ? Math.min(time.duration - 1, seconds) : seconds);
     lastAction.current = Date.now();
     resumed.current = undefined;
@@ -590,16 +609,16 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     if (live) setBehind((b) => Math.max(0, Math.round(b - (target - last.current.position))));
     setTime((t) => ({ ...t, position: target }));
     last.current = { ...last.current, position: target };
-    touch();
+    if (quiet) setActivity((n) => n + 1); else touch();
   };
   /** Bij live tv niet verder terug dan de buffer (sinds je de zender opende, tot het ingestelde maximum), en niet verder vooruit dan nu. */
-  const skip = (seconds: number) => {
+  const skip = (seconds: number, quiet?: boolean) => {
     if (live && shift) {
       // Bijna bij: dan gewoon weer live. Verder terug dan de opname begint: die eerder openen
       if (seconds > 0 && behind - seconds < 20) { goLive(); return; }
       if (seconds < 0 && last.current.position + seconds < 0) { openShift(moment() + seconds * 1000); return; }
     }
-    seek((live ? last.current.position : time.position) + (!live ? seconds : seconds > 0 ? Math.min(seconds, behind) : -Math.min(-seconds, Math.max(0, canBack))));
+    seek((live ? last.current.position : time.position) + (!live ? seconds : seconds > 0 ? Math.min(seconds, behind) : -Math.min(-seconds, Math.max(0, canBack))), quiet);
   };
   /** Verder kijken na een pauze bij live tv, vanaf waar je stopte */
   const resume = () => {
@@ -623,6 +642,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   };
   // MARK: Vegen voor geluid en helderheid
   const swipePill = useRef<SwipePillHandle>(null);
+  const skipFlash = useRef<SkipFlashHandle>(null);
   /** Geluid van de film of zender zelf, van 0 tot 1; blijft gelden als je zapt of de volgende aflevering start */
   const volume = useRef(miniVolume(first.itemID) ?? 1);
   const toldLoudest = useRef(false);
@@ -705,6 +725,12 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     onMore: (anchor) => { loadSources().catch(() => {}); setMenu({ kind: 'more', anchor }); }, onRotate: rotate,
   };
   const ready = status === 'ready';
+  const canSkip = (ready || started) && (!live || (choices.liveRewind && !casting));
+  const canForward = !live || behind > 5;
+  const skipBack = live ? choices.liveStep : choices.back;
+  const skipForward = live ? choices.liveStep : choices.forward;
+  /** Dubbel tikken om te spoelen kan alleen als het beeld gekanteld is */
+  const doubleTap = landscape && canSkip && !locked && status !== 'error';
   const skipButton = !locked && !resting && !menu && !panel && (!!intro || showNext);
   const skipPill: Skip | undefined = !skipButton ? undefined
     : showNext && following ? { id: `next-${episode?.id}`, label: 'Volgende aflevering', from: nextFrom, to: time.duration, onPress: () => pickEpisode(following) }
@@ -712,8 +738,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     : undefined;
   // Ondertitels schuiven rustig mee als de bediening verschijnt of verdwijnt
   const controls = visible && !locked && panel !== 'episodes';
+  const lifted = vod && subtitle && !landscape ? EPISODE_LINE : 0;
   const cueShift = useRef(new Animated.Value(0)).current;
-  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 : 0) + (skipButton ? 52 : 0));
+  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 + lifted : 0) + (skipButton ? 52 : 0));
   useEffect(() => { Animated.timing(cueShift, { toValue: cueTo, duration: reduceMotion() ? 0 : 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [cueTo, cueShift]);
   const cueStyle = choices.subtitleStyle.system ? { position: 'bottom' as const, margin: 0 } : choices.subtitleStyle;
 
@@ -734,11 +761,12 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
         onStart={() => setVisible(false)}
         onVolume={(v) => { volume.current = v; surface.current?.setVolume(v); }}
         onLoudest={() => { if (!toldLoudest.current) { toldLoudest.current = true; setHint('Nog harder? Gebruik de knoppen op je iPhone'); } }}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => (visible ? setVisible(false) : touch())} accessibilityLabel={visible ? 'Bediening verbergen' : 'Bediening tonen'} />
+        <TapLayer label={visible ? 'Bediening verbergen' : 'Bediening tonen'} flash={skipFlash} back={doubleTap && canBack > 5 ? skipBack : undefined} forward={doubleTap && canForward ? skipForward : undefined}
+          onTap={() => (visible ? setVisible(false) : touch())} onSkip={(seconds) => skip(seconds, true)} />
       </SwipeLayer>
 
-      {/* Bij live tv blijft de pauzeknop staan: de ringen komen erachter vandaan */}
-      {showLoader && live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={116} /></View> : null}
+      {/* Bij live tv blijft de pauzeknop staan: de ring draait eromheen */}
+      {showLoader && live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={78} /></View> : null}
 
       <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { opacity }]}>
         {locked ? (
@@ -753,20 +781,20 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
             <TopBar onLeave={leave} onShrink={live && !casting && status !== 'error' ? shrink : undefined} onLock={() => { setLocked(true); touch(); }} casting={casting} onCast={openCast} />
             {status !== 'error' ? (
-              <CenterButtons playing={going} loading={!live && status === 'loading'} live={live} back={live ? choices.liveStep : choices.back} forward={live ? choices.liveStep : choices.forward} showSkip={(ready || started) && (!live || (choices.liveRewind && !casting))} canForward={!live || behind > 5} canBack={canBack > 5}
-                onToggle={toggle} onSkip={skip} onPrevious={live ? zap(-1) : undefined} onNext={live ? zap(1) : undefined} />
+              <CenterButtons playing={going} loading={!live && status === 'loading'} live={live} back={skipBack} forward={skipForward} showSkip={canSkip} canForward={canForward} canBack={canBack > 5}
+                onToggle={toggle} onSkip={(seconds) => skip(seconds)} onPrevious={live ? zap(-1) : undefined} onNext={live ? zap(1) : undefined} />
             ) : null}
             {live
               ? <LiveBottom name={request.title} logo={request.imageURL} now={now} behind={livePaused || behind > 5 ? behind : undefined} paused={livePaused} programmes={programmes} {...tools} />
               : aired ? <ArchiveBottom name={aired.name} logo={aired.logoURL} programme={aired.programme} programmes={airedGuide} position={time.position} onSeek={seek} onScrub={setScrubbing} {...tools} />
-              : <VodBottom title={request.title} subtitle={subtitle} position={time.position} duration={time.duration} onSeek={seek} onScrub={setScrubbing} {...tools} />}
+              : <VodBottom title={request.title} logo={logo} subtitle={subtitle} position={time.position} duration={time.duration} onSeek={seek} onScrub={setScrubbing} {...tools} />}
           </>
         )}
       </Animated.View>
 
-      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 : 14)} />
+      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 + lifted : 14)} />
 
-      {showLoader && !live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={68} /></View> : null}
+      {showLoader && !live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={42} /></View> : null}
       {status === 'error' ? (
         <View pointerEvents="box-none" style={[styles.center, { paddingHorizontal: 40 }]}>
           <Ionicons name="alert-circle" size={40} color="#FFA94D" />
@@ -780,6 +808,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
         </View>
       ) : null}
 
+      <SkipFlash ref={skipFlash} />
       <SwipePill ref={swipePill} top={insets.top + 14} />
       {hint ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 70, left: 0, right: 0, alignItems: 'center' }}>
