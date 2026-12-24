@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.77.1', date: '2026-12-24', title: "A smoother flight to the profile button",
+    intro: "Your picture now moves smoothly to the top right when you choose a profile.",
+    fixed: [
+      { title: "No more stutter when choosing a profile", text: "Your picture moved unevenly to the profile button, because the app was already loading your films and series during the flight. Now the picture flies first, and only when it has landed does the app load and appear around it. The way into the app starts right after your tap, so choosing a profile also feels quicker." },
+    ],
+  },
+  {
     version: '1.77.0', date: '2026-12-24', title: "Straight into the app",
     intro: "Choosing a profile no longer takes you past a separate welcome screen.",
     improved: [

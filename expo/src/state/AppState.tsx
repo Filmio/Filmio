@@ -18,7 +18,7 @@ import {
   type AccountInfo, customEPGSources, type StreamTech, type Movie, type PlaybackRequest, PLAYLIST_REFRESH, type Playlist, type PlaylistRefresh, type Programme, type Series, type TMDBItem, type WatchProgress,
 } from '@/lib/types';
 import { groupKey as rawGroupKey, normalize as rawNormalize, normalize } from '@/lib/utils';
-import { deletePrefs, loadPrefs, usePref } from '@/lib/prefs';
+import { deletePrefs, loadPrefs, readStartPage, usePref } from '@/lib/prefs';
 import {
   deletePassword, deleteSnapshot, Keys, loadPassword, profileKey, readJSON, readSnapshot, readString, savePassword, writeJSON,
   writeSnapshot, writeString,
@@ -1121,6 +1121,11 @@ function ProfileLibrary({ children }: { children: ReactNode }) {
 
 /** Playlists van een (ander) profiel lezen, bv. om te dupliceren. */
 export const readProfilePlaylists = (profileID: string) => readJSON<Playlist[]>(profileKey(Keys.playlists, profileID), []);
+/** Opent dit profiel op een pagina met de profielknop? Live heeft hem niet, en zonder playlist kom je op het welkomscherm. */
+export const opensWithButton = async (profileID: string) => {
+  const [playlists, page] = await Promise.all([readProfilePlaylists(profileID), readStartPage(profileID)]);
+  return playlists.length > 0 && page !== 'live';
+};
 
 /** Accounts (met wachtwoord, instellingen en bewaarde inhoud) naar een ander profiel kopiëren. */
 export async function duplicatePlaylists(list: Playlist[], toProfileID: string) {

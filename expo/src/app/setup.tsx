@@ -10,7 +10,7 @@ import { SettingsCard, SettingsRow, useAmbientURL } from '@/components/settingsU
 import { Segments, SetupStep, useFilmPicture } from '@/components/SetupStep';
 import { SubtitleText } from '@/components/SubtitleText';
 import { LANGUAGES, languageName, setPrefs, setSubtitleStyle, type SubtitleStyle, usePrefs } from '@/lib/prefs';
-import { markWhoDone, profileColor, useSettings } from '@/state/AppState';
+import { markWhoDone, opensWithButton, profileColor, useSettings } from '@/state/AppState';
 
 type Step = 'audio' | 'subtitles' | 'style';
 
@@ -57,7 +57,7 @@ export default function SetupScreen() {
     setEnding(true);
     markWhoDone();
     playProfileIntro({
-      name: activeProfile.name, image: activeProfile.image, color: profileColor(activeProfile), picture,
+      name: activeProfile.name, image: activeProfile.image, color: profileColor(activeProfile), picture, hasButton: opensWithButton(activeProfile.id),
       onCovered: () => { if (router.canDismiss()) router.dismissAll(); router.replace('/'); },
     });
   };

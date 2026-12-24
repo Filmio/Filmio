@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { useFocusEffect, usePathname } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { type ComponentRef, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/Text';
 import { avatarSource } from '@/lib/avatars';
 import { BlurredBackdrop } from './MediaHome';
@@ -16,7 +17,9 @@ interface Intro {
   from?: Spot;
   /** Beeld achter de begroeting */
   picture?: string;
-  /** Het scherm is bedekt: nu van profiel wisselen of naar de app gaan */
+  /** Staat er straks een profielknop op de pagina die opent? Zo niet, dan vervaagt de foto. */
+  hasButton: Promise<boolean>;
+  /** Het scherm is bedekt en er beweegt niets meer: nu van profiel wisselen of naar de app gaan */
   onCovered(): void;
 }
 let show: ((intro: Intro) => void) | undefined;
@@ -41,8 +44,8 @@ const findSpot = () => new Promise<Spot | undefined>((resolve) => {
   if (!node) { resolve(undefined); return; }
   node.measureInWindow((x, y, size) => resolve(size > 0 && x > 0 && y >= 0 ? { x, y, size } : undefined));
 });
-/** Op deze pagina's staat geen profielknop; daar vervaagt de foto gewoon. */
-const NO_BUTTON = /^\/(live|settings|search|welcome)/;
+/** Waar de foto in de profielknop komt (TopActionsBar op de beginpagina), nog voordat die pagina er is. */
+const expectedSpot = (width: number, top: number): Spot => ({ x: width - Theme.pad - 38, y: top + 12, size: 30 });
 
 const greeting = () => {
   const hour = new Date().getHours();
@@ -57,82 +60,93 @@ export function ProfileIntroHost() {
 }
 
 /** Zo lang blijft de begroeting minstens staan, zodat je hem kunt lezen. */
-const READ = 1500;
+const READ = 900;
 
 function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
   const { width, height } = useWindowDimensions();
-  const path = useRef('');
-  path.current = usePathname();
+  const { top } = useSafeAreaInsets();
   const big = Math.min(240, width * 0.62);
   const start = useRef<Spot>(intro.from ?? { x: (width - big) / 2, y: height / 2 - big / 2 - 50, size: big }).current;
-  const cover = useRef(new Animated.Value(0)).current; // achtergrond
-  const come = useRef(new Animated.Value(intro.from ? 1 : 0)).current; // foto en begroeting komen op
-  const words = useRef(new Animated.Value(1)).current;
-  const fly = useRef(new Animated.Value(0)).current;
-  const [target, setTarget] = useState<Spot>();
+  const v = useRef({
+    cover: new Animated.Value(0), // achtergrond
+    words: new Animated.Value(0),
+    photo: new Animated.Value(intro.from ? 1 : 0),
+    x: new Animated.Value(0), y: new Animated.Value(0), scale: new Animated.Value(intro.from ? 0.96 : 0.8),
+  }).current;
 
   useEffect(() => {
     const calm = reduceMotion();
-    const began = Date.now();
-    let frame = 0;
     let stopped = false;
-    landed.setValue(0);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    Animated.timing(cover, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    Animated.timing(come, { toValue: 1, duration: calm ? 0 : 520, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
-    const leave = async () => {
-      const spot = calm ? undefined : await findSpot();
-      if (stopped) return;
-      if (!spot) landed.setValue(1);
-      setTarget(spot);
-      Animated.parallel([
-        Animated.timing(words, { toValue: 0, duration: 180, useNativeDriver: true }),
-        Animated.timing(cover, { toValue: 0, duration: spot ? 440 : 300, delay: spot ? 90 : 0, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(fly, { toValue: 1, duration: spot ? 620 : 300, easing: Easing.bezier(0.55, 0, 0.15, 1), useNativeDriver: true }),
-      ]).start(() => { landed.setValue(1); requestAnimationFrame(onDone); });
+    let frame = 0;
+    const run = (value: Animated.Value, toValue: number, duration: number, easing = Easing.out(Easing.quad), delay = 0) =>
+      Animated.timing(value, { toValue, duration, delay, easing, useNativeDriver: true });
+    const play = (...list: Animated.CompositeAnimation[]) => new Promise<void>((resolve) => { Animated.parallel(list).start(() => resolve()); });
+    const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+    const flyTo = (s: Spot, duration: number) => {
+      const ease = Easing.bezier(0.5, 0, 0.15, 1);
+      return [run(v.x, s.x + s.size / 2 - start.x - start.size / 2, duration, ease), run(v.y, s.y + s.size / 2 - start.y - start.size / 2, duration, ease), run(v.scale, s.size / start.size, duration, ease)];
     };
-    // Laden kost even alle aandacht van de telefoon. Daarom pas van profiel wisselen als er niets meer beweegt,
-    // en pas vliegen als de app erachter klaar is: een paar beeldjes op rij zonder vertraging, met de profielknop erbij.
-    const swap = setTimeout(() => {
-      intro.onCovered();
-      const swapped = Date.now();
-      let last = swapped;
+    /** Wachten tot de app erachter klaar is: een paar beeldjes op rij zonder vertraging. */
+    const settled = () => new Promise<void>((resolve) => {
+      const began = Date.now();
+      let last = began;
       let smooth = 0;
       const check = () => {
         const now = Date.now();
         smooth = now - last < 30 ? smooth + 1 : 0;
         last = now;
-        const ready = smooth >= 6 && now - swapped > 170 && (buttons.size > 0 || NO_BUTTON.test(path.current));
-        if ((ready || now - swapped > 1700) && (intro.from || now - began > READ)) leave(); else frame = requestAnimationFrame(check);
+        if ((smooth >= 6 && now - began > 170) || now - began > 1700) resolve(); else frame = requestAnimationFrame(check);
       };
       frame = requestAnimationFrame(check);
-    }, intro.from ? 260 : 540);
-    return () => { stopped = true; landed.setValue(1); clearTimeout(swap); cancelAnimationFrame(frame); };
+    });
+
+    (async () => {
+      landed.setValue(0);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      const spot = expectedSpot(width, top);
+      const covering = play(run(v.cover, 1, 220));
+      if (!intro.from) {
+        await play(run(v.photo, 1, 420), run(v.words, 1, 420, undefined, 120), run(v.scale, 1, calm ? 0 : 520, Easing.bezier(0.2, 0.8, 0.2, 1)));
+        await wait(READ);
+      }
+      const lands = !calm && await intro.hasButton;
+      if (stopped) return;
+      // Eerst de vlucht, met verder niets erbij: het laden van de app zou hem laten haperen
+      if (lands) await play(...flyTo(spot, 560), run(v.words, 0, 160));
+      else await play(run(v.photo, 0, 260), run(v.words, 0, 160));
+      await covering;
+      if (stopped) return;
+      intro.onCovered();
+      await settled();
+      if (stopped) return;
+      const real = lands ? await findSpot() : undefined;
+      if (stopped) return;
+      // Staat de knop net ergens anders, dan schuift de foto daar nog heen
+      if (real && Math.abs(real.x - spot.x) + Math.abs(real.y - spot.y) > 0.5) await play(...flyTo(real, 160));
+      if (!real) landed.setValue(1);
+      await play(run(v.cover, 0, 320), run(v.photo, real ? 1 : 0, 200));
+      landed.setValue(1);
+      frame = requestAnimationFrame(onDone);
+    })();
+    return () => { stopped = true; landed.setValue(1); cancelAnimationFrame(frame); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const { size } = start;
-  const half = size / 2;
-  const to = (end: number) => fly.interpolate({ inputRange: [0, 1], outputRange: [0, end] });
-  const opacity = target ? come : Animated.multiply(come, fly.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }));
-  const enter = come.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] });
-  const shrink = fly.interpolate({ inputRange: [0, 1], outputRange: [1, target ? target.size / size : 1.12] });
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: Theme.background, opacity: cover }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: Theme.background, opacity: v.cover }]}>
         {intro.picture ? <BlurredBackdrop url={intro.picture} heroHeight={700} /> : null}
       </Animated.View>
-      <Animated.View style={{ position: 'absolute', left: start.x, top: start.y, width: size, height: size, borderRadius: half, overflow: 'hidden', backgroundColor: intro.color, alignItems: 'center', justifyContent: 'center', opacity,
-        transform: [
-          { translateX: to(target ? target.x + target.size / 2 - (start.x + half) : 0) }, { translateY: to(target ? target.y + target.size / 2 - (start.y + half) : 0) },
-          { scale: enter }, { scale: shrink },
-        ] }}>
-        {intro.image ? <Image source={avatarSource(intro.image)} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" priority="high" />
-          : <Text style={{ color: '#fff', fontSize: size * 0.4, fontWeight: '600' }}>{(intro.name.trim()[0] ?? '?').toUpperCase()}</Text>}
+      <Animated.View style={{ position: 'absolute', left: start.x, top: start.y, width: size, height: size, opacity: v.photo, transform: [{ translateX: v.x }, { translateY: v.y }, { scale: v.scale }] }}>
+        {intro.image ? <Image source={avatarSource(intro.image)} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" cachePolicy="memory-disk" priority="high" /> : (
+          <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: intro.color, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: size * 0.4, fontWeight: '600' }}>{(intro.name.trim()[0] ?? '?').toUpperCase()}</Text>
+          </View>
+        )}
       </Animated.View>
       {intro.from ? null : (
-        <Animated.Text numberOfLines={1} adjustsFontSizeToFit style={{ position: 'absolute', left: 26, right: 26, top: start.y + size + 34, textAlign: 'center', color: '#fff', fontSize: 32, lineHeight: 40, letterSpacing: -0.6, fontWeight: '700',
-          opacity: Animated.multiply(come, words), transform: [{ translateY: come.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{greeting()}, {intro.name}</Animated.Text>
+        <Animated.Text numberOfLines={1} adjustsFontSizeToFit style={{ position: 'absolute', left: 26, right: 26, top: start.y + size + 34, textAlign: 'center', color: '#fff', fontSize: 32, lineHeight: 40, letterSpacing: -0.6, fontWeight: '700', opacity: v.words }}>{greeting()}, {intro.name}</Animated.Text>
       )}
     </View>
   );

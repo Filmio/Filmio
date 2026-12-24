@@ -120,6 +120,10 @@ export async function loadPrefs(id: string) {
   loaded = true;
   emit();
 }
+/** De opstartpagina van een ander profiel, zonder dat profiel te laden. */
+export const readStartPage = async (id: string): Promise<TabID> => {
+  try { return (JSON.parse((await AsyncStorage.getItem(key(id))) ?? '{}') as Partial<Prefs>).startPage ?? DEFAULTS.startPage; } catch { return DEFAULTS.startPage; }
+};
 export const getPrefs = () => state;
 export function setPrefs(patch: Partial<Prefs>) {
   state = { ...state, ...patch };
