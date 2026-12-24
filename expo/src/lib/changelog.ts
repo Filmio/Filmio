@@ -26,6 +26,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.79.0', date: '2026-12-24', title: "TheTVDB as a source for posters and descriptions",
+    intro: "You can now choose where posters, pictures and descriptions come from: TMDB, TheTVDB or your playlist.",
+    added: [
+      { title: "Choose TheTVDB", text: "Go to Settings → Uiterlijk → Metadata-bron and pick TheTVDB. Posters, backdrops, logos, titles, descriptions and episode pictures then come from TheTVDB, in the language you chose at Metadata-taal. This is especially useful for series, or if you prefer the posters of TheTVDB. You can switch back to TMDB at any time." },
+      { title: "Nothing goes missing", text: "If TheTVDB does not have something, you keep seeing the version from TMDB. Trending titles, cast, trailers and scores always come from the same places as before. On the information page you can see at the bottom that TheTVDB was used, with a link to its website." },
+    ],
+  },
+  {
     version: '1.78.2', date: '2026-12-24', title: "Checked from start to finish",
     intro: "No new features this time. The whole app was checked, and everything that could go wrong or be faster was dealt with.",
     improved: [

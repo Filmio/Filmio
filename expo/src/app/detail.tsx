@@ -23,6 +23,7 @@ import { artKey, useCustomBackdrop } from '@/lib/customArt';
 import { chooseAndPlay, type SourceOption } from '@/lib/sources';
 import { play } from '@/lib/player';
 import * as TMDB from '@/lib/tmdb';
+import { withTVDB } from '@/lib/tvdb';
 import {
   type DetailSubject, type Episode, isFinished, type PlaybackRequest, type PosterItem, progressFraction, type Ratings, remainingMinutes, type TMDBDetails, type TMDBItem,
 } from '@/lib/types';
@@ -126,6 +127,7 @@ export default function DetailScreen() {
         next.tmdb = await TMDB.resolve(next.movie?.tmdbID ?? next.series?.tmdbID, next.movie?.title ?? next.series?.title ?? '',
           next.movie?.year ?? next.series?.year, subjectKind(next));
       }
+      next.tmdb = await withTVDB(next.tmdb);
       if (cancelled) return;
       setSubject(next);
       loadEpisodes(next);
@@ -535,6 +537,10 @@ export default function DetailScreen() {
                   </View>
                 ))}
               </View>
+              {/* TheTVDB is gratis zolang deze vermelding met link erbij staat */}
+              {subject.tmdb?.source === 'tvdb' ? (
+                <Text onPress={() => Linking.openURL('https://thetvdb.com')} accessibilityRole="link" style={{ color: Theme.secondaryText, fontSize: 13, textDecorationLine: 'underline' }}>Metadata van TheTVDB</Text>
+              ) : null}
             </View>
           ) : null}
         </View>

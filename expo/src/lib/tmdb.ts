@@ -2,6 +2,7 @@ import AsyncStorage from '@/lib/store';
 import type { MediaKind, Ratings, TMDBDetails, TMDBItem } from './types';
 import { OMDB_KEY, TMDB_KEY } from './keys';
 import { getPrefs } from './prefs';
+import { clearTVDB, tvdbArt, tvdbBackdrops, withTVDBEpisodes } from './tvdb';
 import { fetchWithTimeout, J, type Json, tmdbImage, normalize } from './utils';
 
 /** Taal van titels en beschrijvingen (Instellingen → Uiterlijk → Metadata-taal) */
@@ -110,6 +111,8 @@ async function details(item: TMDBItem): Promise<TMDBDetails> {
       // geen logo beschikbaar
     }
   }
+  const other = await tvdbArt(item);
+  if (other) for (const [name, value] of Object.entries(other) as [keyof typeof other, string | undefined][]) if (value) d[name] = value;
   detailCache.set(key, d);
   return d;
 }
@@ -231,6 +234,11 @@ async function mdblistRatings(tmdbID: number, kind: 'movie' | 'series'): Promise
   }
 }
 
+/** Nummers van een titel bij IMDb en TheTVDB */
+export async function titleIDs(id: number, kind: 'movie' | 'series') {
+  const ids = await get(`/${kind === 'movie' ? 'movie' : 'tv'}/${id}/external_ids`);
+  return { imdb: J.str(ids.imdb_id), tvdb: J.int(ids.tvdb_id) };
+}
 /** IMDb-nummer van een serie */
 export const seriesIMDb = async (tmdbID: number) => J.str((await get(`/tv/${tmdbID}/external_ids`)).imdb_id);
 
@@ -514,8 +522,9 @@ export async function seasonEpisodes(tvID: number, season: number): Promise<Seas
         runtime: J.int(o.runtime),
       };
     });
-    seasonCache.set(key, list);
-    return list;
+    const best = await withTVDBEpisodes(tvID, season, list);
+    seasonCache.set(key, best);
+    return best;
   } catch {
     return [];
   }
@@ -571,11 +580,11 @@ export async function listItems(id: number): Promise<TMDBItem[]> {
 export async function backdropImages(id: number, kind: 'movie' | 'series'): Promise<string[]> {
   try {
     const json = await get(`/${kind === 'movie' ? 'movie' : 'tv'}/${id}/images`, { include_image_language: 'null,nl,en' });
-    return J.arr(json.backdrops)
+    return [...await tvdbBackdrops(id, kind), ...J.arr(json.backdrops)
       .map((b) => J.str(J.obj(b)?.file_path))
       .filter((x): x is string => !!x)
       .slice(0, 60)
-      .map((path) => `https://image.tmdb.org/t/p/w1280${path}`);
+      .map((path) => `https://image.tmdb.org/t/p/w1280${path}`)];
   } catch {
     return [];
   }
@@ -628,9 +637,9 @@ export async function personDetails(id: number): Promise<PersonDetails | undefin
   }
 }
 
-/** Na het wisselen van taal alles opnieuw opvragen. */
+/** Na het wisselen van taal of bron alles opnieuw opvragen. */
 export function clearMetadata() {
-  detailCache.clear(); trendingCache.clear(); fullCache.clear(); seasonCache.clear();
+  detailCache.clear(); trendingCache.clear(); fullCache.clear(); seasonCache.clear(); clearTVDB();
 }
 
 /** Eerstvolgende aflevering die nog moet verschijnen. */

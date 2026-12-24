@@ -42,6 +42,7 @@ jobs:
           TMDB: ${{ secrets.TMDB_KEY }}
           OMDB: ${{ secrets.OMDB_KEY }}
           TRAKT: ${{ secrets.TRAKT_ID }}
+          TVDB: ${{ secrets.TVDB_KEY }}
         run: |
           # Werkt een sleutel niet, dan niet publiceren: de vorige versie blijft dan gewoon staan
           fout=0
@@ -57,6 +58,13 @@ jobs:
           else
             echo "::notice::TRAKT_ID ontbreekt, Trakt staat op Binnenkort"
           fi
+          TVDB="$(printf %s "$TVDB" | xargs)"
+          if [ -n "$TVDB" ]; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 -H 'Content-Type: application/json' -d "{\"apikey\":\"$TVDB\"}" https://api4.thetvdb.com/v4/login)
+            [ "$code" = 200 ] && echo "::notice::TVDB_KEY werkt" || { echo "::error::TVDB_KEY werkt niet (antwoord $code, lengte ${#TVDB})"; fout=1; }
+          else
+            echo "::notice::TVDB_KEY ontbreekt, TheTVDB is niet te kiezen"
+          fi
           exit $fout
 
       - name: Pakketten installeren
@@ -70,4 +78,5 @@ jobs:
           EXPO_PUBLIC_TMDB_KEY: ${{ secrets.TMDB_KEY }}
           EXPO_PUBLIC_OMDB_KEY: ${{ secrets.OMDB_KEY }}
           EXPO_PUBLIC_TRAKT_ID: ${{ secrets.TRAKT_ID }}
+          EXPO_PUBLIC_TVDB_KEY: ${{ secrets.TVDB_KEY }}
         run: npx --yes eas-cli@latest update --channel main --platform ios --message "Watchtivo update" --non-interactive

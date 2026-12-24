@@ -58,7 +58,7 @@ export interface Prefs {
   subtitleStyle: SubtitleStyle;
   // Uiterlijk
   metaLang: string;
-  posterSource: 'tmdb' | 'playlist';
+  posterSource: 'tmdb' | 'tvdb' | 'playlist';
   startPage: TabID;
   clock: '24' | '12';
   tabs: TabID[];

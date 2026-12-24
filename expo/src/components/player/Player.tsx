@@ -21,6 +21,7 @@ import { findTrack, trackNames, usePrefs } from '@/lib/prefs';
 import { type Chapter, chapterSegments, episodeSegments, merge, type Segment, segmentAt } from '@/lib/segments';
 import { getSourcePrefs, sortSources } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
+import { withTVDB } from '@/lib/tvdb';
 import { episodeDisplayTitle, metaLine, stash, tmdbYear } from '@/lib/utils';
 import { SubtitleText } from '@/components/SubtitleText';
 import { useLibrary, useUserData } from '@/state/AppState';
@@ -428,7 +429,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   }, [canRest, activity]);
   const loadPauseInfo = async (): Promise<PauseInfo> => {
     const own = findOwn();
-    const item = await TMDB.resolve(own?.tmdbID, own?.title ?? request.title, own?.year, request.seriesID ? 'series' : 'movie');
+    const item = await withTVDB(await TMDB.resolve(own?.tmdbID, own?.title ?? request.title, own?.year, request.seriesID ? 'series' : 'movie'));
     const [details, season] = await Promise.all([
       item ? TMDB.detailsOrUndefined(item) : undefined,
       item && episode ? TMDB.seasonEpisodes(item.id, episode.season) : [],
