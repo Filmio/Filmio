@@ -22,6 +22,8 @@ export interface StreamTech {
   /** Uit het bestand zelf: talen van het geluid en de ondertitels, voluit in het Nederlands */
   audioLanguages?: string[];
   subtitles?: string[];
+  /** Van alle sporen is de taal bekend: pas dan mag je zeggen dat een taal ontbreekt */
+  sure?: { audio: boolean; subtitles: boolean };
   fps?: number;
   /** Seconden */
   duration?: number;

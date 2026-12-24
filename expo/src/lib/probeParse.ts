@@ -41,11 +41,16 @@ const THREE: Record<string, string> = {
 };
 /** Taal voluit; onbekende of niet ingevulde talen doen niet mee. */
 function languageLabel(code: string | undefined): string | undefined {
-  const c = (code ?? '').toLowerCase().split('-')[0];
+  const all = (code ?? '').toLowerCase();
+  if (all === 'nl-be' || all === 'vls') return 'Vlaams';
+  const c = all.split('-')[0];
   return NAMES[THREE[c] ?? c];
 }
-function addLanguage(t: StreamTech, field: 'audioLanguages' | 'subtitles', code: string) {
-  const name = languageLabel(code);
+function addLanguage(t: StreamTech, field: 'audioLanguages' | 'subtitles', code: string, track = '') {
+  const found = languageLabel(code);
+  // Vlaams heeft in de meeste bestanden dezelfde code als Nederlands; de naam van het spoor maakt het verschil
+  const name = found === 'Nederlands' && /vlaams|flemish|belgi/i.test(track) ? 'Vlaams' : found;
+  if (!name && t.sure) t.sure[field === 'subtitles' ? 'subtitles' : 'audio'] = false;
   if (name && !t[field]?.includes(name)) t[field] = [...(t[field] ?? []), name];
 }
 /** Naar de dichtstbijzijnde gangbare snelheid; bestanden ronden die zelf vaak slordig af. */
@@ -177,7 +182,11 @@ async function parseMKV(read: ReadAt): Promise<StreamTech | undefined> {
     if (e.id === 0x18538067) { at = start; continue; } // Segment: erin kijken
     if (e.id === 0x1f43b675) return undefined; // eerste beeld, geen sporen gevonden
     if (e.id === 0x1549a966) duration = mkvDuration(await read(start, Math.min(e.size, 4096)));
-    if (e.id === 0x1654ae6b) return { ...mkvTracks(await read(start, Math.min(e.size, 262_144))), ...(duration ? { duration } : {}) };
+    if (e.id === 0x1654ae6b) {
+      const bytes = await read(start, Math.min(e.size, 262_144));
+      // Niet alles gelezen: dan weten we ook niet zeker welke talen er zijn
+      return { ...mkvTracks(bytes), ...(duration ? { duration } : {}), ...(bytes.length < e.size ? { sure: undefined } : {}) };
+    }
     if (!Number.isFinite(e.size)) return undefined;
     at = start + e.size;
   }
@@ -198,7 +207,7 @@ function mkvDuration(b: Uint8Array): number | undefined {
 }
 
 function mkvTracks(b: Uint8Array): StreamTech {
-  const t: StreamTech = {};
+  const t: StreamTech = { sure: { audio: true, subtitles: true } };
   const str = (e: { start: number; size: number }) => text(b, e.start, e.size).replace(/\0+$/, '');
   for (const entry of children(b, 0, b.length)) {
     if (entry.id !== 0xae) continue;
@@ -225,9 +234,9 @@ function mkvTracks(b: Uint8Array): StreamTech {
       t.hdr = dolby ? 'Dolby Vision' : hdrName(transfer) ?? (/HEVC/.test(codec) ? hdrName(hevcTransfer(setup)) : undefined) ?? (/AVC|MPEG4\/ISO\/(SP|ASP|AP)|MPEG2/i.test(codec) ? 'SDR' : undefined);
       t.videoCodec = /HEVC/.test(codec) ? 'HEVC' : /AVC/.test(codec) ? 'H.264' : /AV1/.test(codec) ? 'AV1' : /VP9/.test(codec) ? 'VP9' : undefined;
       if (frame) t.fps = roundFps(1e9 / frame);
-    } else if (type === 17) addLanguage(t, 'subtitles', language);
+    } else if (type === 17) addLanguage(t, 'subtitles', language, name);
     else if (type === 2) {
-      addLanguage(t, 'audioLanguages', language);
+      addLanguage(t, 'audioLanguages', language, name);
       const key = t.audio ? undefined : Object.keys(AUDIO).find((k) => codec === k || codec.startsWith(`${k}/`));
       if (key) t.audio = audioLabel(/atmos/i.test(name) ? 'Dolby Atmos' : AUDIO[key], channels);
     }
@@ -261,7 +270,7 @@ async function parseMP4(read: ReadAt): Promise<StreamTech | undefined> {
   // Staat de inhoudsopgave achteraan, dan springen we over het beeld heen
   const moov = await find(read, 0, Infinity, 'moov');
   if (!moov) return undefined;
-  const t: StreamTech = {};
+  const t: StreamTech = { sure: { audio: true, subtitles: true } };
   let at = moov.start;
   try { for (let i = 0; i < 24 && at < moov.end; i++) {
     const trak = await find(read, at, moov.end, 'trak');
@@ -308,6 +317,6 @@ async function parseMP4(read: ReadAt): Promise<StreamTech | undefined> {
       const step = stts && uint(await read(stts.start, 16), 12, 4);
       if (step) t.fps = roundFps(scale / step);
     } else if (kind === 'soun' && !t.audio && AUDIO[codec]) t.audio = audioLabel(AUDIO[codec], uint(b, 24, 2));
-  } } catch (e) { if (!t.resolution) throw e; } // geluid niet gevonden: het beeld weten we al
+  } } catch (e) { if (!t.resolution) throw e; delete t.sure; } // geluid niet gevonden: het beeld weten we al
   return t;
 }

@@ -89,8 +89,10 @@ export interface SourceRequest {
   title: string;
   /** Jaar bij een film, of de aflevering bij een serie */
   year?: number;
-  logoURL?: string;
-  backdropURL?: string;
+  /** Beeld van de aflevering of poster van de film */
+  imageURL?: string;
+  /** Beter beeld dat nog opgezocht moet worden */
+  loadImage?(): Promise<string | undefined>;
   options: SourceOption[];
   /** Hervatten (dan mag de laatst gekozen bron direct spelen) */
   resuming?: boolean;

@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.64.0', date: '2026-12-24', title: "A new Choose source page",
+    intro: "Choosing which version to play is calmer to look at, and tells you whether your languages are in it.",
+    added: [
+      { title: "See if your languages are included", text: "Tap the i button next to a source to open a small window. It shows whether the sound and subtitle language from Settings → Player are in that version, with a green check mark. If one is missing, you see which languages are there instead. Regular Dutch and Flemish are told apart when the video says which one it is. The languages are read from the video itself, so they can take a moment to appear, and nothing is shown when they are not known." },
+    ],
+    improved: [
+      { title: "New look with a large picture", text: "Choose source now opens with a large picture: a scene from the episode for a series, and the poster for a film. Picture quality, colour, sound and size are in one clear row above the Play button." },
+      { title: "Play another source with one tap", text: "The other sources are listed below with their own play button. Before, you had to open a source first." },
+    ],
+  },
+  {
     version: '1.63.0', date: '2026-12-24', title: "New episode list in the player",
     intro: "Choosing another episode while you watch now works with pictures, in a strip along the bottom of the screen.",
     added: [

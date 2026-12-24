@@ -82,6 +82,7 @@ export default function DetailScreen() {
   const title = subjectTitle(subject);
   const year = tmdbYear(subject.tmdb) ?? subject.movie?.year ?? subject.series?.year;
   const autoBackdrop = tmdbBackdrop(subject.tmdb) ?? subject.series?.backdropURL ?? tmdbPoster(subject.tmdb) ?? subject.movie?.posterURL ?? subject.series?.posterURL;
+  const poster = tmdbPoster(subject.tmdb) ?? subject.movie?.posterURL;
   const customKey = artKey(kind, subject.tmdb?.id, subject.movie?.id ?? subject.series?.id);
   const customBackdrop = useCustomBackdrop(customKey);
   const backdrop = customBackdrop ?? autoBackdrop;
@@ -307,13 +308,19 @@ export default function DetailScreen() {
     });
     const p = userData.progress[ep.id];
     if (!options.length) { playEpisode(ep); return; }
-    chooseAndPlay({ key: subject.series.id, title, logoURL: details?.logoURL, backdropURL: backdrop, options, resuming: !!p && !isFinished(p) && p.position > 20 });
+    const tvID = subject.tmdb?.mediaType === 'series' ? subject.tmdb.id : undefined;
+    chooseAndPlay({
+      key: subject.series.id, title, imageURL: metaFor(ep)?.stillURL ?? ep.imageURL ?? backdrop,
+      // Dit seizoen nog niet bekeken op de pagina: het beeld van de aflevering dan alsnog opzoeken
+      loadImage: tvID && !metaFor(ep)?.stillURL ? async () => (await TMDB.seasonEpisodes(tvID, ep.season)).find((m) => m.number === ep.number)?.stillURL : undefined,
+      options, resuming: !!p && !isFinished(p) && p.position > 20,
+    });
   };
 
   const playPrimary = () => {
     const movie = subject.movie;
     if (movie?.streamURL) {
-      chooseAndPlay({ key: movie.id, title, year, logoURL: details?.logoURL, backdropURL: backdrop, options: movieOptions(), resuming: !!movieResumable });
+      chooseAndPlay({ key: movie.id, title, year, imageURL: poster ?? backdrop, options: movieOptions(), resuming: !!movieResumable });
     } else if (subject.series) {
       // Hele serie gezien: weer bij de eerste aflevering beginnen, zonder vinkjes
       const again = isWatched && !resume?.resuming;
