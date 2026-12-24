@@ -138,7 +138,7 @@ export function PrivacyPage() {
       <SettingsCard title="Andere diensten">
         <Block title="Je playlist en tv-gids" text="Je aanbieder krijgt je inloggegevens en ziet wat je opent, net als in elke andere app." />
         <Block title="Film- en serie-info" text="TMDB, TheTVDB (als je die kiest), OMDb en MDBList krijgen de titel of het nummer van een film of serie, om posters, beschrijvingen en scores te geven." />
-        <Block title="Intro overslaan" text="TheIntroDB en IntroDB krijgen het nummer van de aflevering die je kijkt." />
+        <Block title="Intro overslaan" text="IntroDB krijgt het nummer van de aflevering die je kijkt." />
         <Block title="MDBList koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, kijkvoortgang en bekeken titels ook naar je eigen MDBList-account." />
         <Block title="Trakt koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, wat je kijkt en wat je hebt gezien naar je eigen Trakt-account. Je logt in op de website van Trakt; Watchtivo ziet je wachtwoord niet. Ontkoppelen kan altijd." />
         <Block title="Simkl koppelen" text="Alleen als je dit zelf instelt, gaan je favorieten, wat je kijkt en wat je hebt gezien naar je eigen Simkl-account. Je logt in op de website van Simkl; Watchtivo ziet je wachtwoord niet. Ontkoppelen kan altijd." />
@@ -159,7 +159,6 @@ export function SourcesPage() {
         {link('MDBList', 'Scores en kijkgeschiedenis', 'https://mdblist.com')}
         {link('Trakt', 'Kijkgeschiedenis', 'https://trakt.tv')}
         {simklReady ? link('Simkl', 'Kijkgeschiedenis', 'https://simkl.com') : null}
-        {link('TheIntroDB', "Intro's", 'https://theintrodb.org')}
         {link('IntroDB', "Intro's", 'https://introdb.app', true)}
       </SettingsCard>
       {/* Trakt verplicht deze zin */}

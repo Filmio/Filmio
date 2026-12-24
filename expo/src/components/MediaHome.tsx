@@ -34,6 +34,7 @@ import { Bouncy } from './motion';
 import { Rise, TabEnter } from './TabEnter';
 import { Theme } from './theme';
 import { Card, Glass, openDetail, openList, PageDots, PosterRow, ProgressBar, RatingChips, SectionHeader, TitleLogo } from './ui';
+import { profileArriving } from './ProfileIntro';
 import { TopActionsBar } from './TopActionsBar';
 
 // De typings van masked-view passen niet bij React 19; runtime werkt het gewoon.
@@ -85,7 +86,8 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   const scrollY = useRef(new Animated.Value(0)).current;
   const heroX = useRef(new Animated.Value(0)).current;
 
-  const heroHeight = Math.max(460, height * (width > height ? 0.78 : 0.6));
+  const heroHeight = heroHeightOf(width, height);
+  const [arriving] = useState(profileArriving);
   const wantMovies = kind !== 'series';
   const wantSeries = kind !== 'movie';
 
@@ -373,7 +375,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   return (
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
       {/* Buiten beeld de sfeer van de open pagina; bij het openen vloeit die over in die van de eigen slide */}
-      <BlurredBackdrop url={active ? backdrop ?? ambient : ambient ?? backdrop} heroHeight={heroHeight} />
+      <BlurredBackdrop url={active ? backdrop ?? ambient : ambient ?? backdrop} heroHeight={heroHeight} instant={arriving && !heroIndex} />
       <Animated.View style={{ flex: 1, transform: [{ translateX: drawerShift }] }}>
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}
@@ -447,12 +449,12 @@ function softImage(url: string): { url: string; radius: number } {
 }
 
 /** De slide-afbeelding loopt wazig door achter de hele pagina, zoals in het ontwerp. */
-export function BlurredBackdrop({ url, heroHeight }: { url?: string; heroHeight: number }) {
+export function BlurredBackdrop({ url, heroHeight, instant }: { url?: string; heroHeight: number; /** Meteen tonen, zonder invloeien */ instant?: boolean }) {
   const soft = url ? softImage(url) : undefined;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {soft ? (
-        <Image source={soft.url} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: heroHeight * 1.35 }} contentFit="cover" blurRadius={soft.radius} transition={800} />
+        <Image source={soft.url} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: heroHeight * 1.35 }} contentFit="cover" blurRadius={soft.radius} transition={instant ? 0 : 800} />
       ) : null}
       <LinearGradient
         colors={['rgba(19,20,18,0.15)', 'rgba(19,20,18,0.35)', 'rgba(19,20,18,0.75)', Theme.background]}
@@ -464,6 +466,35 @@ export function BlurredBackdrop({ url, heroHeight }: { url?: string; heroHeight:
   );
 }
 
+function HeroImage({ url, instant, onReady }: { url: string; instant?: boolean; onReady?(): void }) {
+  return (
+    <MaskedView
+      style={StyleSheet.absoluteFill}
+      maskElement={<LinearGradient colors={['#000', '#000', 'rgba(0,0,0,0.5)', 'transparent']} locations={[0, 0.45, 0.72, 0.95]} style={StyleSheet.absoluteFill} />}
+    >
+      <Image source={url} style={StyleSheet.absoluteFill} contentFit="cover" transition={instant ? 0 : 300} cachePolicy="memory-disk" onLoad={onReady} onError={onReady} />
+    </MaskedView>
+  );
+}
+const HeroShade = () => (
+  <LinearGradient colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} locations={[0, 0.2, 0.45, 0.8, 1]} style={StyleSheet.absoluteFill} />
+);
+const heroHeightOf = (width: number, height: number) => Math.max(460, height * (width > height ? 0.78 : 0.6));
+
+/** De bovenkant van Films of Series, precies zoals die straks opent; staat er al terwijl de app nog laadt. */
+export function OpeningPicture({ url, onReady }: { url: string; onReady(): void }) {
+  const { width, height } = useWindowDimensions();
+  const tall = heroHeightOf(width, height);
+  return (
+    <>
+      <BlurredBackdrop url={url} heroHeight={tall} instant />
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width, height: tall }}><HeroImage url={url} instant onReady={onReady} /><HeroShade /></View>
+    </>
+  );
+}
+/** Alvast ophalen, zodat het beeld er meteen staat als je het profiel kiest. */
+export const prefetchPicture = (url: string) => Image.prefetch([url, softImage(url).url], 'memory-disk').catch(() => false);
+
 /**
  * Afbeeldingslaag van de slide, los van de lijst: schuift mee met swipen en rekt
  * op bij omlaag trekken, zodat de bovenkant altijd gevuld blijft.
@@ -473,6 +504,8 @@ function HeroBackdrop({ entries, index, width, height, scrollY, heroX }: {
 }) {
   // Eerst alleen deze slide en zijn buren laden; wat geladen is blijft staan, zodat terugbladeren niet flitst
   const seen = useRef(new Set<string>()).current;
+  // Net een profiel gekozen: hetzelfde beeld staat al voor, dus niet nog eens invloeien
+  const [instant] = useState(profileArriving);
   entries.forEach((e, i) => { if (Math.abs(i - index) <= 1) seen.add(e.id); });
   const stretch = {
     transform: [
@@ -486,18 +519,9 @@ function HeroBackdrop({ entries, index, width, height, scrollY, heroX }: {
         {entries.map((entry) => (
           <View key={entry.id} style={{ width, height }}>
             {entry.imageURL && seen.has(entry.id) ? (
-              <MaskedView
-                style={StyleSheet.absoluteFill}
-                maskElement={<LinearGradient colors={['#000', '#000', 'rgba(0,0,0,0.5)', 'transparent']} locations={[0, 0.45, 0.72, 0.95]} style={StyleSheet.absoluteFill} />}
-              >
-                <Image source={entry.imageURL} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
-              </MaskedView>
+              <HeroImage url={entry.imageURL} instant={instant} />
             ) : null}
-            <LinearGradient
-              colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']}
-              locations={[0, 0.2, 0.45, 0.8, 1]}
-              style={StyleSheet.absoluteFill}
-            />
+            <HeroShade />
           </View>
         ))}
       </Animated.View>

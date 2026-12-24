@@ -11,7 +11,7 @@ import { simklLink } from '@/lib/simkl';
 import { traktLink } from '@/lib/trakt';
 import { deleteLayouts, setLayoutProfile, startLayouts } from '@/lib/layout';
 import { readGuide, saveGuide } from '@/lib/guideArchive';
-import { preloadHome, readEPG, saveEPG } from '@/lib/homeCache';
+import { openingPicture, preloadHome, readEPG, saveEPG } from '@/lib/homeCache';
 import { deleteLiveProfile, setLiveProfile, stampNewChannels, useChannelNames, useHiddenMedia } from '@/lib/live';
 import { describeFailures, epgNotice, isOffline, type Notice, type PlaylistFailure, toFailure } from '@/lib/refreshErrors';
 import {
@@ -1144,6 +1144,12 @@ export const readProfilePlaylists = (profileID: string) => readJSON<Playlist[]>(
 export const profileOpening = async (profileID: string) => {
   const [playlists, page] = await Promise.all([readProfilePlaylists(profileID), readStartPage(profileID)]);
   return playlists.length === 0 ? 'welcome' : page === 'live' ? 'plain' : 'button';
+};
+
+/** Het beeld bovenaan de pagina waar dit profiel op opent; leeg bij Live of als het profiel nog nooit open is geweest. */
+export const profilePicture = async (profileID: string) => {
+  const page = await readStartPage(profileID);
+  return page === 'films' || page === 'series' ? openingPicture(profileID, page === 'films' ? 'movie' : 'series') : undefined;
 };
 
 /** Een nieuwe playlist klaarzetten voor een profiel dat nog niet open is; zodra het opent, wordt hij geladen. */

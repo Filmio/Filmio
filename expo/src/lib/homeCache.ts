@@ -16,7 +16,7 @@ export interface HomePage {
 const pages = new Map<string, HomePage>();
 let profile = 'default';
 const file = (name: string, app = APP_NAME) => new File(Paths.document, `${app}-${name.replace(/[^A-Za-z0-9._-]/g, '')}.json`);
-const pageName = (kind: string) => `home-${kind}-${profile}`;
+const pageName = (kind: string, id = profile) => `home-${kind}-${id}`;
 
 async function read<T>(name: string): Promise<T | undefined> {
   try {
@@ -42,13 +42,18 @@ async function write(name: string, value: unknown) {
 /** Vóór het eerste scherm inlezen, zodat Films en Series direct gevuld zijn. */
 export async function preloadHome(profileID: string) {
   profile = profileID;
-  await Promise.all(['movie', 'series'].map(async (kind) => {
-    const name = pageName(kind);
-    if (pages.has(name)) return;
-    const page = await read<HomePage>(name);
-    if (page && Array.isArray(page.hero) && Array.isArray(page.trending) && Array.isArray(page.rows)) pages.set(name, page);
-  }));
+  await Promise.all(['movie', 'series'].map((kind) => preload(kind, profileID)));
 }
+async function preload(kind: string, profileID: string): Promise<HomePage | undefined> {
+  const name = pageName(kind, profileID);
+  if (!pages.has(name)) {
+    const page = await read<HomePage>(name);
+    if (page && Array.isArray(page.hero) && Array.isArray(page.trending) && Array.isArray(page.rows) && !pages.has(name)) pages.set(name, page);
+  }
+  return pages.get(name);
+}
+/** De eerste slide waar Films of Series van dit profiel mee opent, ook als het profiel nog niet gekozen is. */
+export const openingPicture = async (profileID: string, kind: 'movie' | 'series') => (await preload(kind, profileID))?.hero[0]?.imageURL;
 export const cachedHome = (kind: string) => pages.get(pageName(kind));
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();

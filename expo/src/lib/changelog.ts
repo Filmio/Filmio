@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.84.1', date: '2026-12-24', title: "The turning ring is back",
+    intro: "The previous loading icon is back, choosing a profile no longer shows a black screen, and the times for skipping an intro now come from IntroDB only.",
+    fixed: [
+      { title: "No black screen when choosing a profile", text: "After you chose a profile, the screen turned black while your picture flew to the top right, and only then the app appeared. Now you see the picture your start page opens with right away, during the flight. The rest of the page appears around it as soon as it is ready. The first time you open a new profile you see a soft background instead." },
+    ],
+    improved: [
+      { title: "Same example for subtitles", text: "When you create a profile and choose the style of your subtitles, the example now has the same background as in Settings → Ondertitels, instead of a picture from a film." },
+      { title: "Previous loading icon", text: "The rings that spread out from the middle are gone. You see the thin turning ring again, everywhere the app is loading: in the player, on pages and in Settings. With live TV it turns around the pause button." },
+      { title: "Only IntroDB", text: "Watchtivo used two services with nearly the same name to know where an intro, a recap and the credits are: TheIntroDB and IntroDB. That was confusing, so TheIntroDB is gone. Watchtivo first looks in the video file itself and then asks IntroDB. Viewers add these times themselves, so the button Intro overslaan can appear with fewer episodes than before. Your choices in Settings → Speler stay the same." },
+    ],
+  },
+  {
     version: '1.84.0', date: '2026-12-24', title: "Connect Simkl",
     intro: "Watchtivo now works together with Simkl, just like with Trakt and MDBList. The player also shows the logo of the series you watch.",
     added: [

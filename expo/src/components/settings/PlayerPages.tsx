@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
@@ -8,7 +7,7 @@ import { ToolIcon } from '@/components/player/icons';
 import { engineAvailable } from '@/components/player/engines';
 import { openSettingsPage, PickerRow, SettingsCard, SettingsRow, StepperRow, SwitchRow } from '@/components/settingsUI';
 import { ButtonGlass } from '@/components/ui';
-import { FONTS, SubtitleText } from '@/components/SubtitleText';
+import { FONTS, SubtitleStage, SubtitleText } from '@/components/SubtitleText';
 import { type EngineChoice, languageName, LANGUAGES, type Prefs, setPrefs, setSubtitleStyle, SUBTITLE_DEFAULT, TOOLS_DEFAULT, type ToolID, usePrefs } from '@/lib/prefs';
 import { setPlayerPrefs, usePlayerPrefs } from '@/lib/playerSession';
 import { setSourcePrefs, SOURCE_MODES, SOURCE_SORTS, useSourcePrefs } from '@/lib/sources';
@@ -146,9 +145,9 @@ export function SubtitlesPage() {
   const align = s.position === 'top' ? 'flex-start' : s.position === 'middle' ? 'center' : 'flex-end';
   return (
     <>
-      <LinearGradient colors={['#454860', '#262838']} style={{ height: 200, borderRadius: 30, overflow: 'hidden', paddingHorizontal: 20, paddingVertical: 16, alignItems: 'center', justifyContent: align }}>
+      <SubtitleStage align={align}>
         <View style={{ transform: [{ translateY: s.system || s.position === 'middle' ? 0 : (s.position === 'top' ? 1 : -1) * Math.max(-12, s.margin * 0.6) }] }}><SubtitleText text={'Voorbeeld van de\nondertiteling'} style={s} /></View>
-      </LinearGradient>
+      </SubtitleStage>
       <SettingsCard title="Weergave">
         <SwitchRow label="Standaardstijl gebruiken" subtitle="Eenvoudige witte letters met een schaduw." value={s.system} onChange={(system) => setSubtitleStyle({ system })} />
         <PickerRow label="Lettertype" value={s.font} options={FONTS} disabled={off} onChange={(font) => setSubtitleStyle({ font })} />

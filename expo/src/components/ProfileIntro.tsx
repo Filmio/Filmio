@@ -6,8 +6,9 @@ import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/Text';
 import { avatarSource } from '@/lib/avatars';
-import { BlurredBackdrop } from './MediaHome';
+import { BlurredBackdrop, OpeningPicture } from './MediaHome';
 import { reduceMotion } from './motion';
+import { setAmbientURL } from '@/lib/utils';
 import { useAmbientURL } from './settingsUI';
 import { Theme } from './theme';
 
@@ -16,8 +17,10 @@ interface Intro {
   name: string; image?: string; color: string;
   /** Plek van de foto in "Wie kijkt er?"; ontbreekt die, dan komt de foto groot in het midden met een begroeting */
   from?: Spot;
-  /** Beeld achter de begroeting */
+  /** Wazig beeld achter de begroeting */
   picture?: string;
+  /** Beeld waar de app straks mee opent: dat staat er al terwijl de foto vliegt */
+  hero?: string;
   /** Waar het profiel op opent: alleen op een pagina met de profielknop vliegt de foto, anders vervaagt hij */
   opening: Promise<Opening>;
   /** Het scherm is bedekt en er beweegt niets meer: nu van profiel wisselen of naar de app gaan */
@@ -34,6 +37,10 @@ export const playProfileIntro = (intro: Intro) => { if (show) show(intro); else 
 export const switchProfile = (to: Switch) => { if (show) show(to); else to.onSwitch(); };
 
 // MARK: - Wachten op de app
+
+/** Een profiel gaat net open, achter het beeld van de animatie */
+let arriving = false;
+export const profileArriving = () => arriving;
 
 /** Staan de tabbladen van het gekozen profiel er? */
 let appOpen = false;
@@ -136,6 +143,10 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
     x: new Animated.Value(0), y: new Animated.Value(0), scale: new Animated.Value(intro.from ? 0.96 : 0.8),
   }).current;
 
+  /** Het beeld is geladen, of er is er geen */
+  const pictured = useRef<() => void>(() => {});
+  const ambient = useAmbientURL();
+
   useEffect(() => {
     const calm = reduceMotion();
     let stopped = false;
@@ -153,7 +164,11 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
       landed.setValue(0);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       const spot = expectedSpot(width, top);
-      const covering = play(run(v.cover, 1, 220));
+      // Eerst het beeld klaar, anders vloeit het scherm even naar zwart. Daarna komt het op terwijl de foto vliegt
+      const covering = (async () => {
+        if (intro.hero) await Promise.race([new Promise<void>((resolve) => { pictured.current = resolve; }), wait(350)]);
+        await play(run(v.cover, 1, intro.from ? 380 : 220));
+      })();
       if (!intro.from) {
         await play(run(v.photo, 1, 420), run(v.words, 1, 420, undefined, 120), run(v.scale, 1, calm ? 0 : 520, Easing.bezier(0.2, 0.8, 0.2, 1)));
         await wait(READ);
@@ -165,6 +180,8 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
       else await play(run(v.photo, 0, 260), run(v.words, 0, 160));
       await covering;
       if (stopped) return;
+      arriving = true;
+      if (intro.hero) setAmbientURL(intro.hero);
       intro.onCovered();
       await settled(intro.opening);
       if (stopped) return;
@@ -174,9 +191,10 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
       if (!there) landed.setValue(1);
       await play(run(v.cover, 0, 320), run(v.photo, there ? 1 : 0, 200));
       landed.setValue(1);
+      arriving = false;
       frame = requestAnimationFrame(onDone);
     })();
-    return () => { stopped = true; landed.setValue(1); cancelAnimationFrame(frame); };
+    return () => { stopped = true; arriving = false; landed.setValue(1); cancelAnimationFrame(frame); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -184,7 +202,7 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
   return (
     <View style={StyleSheet.absoluteFill}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: Theme.background, opacity: v.cover }]}>
-        {intro.picture ? <BlurredBackdrop url={intro.picture} heroHeight={700} /> : null}
+        {intro.hero ? <OpeningPicture url={intro.hero} onReady={() => pictured.current()} /> : <BlurredBackdrop url={intro.picture ?? ambient} heroHeight={700} instant />}
       </Animated.View>
       <Animated.View style={{ position: 'absolute', left: start.x, top: start.y, width: size, height: size, opacity: v.photo, transform: [{ translateX: v.x }, { translateY: v.y }, { scale: v.scale }] }}>
         {intro.image ? <Image source={avatarSource(intro.image)} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" cachePolicy="memory-disk" priority="high" /> : (

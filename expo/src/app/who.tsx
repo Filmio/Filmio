@@ -8,11 +8,12 @@ import { Alert, Animated, Easing, ScrollView, StyleSheet, useWindowDimensions, V
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bouncy, FadeIn, reduceMotion } from '@/components/motion';
+import { prefetchPicture } from '@/components/MediaHome';
 import { PosterWall } from '@/components/PosterWall';
 import { playProfileIntro } from '@/components/ProfileIntro';
 import { Theme } from '@/components/theme';
 import { GlassMenu, type MenuAnchor, ProfileAvatar } from '@/components/ui';
-import { profileOpening, profileColor, useSettings } from '@/state/AppState';
+import { profileOpening, profileColor, profilePicture, useSettings } from '@/state/AppState';
 
 /** Als los scherm (bv. vanaf het welkomstscherm). */
 export default function WhoIsWatchingScreen() {
@@ -47,6 +48,14 @@ export function WhoIsWatching({ onChosen, loading, still }: { onChosen(): void; 
   const down = up.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   const logoTop = insets.top + 44;
   const size = Math.min(110, (Math.min(width, 520) - 120) / 2);
+
+  // Het beeld waar elk profiel mee opent alvast klaarzetten: dan staat het er zodra je kiest
+  const pictures = useRef<Record<string, string | undefined>>({});
+  const who = settings.profiles.map((p) => p.id).join();
+  useEffect(() => {
+    if (!settings.ready) return;
+    for (const id of who.split(',')) profilePicture(id).then((url) => { pictures.current[id] = url; if (url) prefetchPicture(url); }).catch(() => {});
+  }, [who, settings.ready]);
 
   const refs = useRef<Record<string, any>>({});
   const [menu, setMenu] = useState<{ id: string; anchor: MenuAnchor }>();
@@ -83,7 +92,7 @@ export function WhoIsWatching({ onChosen, loading, still }: { onChosen(): void; 
     const node = refs.current[id];
     if (!node) { done(); return; }
     node.measureInWindow((x: number, y: number, w: number) =>
-      playProfileIntro({ name: p.name, image: p.image, color: profileColor(p, index), from: { x: x + (w - size) / 2, y, size }, opening: profileOpening(id), onCovered: done }));
+      playProfileIntro({ name: p.name, image: p.image, color: profileColor(p, index), from: { x: x + (w - size) / 2, y, size }, hero: pictures.current[id], opening: profileOpening(id), onCovered: done }));
   };
 
   return (

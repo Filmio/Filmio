@@ -1,4 +1,6 @@
-import { Text, type TextStyle, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import type { ReactNode } from 'react';
+import { Text, type TextStyle, View, type ViewStyle } from 'react-native';
 import { SUBTITLE_DEFAULT, type SubtitleStyle } from '@/lib/prefs';
 
 export const FONTS: { value: string; label: string; family?: string }[] = [
@@ -6,6 +8,11 @@ export const FONTS: { value: string; label: string; family?: string }[] = [
   { value: 'georgia', label: 'Georgia', family: 'Georgia' }, { value: 'verdana', label: 'Verdana', family: 'Verdana' }, { value: 'menlo', label: 'Menlo', family: 'Menlo' },
 ];
 const BACKGROUNDS = { none: undefined, half: 'rgba(0,0,0,0.55)', full: '#000' };
+
+/** Achtergrond van het voorbeeld: bij Instellingen → Ondertitels en bij een nieuw profiel hetzelfde. */
+export const SubtitleStage = ({ align = 'flex-end', children }: { align?: ViewStyle['justifyContent']; children: ReactNode }) => (
+  <LinearGradient colors={['#454860', '#262838']} style={{ height: 200, borderRadius: 30, overflow: 'hidden', paddingHorizontal: 20, paddingVertical: 16, alignItems: 'center', justifyContent: align }}>{children}</LinearGradient>
+);
 
 /** Ondertitel in de stijl uit Instellingen → Ondertitels; ook gebruikt voor het voorbeeld daar. */
 export function SubtitleText({ text, style: chosen }: { text: string; style: SubtitleStyle }) {

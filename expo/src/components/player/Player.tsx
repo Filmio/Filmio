@@ -765,8 +765,8 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
           onTap={() => (visible ? setVisible(false) : touch())} onSkip={(seconds) => skip(seconds, true)} />
       </SwipeLayer>
 
-      {/* Bij live tv blijft de pauzeknop staan: de ringen komen erachter vandaan */}
-      {showLoader && live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={116} /></View> : null}
+      {/* Bij live tv blijft de pauzeknop staan: de ring draait eromheen */}
+      {showLoader && live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={78} /></View> : null}
 
       <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { opacity }]}>
         {locked ? (
@@ -794,7 +794,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
 
       <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 + lifted : 14)} />
 
-      {showLoader && !live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={68} /></View> : null}
+      {showLoader && !live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={42} /></View> : null}
       {status === 'error' ? (
         <View pointerEvents="box-none" style={[styles.center, { paddingHorizontal: 40 }]}>
           <Ionicons name="alert-circle" size={40} color="#FFA94D" />
