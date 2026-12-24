@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { type ReactNode, type Ref, type RefObject, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Animated, AppState, PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Glass } from '@/components/ui';
+import { Animated, AppState, Easing, PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ButtonGlass } from '@/components/ui';
 
 type Kind = 'volume' | 'brightness';
 type Icon = 'volume-mute' | 'volume-low' | 'volume-medium' | 'volume-high' | 'sunny';
@@ -28,27 +28,29 @@ export function SwipePill({ ref, top }: { ref: Ref<SwipePillHandle>; top: number
   const level = useRef(new Animated.Value(-BAR)).current;
   const shown = useRef(new Animated.Value(0)).current;
   const up = useRef(false);
+  // Eén keer via de telefoon laten lopen: daarna verschuift het balkje zonder dat de app opnieuw tekent
+  useEffect(() => { Animated.timing(level, { toValue: -BAR, duration: 1, useNativeDriver: true }).start(); }, [level]);
   useImperativeHandle(ref, () => ({
     show: (kind, value) => {
       setIcon(iconFor(kind, value));
       level.setValue((value - 1) * BAR);
       if (up.current) return;
       up.current = true;
-      Animated.timing(shown, { toValue: 1, duration: 140, useNativeDriver: true }).start();
+      Animated.timing(shown, { toValue: 1, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     },
     hide: () => {
       up.current = false;
-      Animated.timing(shown, { toValue: 0, duration: 260, delay: 500, useNativeDriver: true }).start();
+      Animated.timing(shown, { toValue: 0, duration: 260, delay: 500, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start();
     },
   }), [level, shown]);
   return (
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center', opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) }] }}>
-      <Glass style={{ height: 46, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 13 }}>
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center', /* Schuiven, niet vervagen: glas dat doorzichtig begint, wordt op een iPhone niet getekend */ transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [-(top + 70), 0] }) }] }}>
+      <ButtonGlass style={{ height: 47, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 13 }}>
         <View style={{ width: 22, alignItems: 'center' }}><Ionicons name={icon} size={20} color="#fff" /></View>
         <View style={{ width: BAR, height: 5, borderRadius: 3, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.25)' }}>
           <Animated.View style={{ width: BAR, height: 5, borderRadius: 3, backgroundColor: '#fff', transform: [{ translateX: level }] }} />
         </View>
-      </Glass>
+      </ButtonGlass>
     </Animated.View>
   );
 }

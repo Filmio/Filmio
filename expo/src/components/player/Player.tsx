@@ -601,14 +601,16 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     resumed.current = choices.liveRewind && !shift ? { behind, at: Date.now() } : undefined;
     return false;
   };
+  /** Tijdens het laden van een zender staat het beeld even stil, maar hij is niet op pauze */
+  const going = playing || (live && status === 'loading' && wantsPlay.current);
   const toggle = () => {
     lastAction.current = Date.now();
-    if (live && !casting && !playing && resume()) { touch(); return; }
-    if (playing) surface.current?.pause();
+    if (live && !casting && !going && resume()) { touch(); return; }
+    if (going) surface.current?.pause();
     else if (!live && time.duration && time.position > time.duration - 2) { surface.current?.seek(0); surface.current?.play(); }
     else surface.current?.play();
-    setPlaying(!playing);
-    wantsPlay.current = !playing;
+    setPlaying(!going);
+    wantsPlay.current = !going;
     touch();
   };
   // MARK: Vegen voor geluid en helderheid
@@ -727,6 +729,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
         <Pressable style={StyleSheet.absoluteFill} onPress={() => (visible ? setVisible(false) : touch())} accessibilityLabel={visible ? 'Bediening verbergen' : 'Bediening tonen'} />
       </SwipeLayer>
 
+      {/* Bij live tv blijft de pauzeknop staan: de ringen komen erachter vandaan */}
+      {showLoader && live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={116} /></View> : null}
+
       <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { opacity }]}>
         {locked ? (
           <Pressable onPress={() => { setLocked(false); touch(); }} accessibilityLabel="Bediening ontgrendelen" style={{ position: 'absolute', top: insets.top + 8, left: insets.left + 24 }}>
@@ -740,7 +745,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
             <TopBar onLeave={leave} onShrink={live && !casting && status !== 'error' ? shrink : undefined} onLock={() => { setLocked(true); touch(); }} casting={casting} onCast={openCast} />
             {status !== 'error' ? (
-              <CenterButtons playing={playing} loading={started ? showLoader : status === 'loading'} live={live} back={live ? choices.liveStep : choices.back} forward={live ? choices.liveStep : choices.forward} showSkip={(ready || started) && (!live || (choices.liveRewind && !casting))} canForward={!live || behind > 5} canBack={canBack > 5}
+              <CenterButtons playing={going} loading={!live && status === 'loading'} live={live} back={live ? choices.liveStep : choices.back} forward={live ? choices.liveStep : choices.forward} showSkip={(ready || started) && (!live || (choices.liveRewind && !casting))} canForward={!live || behind > 5} canBack={canBack > 5}
                 onToggle={toggle} onSkip={skip} onPrevious={live ? zap(-1) : undefined} onNext={live ? zap(1) : undefined} />
             ) : null}
             {live
@@ -753,7 +758,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
 
       <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 : 14)} />
 
-      {showLoader ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={68} /></View> : null}
+      {showLoader && !live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={68} /></View> : null}
       {status === 'error' ? (
         <View pointerEvents="box-none" style={[styles.center, { paddingHorizontal: 40 }]}>
           <Ionicons name="alert-circle" size={40} color="#FFA94D" />

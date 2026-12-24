@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.72.0', date: '2026-12-24', title: "Live TV in the picture in picture window of your iPhone",
+    intro: "The small window for live TV now also stays on screen outside the app, and it moves smoothly.",
+    improved: [
+      { title: "Small window, also outside the app", text: "Tap the button at the top left of the live player and the channel moves to the picture in picture window of your iPhone. You can drag it around smoothly, make it larger or smaller, and it stays on screen when you go to your Home Screen or another app. Use the button in the window to go back to the full player, or the cross to stop. Before, the window only existed inside the app and moved unevenly while dragging." },
+      { title: "Same glass for sound and brightness", text: "The bar you see while swiping for sound or brightness is now made of the same clear glass as the buttons in the player." },
+    ],
+    fixed: [
+      { title: "Pause button no longer disappears", text: "If you went to the previous or next channel in the live player, the play and pause button in the middle was gone until the new channel started. Now it stays where it is. If a channel takes longer to load, the loading rings appear around the button." },
+    ],
+  },
+  {
     version: '1.71.0', date: '2026-12-24', title: "Live TV in a small window, and swipe for sound",
     intro: "Keep watching a channel in a small window while you use the app, and change the sound and brightness in the player with one finger.",
     added: [

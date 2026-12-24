@@ -23,13 +23,25 @@ export function newPlayer(request: PlaybackRequest, volume: number): VideoPlayer
   player.play();
   return player;
 }
+/** Haalt het venster van de iPhone weg, als de zender daarin speelt */
+let endFloating: (() => void) | undefined;
+export const onEndFloating = (end: (() => void) | undefined) => { endFloating = end; };
 export function openMini(next: Mini) { closeMini(); set(next); }
 export function closeMini() {
   if (!mini) return;
-  const player = adopted ? undefined : mini.player;
-  set(undefined);
-  // Eerst het beeld weg, dan de speler
-  if (player) setTimeout(() => stop(player), 60);
+  const closing = mini;
+  const player = adopted ? undefined : closing.player;
+  const finish = () => {
+    if (mini === closing) set(undefined);
+    // Eerst het beeld weg, dan de speler
+    if (player) setTimeout(() => stop(player), 60);
+  };
+  if (!endFloating) { finish(); return; }
+  // Het venster van de iPhone heeft het beeld nog nodig tot het is ingeklapt
+  try { player?.pause(); } catch { /* al vrijgegeven */ }
+  endFloating();
+  endFloating = undefined;
+  setTimeout(finish, 450);
 }
 /** Terug naar het grote scherm: dezelfde speler, als het om dezelfde zender gaat. */
 export function adoptPlayer(url: string): VideoPlayer | undefined {
