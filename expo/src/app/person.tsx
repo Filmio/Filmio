@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGridColumns } from '@/components/LibraryBrowser';
@@ -79,7 +80,7 @@ export default function PersonScreen() {
           </Pressable>
         ) : null}
 
-        {person === undefined ? <ActivityIndicator color="#fff" style={{ marginTop: 30 }} /> : null}
+        {person === undefined ? <Loader style={{ marginTop: 30 }} /> : null}
         {person === null ? <Text style={{ color: Theme.secondaryText, textAlign: 'center' }}>Gegevens konden niet worden geladen.</Text> : null}
         {movies.length ? <Grid title="FILMS" items={movies} /> : null}
         {series.length ? <Grid title="SERIES" items={series} /> : null}

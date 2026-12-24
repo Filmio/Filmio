@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Theme } from '@/components/theme';
@@ -59,7 +60,7 @@ export default function BackdropPickerScreen() {
         <Tile url={auto} label="Automatisch" selected={!current} />
         {images?.map((url) => <Tile key={url} url={url} selected={current === url} />)}
       </ScrollView>
-      {images === undefined ? <ActivityIndicator color="#fff" style={{ position: 'absolute', top: 140, alignSelf: 'center' }} /> : null}
+      {images === undefined ? <Loader style={{ position: 'absolute', top: 140, alignSelf: 'center' }} /> : null}
       {images && !images.length ? <Text style={{ color: Theme.secondaryText, textAlign: 'center', position: 'absolute', top: 160, alignSelf: 'center' }}>Geen andere achtergronden gevonden.</Text> : null}
     </View>
   );

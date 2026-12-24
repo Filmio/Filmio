@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { SettingsRow } from '@/components/settingsUI';
 import { syncNow, type SyncStatus } from '@/lib/mdbSync';
@@ -62,7 +63,7 @@ export function useSyncButton(sync: SyncStatus) {
   const busy = sync.busy || held;
   const button = (
     <SettingsRow icon={{ ion: 'sync' }} label="Nu bijwerken" chevron={false} last onPress={busy ? undefined : () => { setHeld(true); syncNow(); }}
-      right={busy ? <ActivityIndicator color="#fff" /> : undefined} />
+      right={busy ? <Loader /> : undefined} />
   );
   return { busy, button };
 }

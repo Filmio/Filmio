@@ -27,8 +27,11 @@ export default function SourcePickerScreen() {
   /** Van welke bronnen alles is opgehaald */
   const [checked, setChecked] = useState<Record<string, true>>({});
   /** Het venster dat uit een infoknopje komt */
-  const [info, setInfo] = useState<{ id: string; anchor: MenuAnchor }>();
+  const [info, setInfo] = useState<{ id: string; anchor: MenuAnchor; page: { width: number; height: number } }>();
   const [picture, setPicture] = useState(req?.imageURL);
+  const [noLogo, setNoLogo] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const root = useRef<any>(null);
 
   useEffect(() => {
     let alive = true;
@@ -43,10 +46,14 @@ export default function SourcePickerScreen() {
   useEffect(() => {
     const control = new AbortController();
     probing.current = control;
+    // Pas beginnen als de pagina rustig openstaat: alles tegelijk maakte het openen haperig
+    const settled = new Promise((done) => setTimeout(done, 450));
     const add = (id: string, t?: StreamTech) => { if (t && !control.signal.aborted) setTech((prev) => ({ ...prev, [id]: { ...prev[id], ...clean(t) } })); };
     (async () => {
       const list = req?.options ?? [];
-      await Promise.all(list.map(async (o) => add(o.id, o.tech ?? await o.loadTech?.().catch(() => undefined))));
+      const [first] = await Promise.all([Promise.all(list.map(async (o) => [o.id, clean(o.tech ?? await o.loadTech?.().catch(() => undefined))] as const)), settled]);
+      if (control.signal.aborted) return;
+      setTech(Object.fromEntries(first));
       for (let i = 0; i < list.length && !control.signal.aborted; i++) {
         const o = list[i];
         if (o.url) await probeFile(o.id, o.url, control.signal).then((t) => add(o.id, t)).catch(() => {});
@@ -73,27 +80,34 @@ export default function SourcePickerScreen() {
     // Pas openen als dit venster helemaal weg is
     setTimeout(() => o.play(), 500);
   };
-  const show = (id: string) => (anchor: MenuAnchor) => { Haptics.selectionAsync().catch(() => {}); setInfo({ id, anchor }); };
+  // Plaats van het knopje binnen deze pagina, want die ligt als kaart iets lager op het scherm
+  const show = (id: string) => (anchor: MenuAnchor) => root.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
+    Haptics.selectionAsync().catch(() => {});
+    setInfo({ id, anchor: { ...anchor, x: anchor.x - x, y: anchor.y - y }, page: { width: w, height: h } });
+  });
 
   const episode = best.episode?.match(/S(\d+): E(\d+)/);
   const under = episode ? `Seizoen ${episode[1]}, aflevering ${episode[2]}` : req.year ? String(req.year) : undefined;
   // Een poster staat rechtop en mag dus hoger zijn dan het liggende beeld van een aflevering
-  const tall = Math.round(Math.min(width, 560) * (episode ? 1.02 : 1.28));
+  const tall = Math.round(Math.min(width, 560) * (req.wide ? 1.02 : 1.28));
   const large = picture && sharp(picture);
+  const logo = noLogo ? undefined : req.logoURL;
+  const head = (logo ? 104 : 46) + (under ? 28 : 4);
   const facts = factsOf(best);
   const opened = info && [best, ...others].find((o) => o.id === info.id);
 
   return (
-    <View style={{ flex: 1, backgroundColor: Theme.background }}>
+    <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: Theme.background }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <View style={{ height: tall }}>
-          <Image source={large} placeholder={large === picture ? undefined : picture} placeholderContentFit="cover" style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={episode ? 'center' : 'top'} transition={250} />
+          <Image source={large} placeholder={large === picture ? undefined : picture} placeholderContentFit="cover" style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={req.wide ? 'center' : 'top'} transition={250} />
           <LinearGradient colors={['transparent', `${Theme.background}B3`, Theme.background]} locations={[0, 0.55, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: -1, height: tall * 0.62 }} />
         </View>
-        <FadeIn distance={14} style={{ marginTop: -(under ? 158 : 134), paddingHorizontal: 18, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
-          <View style={{ height: under ? 74 : 50, justifyContent: 'flex-end', alignItems: 'center' }}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: '#fff', fontSize: 30, fontWeight: '800', textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10 }}>{req.title}</Text>
-            {under ? <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 15, marginTop: 4 }}>{under}</Text> : null}
+        <FadeIn distance={14} style={{ marginTop: -(head + 84), paddingHorizontal: 18, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
+          <View style={{ height: head, justifyContent: 'flex-end', alignItems: 'center' }}>
+            {logo ? <Image source={logo} onError={() => setNoLogo(true)} accessibilityLabel={req.title} style={{ width: Math.min(300, width - 80), height: 96 }} contentFit="contain" contentPosition="bottom" transition={200} />
+              : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: '#fff', fontSize: 30, fontWeight: '800', textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10 }}>{req.title}</Text>}
+            {under ? <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 15, marginTop: logo ? 8 : 4 }}>{under}</Text> : null}
           </View>
           {/* Vaste hoogte: de gegevens komen soms iets later binnen */}
           <View style={{ height: 44, marginVertical: 18, flexDirection: 'row' }}>
@@ -123,7 +137,7 @@ export default function SourcePickerScreen() {
       <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Sluiten" style={{ position: 'absolute', left: 18, top: 18 }}>
         <ButtonGlass style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={24} color="#fff" /></ButtonGlass>
       </Pressable>
-      {info && opened ? <InfoWindow anchor={info.anchor} tech={opened.tech ?? {}} busy={!checked[opened.id]} onClose={() => setInfo(undefined)} /> : null}
+      {info && opened ? <InfoWindow anchor={info.anchor} page={info.page} tech={opened.tech ?? {}} busy={!checked[opened.id]} onClose={() => setInfo(undefined)} /> : null}
     </View>
   );
 }
@@ -173,7 +187,7 @@ function SourceRow({ option, onInfo, onPress }: { option: SourceOption; onInfo(a
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)' }}>
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={['Deze bron afspelen', t.resolution, line].filter(Boolean).join(', ')} style={({ pressed }) => ({ flex: 1, height: 62, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
-        <View style={{ width: 54 }}>{t.resolution ? <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{t.resolution.replace(/p$/, '')}</Text> : <Ionicons name="film-outline" size={22} color="rgba(255,255,255,0.75)" />}</View>
+        <View style={{ width: 60 }}>{t.resolution ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{t.resolution}</Text> : <Ionicons name="film-outline" size={22} color="rgba(255,255,255,0.75)" />}</View>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, color: 'rgba(255,255,255,0.68)', fontSize: 15 }}>{line}</Text>
       </Pressable>
       <InfoButton size={44} onPress={onInfo} />

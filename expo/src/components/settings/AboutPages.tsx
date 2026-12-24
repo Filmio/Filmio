@@ -4,7 +4,8 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { Bouncy, FadeIn } from '@/components/motion';
 import { openSettingsPage, SettingsCard, SettingsRow } from '@/components/settingsUI';
@@ -109,7 +110,7 @@ function Tile({ icon, label, onPress, busy }: { icon: keyof typeof Ionicons.glyp
   return (
     <Bouncy onPress={onPress} to={0.96} accessibilityRole="button" accessibilityLabel={label} outerStyle={{ flex: 1 }}
       style={{ minHeight: 110, borderRadius: 24, padding: 16, gap: 10, justifyContent: 'space-between', alignItems: 'flex-start', backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.08)' }}>
-      {busy ? <ActivityIndicator color="#fff" style={{ height: 26 }} /> : <Ionicons name={icon} size={26} color="#fff" />}
+      {busy ? <Loader /> : <Ionicons name={icon} size={26} color="#fff" />}
       <Text numberOfLines={2} style={{ color: '#fff', fontSize: 16, lineHeight: 20, fontWeight: '600' }}>{label}</Text>
     </Bouncy>
   );

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, AppState, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { DragRow } from '@/components/DragRow';
 import { openSettingsPage, PickerRow, SettingsCard, SettingsRow, SwitchRow } from '@/components/settingsUI';
@@ -178,7 +179,7 @@ export function LabelsPage() {
         </View>
       </SettingsCard>
       {!hints ? (
-        <SettingsCard title={folders ? 'Gevonden in je mappen' : 'Gevonden in je zenders'}><ActivityIndicator color="#fff" style={{ marginVertical: 14 }} /></SettingsCard>
+        <SettingsCard title={folders ? 'Gevonden in je mappen' : 'Gevonden in je zenders'}><Loader style={{ marginVertical: 14 }} /></SettingsCard>
       ) : free.length ? (
         <SettingsCard title={folders ? 'Gevonden in je mappen' : 'Gevonden in je zenders'}>
           <View style={pills}>{free.map((h) => <Pill key={h.label} label={h.label} count={h.count} on={false} onPress={() => save([...labels, h.label])} />)}</View>

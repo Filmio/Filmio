@@ -26,6 +26,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.65.0', date: '2026-12-24', title: "New loading icon and a better Choose source page",
+    intro: "The app has its own loading icon, Choose source shows the logo of the film or series, and marking a series as watched now covers every episode.",
+    added: [
+      { title: "New loading icon", text: "Rings that spread out from the middle replace the old turning circle. You see it everywhere the app is loading: in the player, on pages and in Settings." },
+      { title: "Logo on Choose source", text: "If a film or series has a logo, you see it instead of the plain title. The picture behind it is then one without a title on it, so the name is not shown twice." },
+    ],
+    improved: [
+      { title: "Smoother Choose source page", text: "The page and the small information window open more smoothly. Details of the sources are now collected after the page is open, instead of during the animation." },
+      { title: "Clearer picture quality", text: "The other sources now say 1080p and 720p instead of 1080 and 720." },
+    ],
+    fixed: [
+      { title: "7.1 sound was not shown", text: "If a film has several sound tracks, the app only looked at the first one, so 7.1 could be shown as 5.1. It now looks at all tracks and shows the best one." },
+      { title: "Mark series as watched", text: "Hold a series in Continue watching, or on any poster, and mark it as watched. All episodes now get a check mark too, on the information page and in the player. Before, only the series itself was marked, so the episodes still looked unwatched. The three dots on the information page work the same way, and marking a series as not watched removes the check marks again." },
+      { title: "Reset watch history", text: "In the menu under Continue watching, Reset watch history could be greyed out if the series was no longer in your library. It now always works there." },
+    ],
+  },
+  {
     version: '1.64.0', date: '2026-12-24', title: "A new Choose source page",
     intro: "Choosing which version to play is calmer to look at, and tells you whether your languages are in it.",
     added: [

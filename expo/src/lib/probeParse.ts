@@ -9,6 +9,38 @@ const AUDIO: Record<string, string> = {
 };
 const audioLabel = (name: string, channels?: number) => `${name}${channels ? ` ${channels >= 8 ? '7.1' : channels >= 6 ? '5.1' : channels === 2 ? '2.0' : `${channels}.0`}` : ''}`;
 
+/** Van alle geluidssporen tellen we het beste: de meeste kanalen, en bij gelijke stand Atmos. */
+function bestSound() {
+  let top = -1;
+  let label: string | undefined;
+  return {
+    add(name: string, channels: number) {
+      const score = channels * 10 + (/atmos/i.test(name) ? 5 : 0);
+      if (score > top) { top = score; label = audioLabel(name, channels); }
+    },
+    get label() { return label; },
+  };
+}
+/** Bij mp4 staat het aantal kanalen in de kop vaak op 2, ook bij surround. Het echte aantal staat in de gegevens van Dolby zelf. */
+function dolbySound(type: string, d: Uint8Array): { channels: number; atmos: boolean } | undefined {
+  let at = 0;
+  const u = (n: number) => { let v = 0; for (; n > 0; n--, at++) v = v * 2 + (((d[at >> 3] ?? 0) >> (7 - (at & 7))) & 1); return v; };
+  const front = [2, 1, 2, 3, 3, 4, 4, 5];
+  if (type === 'dac3') { u(10); return { channels: front[u(3)] + u(1), atmos: false }; }
+  u(13);
+  let channels = 0;
+  for (let subs = u(3) + 1; subs > 0; subs--) {
+    u(12);
+    let count = front[u(3)] + u(1);
+    u(3);
+    if (u(4)) for (let place = u(9), bit = 0; bit < 9; bit++) { if ((place >> bit) & 1) count += [2, 2, 1, 1, 2, 2, 2, 1, 1][bit]; }
+    else u(1);
+    channels = Math.max(channels, count);
+  }
+  u(7);
+  return { channels, atmos: at >> 3 < d.length && u(1) === 1 };
+}
+
 /** Resolutie op breedte én hoogte: een breedbeeldfilm van 1920×800 is gewoon Full HD. */
 export function resolutionName(width: number, height: number): string | undefined {
   if (!width && !height) return undefined;
@@ -208,6 +240,7 @@ function mkvDuration(b: Uint8Array): number | undefined {
 
 function mkvTracks(b: Uint8Array): StreamTech {
   const t: StreamTech = { sure: { audio: true, subtitles: true } };
+  const sound = bestSound();
   const str = (e: { start: number; size: number }) => text(b, e.start, e.size).replace(/\0+$/, '');
   for (const entry of children(b, 0, b.length)) {
     if (entry.id !== 0xae) continue;
@@ -237,10 +270,12 @@ function mkvTracks(b: Uint8Array): StreamTech {
     } else if (type === 17) addLanguage(t, 'subtitles', language, name);
     else if (type === 2) {
       addLanguage(t, 'audioLanguages', language, name);
-      const key = t.audio ? undefined : Object.keys(AUDIO).find((k) => codec === k || codec.startsWith(`${k}/`));
-      if (key) t.audio = audioLabel(/atmos/i.test(name) ? 'Dolby Atmos' : AUDIO[key], channels);
+      const key = Object.keys(AUDIO).find((k) => codec === k || codec.startsWith(`${k}/`));
+      // Commentaar van de makers is niet het geluid van de film
+      if (key && !/comment/i.test(name)) sound.add(/atmos/i.test(name) ? 'Dolby Atmos' : AUDIO[key], /(?<!\d)7\.1(?!\d)/.test(name) ? Math.max(8, channels) : channels);
     }
   }
+  t.audio = sound.label;
   return t;
 }
 
@@ -271,6 +306,7 @@ async function parseMP4(read: ReadAt): Promise<StreamTech | undefined> {
   const moov = await find(read, 0, Infinity, 'moov');
   if (!moov) return undefined;
   const t: StreamTech = { sure: { audio: true, subtitles: true } };
+  const sound = bestSound();
   let at = moov.start;
   try { for (let i = 0; i < 24 && at < moov.end; i++) {
     const trak = await find(read, at, moov.end, 'trak');
@@ -316,7 +352,18 @@ async function parseMP4(read: ReadAt): Promise<StreamTech | undefined> {
       const stts = await find(read, stbl.start, stbl.end, 'stts');
       const step = stts && uint(await read(stts.start, 16), 12, 4);
       if (step) t.fps = roundFps(scale / step);
-    } else if (kind === 'soun' && !t.audio && AUDIO[codec]) t.audio = audioLabel(AUDIO[codec], uint(b, 24, 2));
+    } else if (kind === 'soun' && AUDIO[codec]) {
+      let real: ReturnType<typeof dolbySound>;
+      for (let p = 36, size = Math.min(uint(b, 0, 4), b.length); p + 8 <= size;) {
+        const n = uint(b, p, 4);
+        const type = text(b, p + 4, 4);
+        if (n < 8) break;
+        if (type === 'dac3' || type === 'dec3') real = dolbySound(type, b.subarray(p + 8, Math.min(p + n, size)));
+        p += n;
+      }
+      sound.add(real?.atmos ? 'Dolby Atmos' : AUDIO[codec], real?.channels || uint(b, 24, 2));
+      t.audio = sound.label;
+    }
   } } catch (e) { if (!t.resolution) throw e; delete t.sure; } // geluid niet gevonden: het beeld weten we al
   return t;
 }

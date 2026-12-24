@@ -247,6 +247,9 @@ export interface TMDBDetails {
   genres: string[];
   certification?: string;
   logoURL?: string;
+  /** Poster en achtergrond zonder tekst erop */
+  cleanPoster?: string;
+  cleanBackdrop?: string;
   imdbID?: string;
   tagline?: string;
   overview?: string;

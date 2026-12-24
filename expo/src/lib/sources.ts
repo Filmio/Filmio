@@ -1,4 +1,5 @@
 import AsyncStorage from '@/lib/store';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import type { StreamTech } from './types';
@@ -91,6 +92,10 @@ export interface SourceRequest {
   year?: number;
   /** Beeld van de aflevering of poster van de film */
   imageURL?: string;
+  /** Het beeld is liggend (een scène); een poster staat rechtop */
+  wide?: boolean;
+  /** Logo in plaats van de titel; dan is het beeld er een zonder tekst */
+  logoURL?: string;
   /** Beter beeld dat nog opgezocht moet worden */
   loadImage?(): Promise<string | undefined>;
   options: SourceOption[];
@@ -133,8 +138,11 @@ export function techFromName(raw: string): StreamTech {
 export function soundLabels(audio: string | undefined, rawName: string): string[] {
   const named = techFromName(rawName).audio;
   const atmos = /atmos/i.test(`${audio ?? ''} ${named ?? ''}`);
-  const layout = (audio ?? named)?.match(/ (\d\.\d)$/)?.[1] ?? named?.match(/ (\d\.\d)$/)?.[1];
-  const base = (audio ?? named)?.replace(/ (\d\.\d|\dch)$/, '').trim();
+  const layoutOf = (x?: string) => x?.match(/ (\d\.\d)$/)?.[1];
+  // Noemt de naam meer kanalen, dan geldt die: aanbieders geven vaak alleen het eerste spoor door
+  const from = Number(layoutOf(named) ?? 0) > Number(layoutOf(audio) ?? 0) ? named : audio ?? named;
+  const layout = layoutOf(from);
+  const base = from?.replace(/ (\d\.\d|\dch)$/, '').trim();
   const surround = layout === '7.1' || layout === '5.1';
   return [
     atmos ? 'Dolby Atmos' : base === 'Surround' ? undefined : surround || !layout ? base : `${base} ${layout}`,
@@ -196,6 +204,8 @@ export function chooseAndPlay(req: SourceRequest) {
       .finally(() => { choosing = false; });
     return;
   }
+  // Alvast ophalen, zodat het beeld er bij het openen meestal al staat
+  Image.prefetch([req.imageURL, req.logoURL].filter((x): x is string => !!x)).catch(() => {});
   router.push({ pathname: '/source-picker', params: { key: stash({ ...req, options }) } });
 }
 

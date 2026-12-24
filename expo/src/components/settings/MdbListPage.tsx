@@ -3,7 +3,8 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text, TextInput } from '@/components/Text';
 import { Bouncy, FadeIn, PopIn } from '@/components/motion';
 import { linkStatus, ServiceRow, SERVICES, useSyncButton } from '@/components/settings/ServiceRow';
@@ -21,7 +22,7 @@ function BigButton({ label, onPress, light, busy, disabled, icon }: { label: str
   return (
     <Bouncy to={0.97} onPress={onPress} disabled={busy || disabled} accessibilityRole="button" accessibilityLabel={label}
       style={{ height: 54, borderRadius: 27, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: light ? '#fff' : 'rgba(255,255,255,0.14)', opacity: disabled ? 0.4 : 1 }}>
-      {busy ? <ActivityIndicator color={color} /> : <>{icon ? <Ionicons name={icon} size={19} color={color} /> : null}<Text style={{ color, fontSize: 18, fontWeight: '600' }}>{label}</Text></>}
+      {busy ? <Loader color={color} /> : <>{icon ? <Ionicons name={icon} size={19} color={color} /> : null}<Text style={{ color, fontSize: 18, fontWeight: '600' }}>{label}</Text></>}
     </Bouncy>
   );
 }

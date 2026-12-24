@@ -4,11 +4,11 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNow } from '@/components/live/parts';
 import { reduceMotion } from '@/components/motion';
-import { RingSpinner } from '@/components/RefreshToast';
 import { ButtonGlass, Glass, type MenuAnchor } from '@/components/ui';
 import { nowAndNext } from '@/lib/epg';
 import { addRecentChannel, allChannels, favoriteChannels, useLiveGroups } from '@/lib/live';
@@ -683,7 +683,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
 
       <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 : 14)} />
 
-      {status === 'loading' ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><RingSpinner size={42} /></View> : null}
+      {status === 'loading' ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={68} /></View> : null}
       {status === 'error' ? (
         <View pointerEvents="box-none" style={[styles.center, { paddingHorizontal: 40 }]}>
           <Ionicons name="alert-circle" size={40} color="#FFA94D" />

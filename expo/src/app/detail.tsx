@@ -6,8 +6,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentType, type ReactElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Alert, Linking, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
+  Animated, Alert, Linking, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurredBackdrop } from '@/components/MediaHome';
@@ -310,7 +311,7 @@ export default function DetailScreen() {
     if (!options.length) { playEpisode(ep); return; }
     const tvID = subject.tmdb?.mediaType === 'series' ? subject.tmdb.id : undefined;
     chooseAndPlay({
-      key: subject.series.id, title, imageURL: metaFor(ep)?.stillURL ?? ep.imageURL ?? backdrop,
+      key: subject.series.id, title, logoURL: details?.logoURL, wide: true, imageURL: metaFor(ep)?.stillURL ?? ep.imageURL ?? customBackdrop ?? details?.cleanBackdrop ?? backdrop,
       // Dit seizoen nog niet bekeken op de pagina: het beeld van de aflevering dan alsnog opzoeken
       loadImage: tvID && !metaFor(ep)?.stillURL ? async () => (await TMDB.seasonEpisodes(tvID, ep.season)).find((m) => m.number === ep.number)?.stillURL : undefined,
       options, resuming: !!p && !isFinished(p) && p.position > 20,
@@ -320,7 +321,10 @@ export default function DetailScreen() {
   const playPrimary = () => {
     const movie = subject.movie;
     if (movie?.streamURL) {
-      chooseAndPlay({ key: movie.id, title, year, imageURL: poster ?? backdrop, options: movieOptions(), resuming: !!movieResumable });
+      // Met een logo hoort er een beeld zonder tekst bij, anders staat de titel er dubbel
+      const scene = customBackdrop ?? details?.cleanBackdrop ?? tmdbBackdrop(subject.tmdb);
+      const clean = details?.logoURL ? details.cleanPoster ?? scene : undefined;
+      chooseAndPlay({ key: movie.id, title, year, logoURL: clean ? details?.logoURL : undefined, wide: !!clean && !details?.cleanPoster, imageURL: clean ?? poster ?? backdrop, options: movieOptions(), resuming: !!movieResumable });
     } else if (subject.series) {
       // Hele serie gezien: weer bij de eerste aflevering beginnen, zonder vinkjes
       const again = isWatched && !resume?.resuming;
@@ -419,7 +423,7 @@ export default function DetailScreen() {
                   ))}
                 </ScrollView>
               ) : null}
-              {episodesLoading ? <ActivityIndicator color="#fff" style={{ marginVertical: 20 }} /> : null}
+              {episodesLoading ? <Loader style={{ marginVertical: 20 }} /> : null}
               {episodesError ? (
                 <Pressable onPress={() => loadEpisodes(subject)} style={{ paddingHorizontal: PAD }}>
                   <Text style={{ color: '#FFA94D' }}>{episodesError}</Text>
@@ -556,7 +560,12 @@ export default function DetailScreen() {
             content: (
               <>
                 <MorphRow icon={<Ionicons name={isWatched ? 'close-circle-outline' : 'checkmark-circle-outline'} size={20} color="#fff" />} label={isWatched ? 'Als niet bekeken markeren' : 'Als bekeken markeren'}
-                  onPress={() => { userData.toggleWatched(itemID); close(); }} />
+                  onPress={() => {
+                    // Bij een serie gaan alle afleveringen mee
+                    const all = [itemID, ...episodes.map((e) => e.id)];
+                    if (kind !== 'series') userData.toggleWatched(itemID); else if (isWatched) userData.startAgain(all); else userData.markWatchedAll(all);
+                    close();
+                  }} />
                 <MorphRow icon={<Ionicons name="pencil-outline" size={18} color="#fff" />} label="Metadata aanpassen" chevron={metaOpen ? 'chevron-down' : 'chevron-forward'} onPress={() => setMetaOpen((v) => !v)} />
                 {metaOpen ? <MorphRow indent icon={<Ionicons name="image-outline" size={18} color="#fff" />} label="Achtergrond kiezen" onPress={() => close(pickBackdrop)} /> : null}
               </>

@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, Easing, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { languageName, usePrefs } from '@/lib/prefs';
 import type { StreamTech } from '@/lib/types';
 import { reduceMotion } from './motion';
@@ -11,6 +11,8 @@ import { Glass, type MenuAnchor } from './ui';
 const WIDTH = 304;
 const ROW = 44;
 const PAD = 8;
+/** Ruimte tussen het knopje en het venster */
+const GAP = 10;
 
 interface Row { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; has?: boolean; /** Wat er wel is als jouw taal ontbreekt */ instead?: string }
 
@@ -25,9 +27,7 @@ function language(icon: Row['icon'], label: string, code: string, found: string[
 }
 
 /** Glazen venster dat uit het infoknopje groeit, met de talen en gegevens van een bron. Het knopje zelf blijft gewoon staan. */
-export function InfoWindow({ anchor, tech: t, busy, onClose }: { anchor: MenuAnchor; tech: StreamTech; busy: boolean; onClose(): void }) {
-  const { width: screenW, height: screenH } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
+export function InfoWindow({ anchor, page, tech: t, busy, onClose }: { anchor: MenuAnchor; /** Maat van de pagina waar het op ligt */ page: { width: number; height: number }; tech: StreamTech; busy: boolean; onClose(): void }) {
   const { audioLang, subtitleLang } = usePrefs();
   const bits = t.sizeBytes && t.duration && t.duration > 60 ? (t.sizeBytes * 8) / t.duration / 1e6 : 0;
   const minutes = t.duration ? Math.round(t.duration / 60) : 0;
@@ -42,35 +42,37 @@ export function InfoWindow({ anchor, tech: t, busy, onClose }: { anchor: MenuAnc
   const note = busy ? 'Gegevens ophalen' : rows.length ? undefined : 'Geen informatie bekend';
   const full = PAD * 2 + rows.length * ROW + rows.filter((r) => r.instead).length * 18 + (note ? ROW : 0);
 
-  const width = Math.min(WIDTH, screenW - 36);
+  const width = Math.min(WIDTH, page.width - 36);
   const right = anchor.x + anchor.width;
   const left = Math.max(18, right - width);
-  const up = anchor.y - full - 10 > insets.top + 8 || anchor.y > screenH / 2;
+  const up = anchor.y - full - GAP > 8 || anchor.y > page.height / 2;
 
-  const v = useRef(new Animated.Value(0)).current;
-  const size = useRef(new Animated.Value(full)).current;
+  // Groeit vanuit het midden van het knopje. Alleen vergroten, want dat doet de telefoon zelf: dan blijft het vloeiend, ook als er
+  // ondertussen gegevens binnenkomen. Geen doorzichtigheid, want daar kan het glas van iOS niet tegen
+  const small = 0.1;
+  const v = useRef(new Animated.Value(reduceMotion() ? 1 : small)).current;
   const closing = useRef(false);
-  // Komen er nog gegevens bij, dan groeit het venster rustig mee
-  useEffect(() => { Animated.spring(size, { toValue: full, useNativeDriver: false, speed: 20, bounciness: 3 }).start(); }, [full, size]);
-  // Breedte en hoogte veranderen echt mee, zodat het glas niet vervormt; dat kan alleen zonder native driver
-  const grow = () => Animated.spring(v, { toValue: 1, useNativeDriver: false, speed: reduceMotion() ? 1000 : 17, bounciness: reduceMotion() ? 0 : 5 }).start();
+  useEffect(() => { Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 17, bounciness: 5 }).start(); }, [v]);
   const close = () => {
     if (closing.current) return;
     closing.current = true;
-    Animated.timing(v, { toValue: 0, duration: reduceMotion() ? 0 : 220, easing: Easing.bezier(0.3, 0, 0.2, 1), useNativeDriver: false }).start(onClose);
+    Animated.timing(v, { toValue: small, duration: reduceMotion() ? 0 : 190, easing: Easing.bezier(0.4, 0, 0.7, 0.4), useNativeDriver: true }).start(onClose);
   };
-  const between = (from: number, to: number) => v.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
-  const height = Animated.add(between(anchor.height, 0), Animated.multiply(v, size));
-  const edge = up ? { bottom: between(screenH - anchor.y - anchor.height, screenH - anchor.y + 10) } : { top: between(anchor.y, anchor.y + anchor.height + 10) };
+  // Komen er nog gegevens bij, dan groeit het venster rustig mee
+  const size = useRef(new Animated.Value(full)).current;
+  useEffect(() => { Animated.spring(size, { toValue: full, useNativeDriver: false, speed: 20, bounciness: 0 }).start(); }, [full, size]);
+  const middle = GAP + anchor.height / 2;
+  const edge = up ? { bottom: page.height - anchor.y + GAP } : { top: anchor.y + anchor.height + GAP };
 
   return (
-    <Modal visible transparent animationType="none" onShow={grow} onRequestClose={close}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Sluiten" />
-      <Animated.View style={{ position: 'absolute', left: between(anchor.x, left), width: between(anchor.width, width), height, ...edge }}>
+    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
+      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Informatie sluiten" />
+      <Animated.View style={{ position: 'absolute', left, width, ...edge, transformOrigin: [anchor.x + anchor.width / 2 - left, up ? full + middle : -middle, 0], transform: [{ scale: v }] }}>
+        <Animated.View style={{ height: size }}>
         <Glass clear radius={27} style={{ flex: 1 }}>
           {/* Iets donkerder, zodat de tekst ook boven een licht beeld leesbaar blijft */}
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.55)', opacity: v }]} />
-          <Animated.View style={{ position: 'absolute', right: 0, top: 0, width, paddingVertical: PAD, paddingHorizontal: 17, opacity: v.interpolate({ inputRange: [0.35, 0.85], outputRange: [0, 1], extrapolate: 'clamp' }) }}>
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.55)' }]} />
+          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, paddingVertical: PAD, paddingHorizontal: 17 }}>
             {rows.map((r, i) => (
               <View key={r.label} accessible accessibilityLabel={`${r.label}: ${r.has === false ? `geen ${r.value}${r.instead ? `, wel ${r.instead}` : ''}` : r.value}`}
                 style={{ height: ROW + (r.instead ? 18 : 0), flexDirection: 'row', alignItems: 'center', gap: 11, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: 'rgba(255,255,255,0.22)' }}>
@@ -85,13 +87,14 @@ export function InfoWindow({ anchor, tech: t, busy, onClose }: { anchor: MenuAnc
             ))}
             {note ? (
               <View style={{ height: ROW, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                {busy ? <ActivityIndicator color="rgba(255,255,255,0.8)" /> : null}
+                {busy ? <Loader color="rgba(255,255,255,0.8)" /> : null}
                 <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 15 }}>{note}</Text>
               </View>
             ) : null}
-          </Animated.View>
+          </View>
         </Glass>
+        </Animated.View>
       </Animated.View>
-    </Modal>
+    </View>
   );
 }

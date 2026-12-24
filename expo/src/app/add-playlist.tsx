@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { SettingsCard, SettingsField, SettingsRow, SettingsScreen } from '@/components/settingsUI';
 import { keepForSetup } from '@/lib/firstSetup';
@@ -94,7 +95,7 @@ export default function AddPlaylistScreen() {
 
         <SettingsCard>
           <SettingsRow icon={{ ion: first ? 'arrow-forward-circle-outline' : 'checkmark-circle-outline' }} label={first ? (busy ? 'Controleren…' : 'Volgende') : busy ? 'Verbinden en laden…' : 'Verbinden'} chevron={false} last
-            right={busy ? <ActivityIndicator color="#fff" /> : null} onPress={valid && !busy ? connect : undefined} />
+            right={busy ? <Loader /> : null} onPress={valid && !busy ? connect : undefined} />
         </SettingsCard>
       </SettingsScreen>
     </KeyboardAvoidingView>

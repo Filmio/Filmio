@@ -2,30 +2,10 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLibrary, useRefreshStatus } from '@/state/AppState';
-
-/** Dunne ring met een draaiend lichter boogje, zoals in het ontwerp. */
-export function RingSpinner({ size = 24 }: { size?: number }) {
-  const spin = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: true }));
-    loop.start();
-    return () => loop.stop();
-  }, [spin]);
-  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const ring = { width: size, height: size, borderRadius: size / 2, borderWidth: 2.5 };
-  return (
-    <View style={{ width: size, height: size }}>
-      <View style={[ring, { borderColor: 'rgba(255,255,255,0.22)' }]} />
-      <Animated.View style={[StyleSheet.absoluteFill, ring, {
-        borderColor: 'transparent', borderTopColor: 'rgba(255,255,255,0.85)', borderRightColor: 'rgba(255,255,255,0.45)',
-        transform: [{ rotate }],
-      }]} />
-    </View>
-  );
-}
 
 /**
  * Eén cijfer dat omhoog in beeld rolt als het verandert. Wisselt een cijfer heel snel
@@ -164,7 +144,7 @@ export function RefreshToast({ overTabBar = true, lift = 0 }: { overTabBar?: boo
         borderRadius: 999, backgroundColor: 'rgba(30,30,32,0.94)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.08)',
         shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 6 },
       }}>
-        {notice ? <MaterialCommunityIcons name={notice.icon} size={24} color={notice.tone === 'error' ? '#FF7A6E' : '#FFA94D'} /> : <RingSpinner />}
+        {notice ? <MaterialCommunityIcons name={notice.icon} size={24} color={notice.tone === 'error' ? '#FF7A6E' : '#FFA94D'} /> : <Loader />}
         <View style={{ flexShrink: 1 }}>
           <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>{refreshStatus.title}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 1 }}>

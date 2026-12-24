@@ -87,6 +87,8 @@ async function details(item: TMDBItem): Promise<TMDBDetails> {
     overview: J.str(json.overview),
     cast: J.arr(J.obj(json.credits)?.cast).map((c) => J.str(J.obj(c)?.name)).filter((x): x is string => !!x).slice(0, 8),
     logoURL: bestLogo(J.arr(J.obj(json.images)?.logos)),
+    cleanPoster: tmdbImage(textless(J.arr(J.obj(json.images)?.posters)), 'w780'),
+    cleanBackdrop: tmdbImage(textless(J.arr(J.obj(json.images)?.backdrops)), 'w1280'),
   };
   if (isMovie) {
     const runtime = J.int(json.runtime);
@@ -113,6 +115,9 @@ async function details(item: TMDBItem): Promise<TMDBDetails> {
 }
 
 export const detailsOrUndefined = (item: TMDBItem) => details(item).catch(() => undefined);
+
+/** Beelden zonder taal hebben geen titel erop staan */
+const textless = (list: unknown[]) => J.str(list.map((x) => J.obj(x)).find((x) => x && !J.str(x.iso_639_1))?.file_path);
 
 function bestLogo(logos: unknown[]): string | undefined {
   const usable = logos.map((l) => J.obj(l)).filter((l): l is Json => !!l && !(J.str(l.file_path) ?? '.svg').endsWith('.svg'));

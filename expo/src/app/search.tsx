@@ -5,7 +5,8 @@ import AsyncStorage from '@/lib/store';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActionSheetIOS, Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text, TextInput } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChannelRow } from '@/components/ChannelRow';
@@ -283,7 +284,7 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingHorizontal: PAD }}>
                   {defs.map((def) => <Tile key={def.id} def={def} result={tiles[def.id]!} imageURL={images[def.id]} width={tileWidth} />)}
                 </View>
-                {pending && !defs.length ? <ActivityIndicator color="#fff" /> : null}
+                {pending && !defs.length ? <Loader /> : null}
               </FadeIn>
             );
           })}

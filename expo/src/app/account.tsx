@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert } from 'react-native';
+import { Alert } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { PickerRow, SettingsCard, SettingsField, SettingsRow, SettingsScreen, SettingsSwitch } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
@@ -111,7 +112,7 @@ export default function AccountScreen() {
 
       <SettingsCard>
         <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Opslaan" chevron={false} onPress={saving ? undefined : save}
-          right={saving ? <ActivityIndicator color="#fff" /> : null} />
+          right={saving ? <Loader /> : null} />
         <SettingsRow icon={{ ion: 'trash-outline' }} label="Account verwijderen" destructive chevron={false} onPress={remove} last />
       </SettingsCard>
     </SettingsScreen>
