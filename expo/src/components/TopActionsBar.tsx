@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSettings } from '@/state/AppState';
 import { MENU_ROW, MorphBar, MorphRow } from './MorphBar';
+import { landed, useLandingSpot } from './ProfileIntro';
 import { Theme } from './theme';
 import { ProfileAvatar } from './ui';
 
@@ -13,7 +14,9 @@ const LINE = 9;
 /** Zoeken en profiel rechtsboven. Tik op je profiel en de knop groeit uit tot het menu om te wisselen. */
 export function TopActionsBar() {
   const settings = useSettings();
-  const avatar = <ProfileAvatar size={30} profile={settings.activeProfile} index={settings.profiles.indexOf(settings.activeProfile)} />;
+  const spot = useLandingSpot();
+  // Kies je een profiel, dan vliegt de foto hierheen; tot die tijd is zijn plek leeg
+  const avatar = <Animated.View style={{ opacity: landed }}><ProfileAvatar size={30} profile={settings.activeProfile} index={settings.profiles.indexOf(settings.activeProfile)} /></Animated.View>;
   const search = <Ionicons name="search" size={25} color="#fff" />;
   return (
     <MorphBar width={106} height={46}
@@ -34,7 +37,7 @@ export function TopActionsBar() {
       {(open) => (
         <View style={styles.bar}>
           <Pressable onPress={() => router.push('/search')} hitSlop={8} accessibilityLabel="Zoeken" style={styles.icon}>{search}</Pressable>
-          <Pressable onPress={() => (settings.showWhoOnStart ? open() : router.navigate('/settings'))} hitSlop={8} accessibilityLabel={`Profiel: ${settings.activeProfile.name}`}>{avatar}</Pressable>
+          <Pressable onPress={() => (settings.showWhoOnStart ? open() : router.navigate('/settings'))} hitSlop={8} accessibilityLabel={`Profiel: ${settings.activeProfile.name}`}><View ref={spot} collapsable={false}>{avatar}</View></Pressable>
         </View>
       )}
     </MorphBar>

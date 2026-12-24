@@ -4,9 +4,9 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { playProfileIntro } from '@/components/ProfileIntro';
-import { SettingsCard, SettingsRow } from '@/components/settingsUI';
+import { SettingsCard, SettingsRow, useAmbientURL } from '@/components/settingsUI';
 import { Segments, SetupStep, useFilmPicture } from '@/components/SetupStep';
 import { SubtitleText } from '@/components/SubtitleText';
 import { LANGUAGES, languageName, setPrefs, setSubtitleStyle, type SubtitleStyle, usePrefs } from '@/lib/prefs';
@@ -37,7 +37,8 @@ const lookOf = (s: SubtitleStyle): Look => (s.background !== 'none' ? 'box' : s.
 export default function SetupScreen() {
   const first = useLocalSearchParams<{ first?: string }>().first === '1';
   const { activeProfile } = useSettings();
-  const { width, height } = useWindowDimensions();
+  const film = useFilmPicture();
+  const picture = useAmbientURL() ?? film;
   const prefs = usePrefs();
   const phone = useState(phoneLanguage)[0];
   const [step, setStep] = useState<Step>('audio');
@@ -56,7 +57,7 @@ export default function SetupScreen() {
     setEnding(true);
     markWhoDone();
     playProfileIntro({
-      name: activeProfile.name, image: activeProfile.image, color: profileColor(activeProfile), x: width / 2 - 55, y: height / 2 - 85, size: 110,
+      name: activeProfile.name, image: activeProfile.image, color: profileColor(activeProfile), picture,
       onCovered: () => { if (router.canDismiss()) router.dismissAll(); router.replace('/'); },
     });
   };

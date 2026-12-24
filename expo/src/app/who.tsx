@@ -83,7 +83,7 @@ export function WhoIsWatching({ onChosen, loading, still }: { onChosen(): void; 
     const node = refs.current[id];
     if (!node) { done(); return; }
     node.measureInWindow((x: number, y: number, w: number) =>
-      playProfileIntro({ name: p.name, image: p.image, color: profileColor(p, index), x: x + (w - size) / 2, y, size, onCovered: done }));
+      playProfileIntro({ name: p.name, image: p.image, color: profileColor(p, index), from: { x: x + (w - size) / 2, y, size }, onCovered: done }));
   };
 
   return (

@@ -26,6 +26,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.77.0', date: '2026-12-24', title: "Straight into the app",
+    intro: "Choosing a profile no longer takes you past a separate welcome screen.",
+    improved: [
+      { title: "Your picture shows the way", text: "Tap your profile under Wie kijkt er? and your picture flies straight to the profile button at the top right, while the app appears underneath. The welcome screen in between is gone, so you can start watching sooner. If your start page has no profile button, such as Live, your picture simply fades out." },
+      { title: "A calmer welcome for new profiles", text: "Only after setting up a new profile do you still see a short welcome: your picture with one line of text, such as Goedenavond, Mike. The greeting matches the time of day. After that, your picture also flies to the profile button." },
+    ],
+  },
+  {
     version: '1.76.0', date: '2026-12-24', title: "A warmer welcome",
     intro: "The screen that greets you after choosing a profile has a new look.",
     added: [
