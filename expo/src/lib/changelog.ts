@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.86.0', date: '2026-12-25', title: "Logos for films in the player",
+    intro: "The player now shows the logo of a film, just like with series.",
+    added: [
+      { title: "Logo of the film", text: "When you watch a film, the bottom of the player now shows the logo of that film instead of its name in plain letters. With series you already saw the logo, with the episode below it. If there is no logo for a film, you still see its name." },
+    ],
+  },
+  {
     version: '1.85.2', date: '2026-12-25', title: "A simpler Over page",
     intro: "Bronnen en licenties took the place of Privacy.",
     improved: [

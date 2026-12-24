@@ -443,22 +443,22 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     };
   };
 
-  /** Logo van de serie, onder in beeld */
-  const [foundLogo, setFoundLogo] = useState<{ series: string; url?: string }>();
+  /** Logo van de film of serie, onder in beeld */
+  const [foundLogo, setFoundLogo] = useState<{ title: string; url?: string }>();
+  const title = vod ? request.seriesID ?? request.itemID : undefined;
   useEffect(() => {
-    const series = request.seriesID;
-    if (!series || request.logoURL || !library.snapshot.loadedAt) return;
+    if (!title || request.logoURL || !library.snapshot.loadedAt) return;
     let alive = true;
     (async () => {
       const own = findOwn();
-      const item = await TMDB.resolve(own?.tmdbID, own?.title ?? request.title, own?.year, 'series');
+      const item = await TMDB.resolve(own?.tmdbID, own?.title ?? request.title, own?.year, request.seriesID ? 'series' : 'movie');
       const url = item && (await TMDB.detailsOrUndefined(item))?.logoURL;
-      if (alive) setFoundLogo({ series, url });
+      if (alive) setFoundLogo({ title, url });
     })().catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [request.seriesID, request.logoURL, library.snapshot.loadedAt]);
-  const seriesLogo = request.seriesID ? request.logoURL ?? (foundLogo?.series === request.seriesID ? foundLogo.url : undefined) : undefined;
+  }, [title, request.logoURL, library.snapshot.loadedAt]);
+  const logo = title ? request.logoURL ?? (foundLogo?.title === title ? foundLogo.url : undefined) : undefined;
 
   // MARK: Trakt en Simkl: doorgeven wat je kijkt, terwijl je kijkt
   useScrobble({
@@ -787,7 +787,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
             {live
               ? <LiveBottom name={request.title} logo={request.imageURL} now={now} behind={livePaused || behind > 5 ? behind : undefined} paused={livePaused} programmes={programmes} {...tools} />
               : aired ? <ArchiveBottom name={aired.name} logo={aired.logoURL} programme={aired.programme} programmes={airedGuide} position={time.position} onSeek={seek} onScrub={setScrubbing} {...tools} />
-              : <VodBottom title={request.title} logo={seriesLogo} subtitle={subtitle} position={time.position} duration={time.duration} onSeek={seek} onScrub={setScrubbing} {...tools} />}
+              : <VodBottom title={request.title} logo={logo} subtitle={subtitle} position={time.position} duration={time.duration} onSeek={seek} onScrub={setScrubbing} {...tools} />}
           </>
         )}
       </Animated.View>

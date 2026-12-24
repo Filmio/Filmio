@@ -217,9 +217,9 @@ function Bottom({ children }: { children: ReactNode }) {
 /** Zo veel hoger staan de knoppen als je rechtop een aflevering kijkt */
 export const EPISODE_LINE = 27;
 
-/** Onderkant voor films en series: titel, knoppen en tijdbalk. Bij een serie het logo, met de aflevering eronder. */
+/** Onderkant voor films en series: logo, knoppen en tijdbalk. Bij een serie staat de aflevering onder het logo. */
 export function VodBottom({ title, logo, subtitle, position, duration, onSeek, onScrub, ...tools }: ToolProps & {
-  title: string; /** Logo van de serie; zolang dat er niet is, staat de naam er */ logo?: string; subtitle?: string; position: number; duration: number; onSeek(seconds: number): void; onScrub(active: boolean): void;
+  title: string; /** Logo van de film of serie; zolang dat er niet is, staat de naam er */ logo?: string; subtitle?: string; position: number; duration: number; onSeek(seconds: number): void; onScrub(active: boolean): void;
 }) {
   const [broken, setBroken] = useState<string>();
   const { landscape } = tools;
