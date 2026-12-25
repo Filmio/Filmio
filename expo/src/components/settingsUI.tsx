@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { BlurView } from 'expo-blur';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
@@ -17,8 +16,6 @@ import { Theme } from './theme';
 import { Glass, GlassMenu, type MenuAnchor } from './ui';
 
 export type SettingsIcon =
-  /** Eigen plaatje, bijvoorbeeld het logo van een dienst */
-  | { image: number }
   | { ion: keyof typeof Ionicons.glyphMap }
   | { mci: keyof typeof MaterialCommunityIcons.glyphMap };
 
@@ -82,20 +79,20 @@ export function SettingsCard({ title, footer, children }: { title?: string; foot
   );
 }
 
-export function SettingsRow({ icon, label, subtitle, value, onPress, onLongPress, last, destructive, right, chevron = true, dimmed }: {
+export function SettingsRow({ icon, label, subtitle, value, onPress, onLongPress, last, destructive, right, chevron = true, dimmed, tall }: {
   icon?: SettingsIcon; label: string; subtitle?: string; value?: string; onPress?: () => void; onLongPress?: () => void; last?: boolean;
-  destructive?: boolean; right?: ReactNode; chevron?: boolean; /** Nog niet te gebruiken */ dimmed?: boolean;
+  destructive?: boolean; right?: ReactNode; chevron?: boolean; /** Nog niet te gebruiken */ dimmed?: boolean; /** Hogere rij, zonder ondertitel */ tall?: boolean;
 }) {
   const color = destructive ? '#FF6B5E' : '#fff';
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} disabled={!onPress && !onLongPress}
       style={({ pressed }) => ({ backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent' })}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: subtitle ? 72 : 54, paddingHorizontal: 18, paddingVertical: subtitle ? 10 : 0, opacity: dimmed ? 0.4 : 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: subtitle ? 72 : tall ? 66 : 54, paddingHorizontal: 18, paddingVertical: subtitle ? 10 : 0, opacity: dimmed ? 0.4 : 1 }}>
         {icon ? (
           <View style={subtitle
             ? { width: 42, height: 42, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center', marginRight: 14 }
             : { width: 34, alignItems: 'center', marginRight: 12 }}>
-            {'image' in icon ? <Image source={icon.image} style={{ width: 30, height: 30 }} /> : 'ion' in icon
+            {'ion' in icon
               ? <Ionicons name={icon.ion} size={subtitle ? 23 : 26} color={color} />
               : <MaterialCommunityIcons name={icon.mci} size={subtitle ? 24 : 28} color={color} />}
           </View>
@@ -187,7 +184,7 @@ export function PickerRow<T extends string>({ label, value, options, onChange, l
           <View style={{ paddingHorizontal: 18, paddingVertical: 13, gap: 7 }}><Text style={rowText}>{label}</Text><View style={{ paddingLeft: 10 }}>{choice}</View></View>
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingHorizontal: 18, paddingVertical: 9 }}>
-            {icon && !('image' in icon) ? <View style={{ width: 34, marginRight: 12, alignItems: 'center' }}>{'ion' in icon ? <Ionicons name={icon.ion} size={24} color="#fff" /> : <MaterialCommunityIcons name={icon.mci} size={26} color="#fff" />}</View> : null}
+            {icon ? <View style={{ width: 34, marginRight: 12, alignItems: 'center' }}>{'ion' in icon ? <Ionicons name={icon.ion} size={24} color="#fff" /> : <MaterialCommunityIcons name={icon.mci} size={26} color="#fff" />}</View> : null}
             <Text style={[rowText, { flex: 1, paddingRight: 10 }]}>{label}</Text>{choice}
           </View>
         )}

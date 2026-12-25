@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
+import { statusNL } from '@/components/settings/AccountsPage';
 import { SettingsCard, SettingsRow, SettingsScreen } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
 import type { AccountInfo } from '@/lib/types';
@@ -9,7 +10,6 @@ import { useLibrary } from '@/state/AppState';
 
 const date = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '') : '—');
 const num = (n?: number) => (n === undefined ? '—' : n.toLocaleString('nl-NL'));
-const statusNL = (s?: string) => (!s ? '—' : /active/i.test(s) ? 'Actief' : /expired/i.test(s) ? 'Verlopen' : /banned/i.test(s) ? 'Geblokkeerd' : /disabled/i.test(s) ? 'Uitgeschakeld' : s);
 
 /** Accountgegevens: status, data, verbindingen en aantallen van één playlist. */
 export default function AccountInfoScreen() {

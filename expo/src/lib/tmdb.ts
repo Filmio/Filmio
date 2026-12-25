@@ -1,6 +1,7 @@
 import AsyncStorage from '@/lib/store';
 import type { MediaKind, Ratings, TMDBDetails, TMDBItem } from './types';
 import { OMDB_KEY, TMDB_KEY } from './keys';
+import { daily } from './dayCache';
 import { getPrefs } from './prefs';
 import { withTVDB } from './tvdb';
 import { fetchWithTimeout, J, type Json, tmdbImage, normalize } from './utils';
@@ -19,7 +20,19 @@ export function setMdblistMetadataKey(key: string) { mdblistKey = key.trim(); }
 
 export const hasTMDBKey = () => apiKey.length > 0;
 
-async function get(path: string, params: Record<string, string> = {}): Promise<Json> {
+/** Vragen die nu onderweg zijn: verschillende delen van de app vragen vaak tegelijk hetzelfde */
+const underway = new Map<string, Promise<Json>>();
+function get(path: string, params: Record<string, string> = {}): Promise<Json> {
+  const key = `${path}?${new URLSearchParams(params).toString()}`;
+  let answer = underway.get(key);
+  if (!answer) {
+    answer = request(path, params).finally(() => { underway.delete(key); });
+    underway.set(key, answer);
+  }
+  return answer;
+}
+
+async function request(path: string, params: Record<string, string>): Promise<Json> {
   if (!apiKey) throw new Error('Er is geen TMDB API-sleutel ingesteld.');
   // Een v4 "Read Access Token" is veel langer dan een v3 API-sleutel.
   const bearer = apiKey.length > 60;
@@ -81,6 +94,14 @@ async function details(item: TMDBItem): Promise<TMDBDetails> {
   const key = `${item.mediaType}-${item.id}`;
   const cached = detailCache.get(key);
   if (cached) return cached;
+  const d = await daily(`details-${language()}-${key}`, () => askDetails(item), (x) => !incomplete.has(x));
+  detailCache.set(key, d);
+  return d;
+}
+
+/** Hiervan kon het logo niet worden opgehaald: niet bewaren, dan probeert de volgende keer het opnieuw */
+const incomplete = new WeakSet<TMDBDetails>();
+async function askDetails(item: TMDBItem): Promise<TMDBDetails> {
   const isMovie = item.mediaType === 'movie';
   const json = await get(isMovie ? `/movie/${item.id}` : `/tv/${item.id}`, {
     language: language(),
@@ -114,10 +135,9 @@ async function details(item: TMDBItem): Promise<TMDBDetails> {
       const images = await get(isMovie ? `/movie/${item.id}/images` : `/tv/${item.id}/images`);
       d.logoURL = bestLogo(J.arr(images.logos));
     } catch {
-      // geen logo beschikbaar
+      incomplete.add(d);
     }
   }
-  detailCache.set(key, d);
   return d;
 }
 
@@ -150,9 +170,27 @@ function tvCertification(list: unknown[]): string | undefined {
   return undefined;
 }
 
-/** Zoek het TMDB-item bij een playlist-titel. */
-export async function resolve(id: number | undefined, title: string, year: number | undefined, kind: MediaKind): Promise<TMDBItem | undefined> {
-  if (!apiKey || kind === 'live') return undefined;
+/** Poster, titel, genre en dienst van dezelfde titel worden apart gevraagd; één keer opzoeken is genoeg */
+const lookups = new Map<string, Promise<TMDBItem | undefined>>();
+const MAX_LOOKUPS = 5000;
+
+/** Zoek het TMDB-item bij een playlist-titel; undefined als TMDB hem niet kent. Geeft een fout als het opzoeken niet lukt. */
+export function lookUp(id: number | undefined, title: string, year: number | undefined, kind: MediaKind): Promise<TMDBItem | undefined> {
+  if (!apiKey || kind === 'live') return Promise.resolve(undefined);
+  const key = `${kind}|${id ?? ''}|${title}|${year ?? ''}|${language()}`;
+  let found = lookups.get(key);
+  if (!found) {
+    found = findItem(id, title, year, kind);
+    if (lookups.size >= MAX_LOOKUPS) lookups.clear();
+    lookups.set(key, found);
+    // Geen verbinding: de volgende keer opnieuw
+    found.catch(() => { lookups.delete(key); });
+  }
+  return found;
+}
+export const resolve = (id: number | undefined, title: string, year: number | undefined, kind: MediaKind) => lookUp(id, title, year, kind).catch(() => undefined);
+
+async function findItem(id: number | undefined, title: string, year: number | undefined, kind: MediaKind): Promise<TMDBItem | undefined> {
   const type = kind === 'movie' ? 'movie' : 'tv';
   const mt = kind === 'movie' ? 'movie' : 'series';
   if (id) {
@@ -166,13 +204,9 @@ export async function resolve(id: number | undefined, title: string, year: numbe
   if (!title) return undefined;
   const params: Record<string, string> = { language: language(), query: title };
   if (year) params[kind === 'movie' ? 'primary_release_year' : 'first_air_date_year'] = String(year);
-  try {
-    const first = results(await get(`/search/${type}`, params), mt)[0];
-    if (first) return first;
-  } catch {
-    return undefined;
-  }
-  return year ? resolve(undefined, title, undefined, kind) : undefined;
+  const first = results(await get(`/search/${type}`, params), mt)[0];
+  if (first) return first;
+  return year ? lookUp(undefined, title, undefined, kind) : undefined;
 }
 
 /** Films en series die zo heten, ook als ze in geen enkele playlist staan. */
@@ -544,12 +578,11 @@ export async function seasonEpisodes(tvID: number, season: number): Promise<Seas
 const rawCache = new Map<string, TMDBItem[]>();
 
 export async function discoverRaw(kind: 'movie' | 'series', params: Record<string, string>): Promise<TMDBItem[]> {
-  const key = `${kind}?${new URLSearchParams(params).toString()}`;
+  const key = `${kind}?${new URLSearchParams({ language: language(), ...params }).toString()}`;
   const cached = rawCache.get(key);
   if (cached) return cached;
   try {
-    const json = await get(kind === 'movie' ? '/discover/movie' : '/discover/tv', { language: language(), ...params });
-    const items = results(json, kind);
+    const items = await daily(key, async () => (await discoverPage(kind, params)).items);
     rawCache.set(key, items);
     return items;
   } catch {
@@ -564,12 +597,11 @@ export async function discoverPage(kind: 'movie' | 'series', params: Record<stri
 }
 
 export async function collectionParts(id: number): Promise<TMDBItem[] | undefined> {
-  const key = `collection-${id}`;
+  const key = `collection-${id}-${language()}`;
   const cached = rawCache.get(key);
   if (cached) return cached;
   try {
-    const c = await get(`/collection/${id}`, { language: language() });
-    const parts = J.arr(c.parts).map((p) => (J.obj(p) ? parseTMDB(p as Json, 'movie') : undefined)).filter((x): x is TMDBItem => !!x);
+    const parts = await daily(key, async () => J.arr((await get(`/collection/${id}`, { language: language() })).parts).map((p) => (J.obj(p) ? parseTMDB(p as Json, 'movie') : undefined)).filter((x): x is TMDBItem => !!x));
     rawCache.set(key, parts);
     return parts;
   } catch {
@@ -578,12 +610,11 @@ export async function collectionParts(id: number): Promise<TMDBItem[] | undefine
 }
 
 export async function listItems(id: number): Promise<TMDBItem[]> {
-  const key = `list-${id}`;
+  const key = `list-${id}-${language()}`;
   const cached = rawCache.get(key);
   if (cached) return cached;
   try {
-    const json = await get(`/list/${id}`, { language: language() });
-    const items = J.arr(json.items).map((p) => (J.obj(p) ? parseTMDB(p as Json) : undefined)).filter((x): x is TMDBItem => !!x);
+    const items = await daily(key, async () => J.arr((await get(`/list/${id}`, { language: language() })).items).map((p) => (J.obj(p) ? parseTMDB(p as Json) : undefined)).filter((x): x is TMDBItem => !!x));
     rawCache.set(key, items);
     return items;
   } catch {
@@ -673,7 +704,7 @@ export async function providerIDs(kind: 'movie' | 'series', region: string, name
 
 /** Titels die lijken op deze film of serie. */
 export async function similar(item: TMDBItem): Promise<TMDBItem[]> {
-  const key = `lijkt-op-${item.mediaType}-${item.id}`;
+  const key = `lijkt-op-${item.mediaType}-${item.id}-${language()}`;
   const cached = rawCache.get(key);
   if (cached) return cached;
   const type = item.mediaType === 'movie' ? 'movie' : 'tv';

@@ -1,4 +1,5 @@
 import { genresLoaded, hasGenre, matches } from './genres';
+import { getPrefs } from './prefs';
 import { sortPosters, type TitleSort } from './sortTitles';
 import * as TMDB from './tmdb';
 import type { Movie, PosterItem, Series, TMDBItem } from './types';
@@ -126,7 +127,8 @@ async function candidates(def: TileDef): Promise<TMDBItem[]> {
 
 /** Vult één tegel met titels uit de playlist. */
 export async function resolveTile(def: TileDef, m: Matcher, libraryKey: string): Promise<TileResult> {
-  if (cacheKey !== libraryKey) { cache.clear(); cacheKey = libraryKey; }
+  const now = `${libraryKey}|${getPrefs().metaLang}`;
+  if (cacheKey !== now) { cache.clear(); cacheKey = now; }
   const cached = cache.get(def.id);
   if (cached) return cached;
 
@@ -189,7 +191,8 @@ async function rowCandidates(kind: 'movie' | 'series', filter: Record<string, st
 
 /** Een rij vullen: titels van TMDB plus alles uit de playlist waarvan we weten dat het erbij hoort, in de gekozen volgorde. */
 export async function buildRow(kind: 'movie' | 'series', key: string, filter: Record<string, string>, fits: (x: Movie | Series, category?: string) => boolean, m: Matcher, libraryKey: string, sort: TitleSort, max = ROW_MAX): Promise<PosterItem[]> {
-  if (rowCacheKey !== libraryKey) { rowCache.clear(); rowCacheKey = libraryKey; }
+  const now = `${libraryKey}|${getPrefs().metaLang}`;
+  if (rowCacheKey !== now) { rowCache.clear(); rowCacheKey = now; }
   const id = `${kind}-${key}-${sort}`;
   const cached = rowCache.get(id);
   if (cached) return cached;

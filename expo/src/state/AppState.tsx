@@ -572,7 +572,8 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       const byBase = new Map<string, string[]>();
       for (const [key, items] of groups) {
         const base = groupKey(items[0].title);
-        byBase.set(base, [...(byBase.get(base) ?? []), key]);
+        const same = byBase.get(base);
+        if (same) same.push(key); else byBase.set(base, [key]);
       }
       for (const keys of byBase.values()) {
         const noYear = keys.find((k) => k.endsWith('|') && !k.startsWith('tmdb'));

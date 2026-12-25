@@ -10,6 +10,9 @@ import { normalize } from './utils';
 const KEY = 'watchtivo.genres.v1';
 const NEWEST = 250;
 const known = new Map<string, number[]>();
+/** Kent TMDB een titel niet, dan staat er min de dag waarop dat bleek; na een week proberen we het nog eens */
+const day = () => Math.floor(Date.now() / 864e5);
+const settled = (id: string) => { const list = known.get(id); return !!list && (!(list[0] < 0) || day() + list[0] < 7); };
 export const genresLoaded = AsyncStorage.getItem(KEY).then((raw) => { if (raw) for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, number[]>)) known.set(k, v); }).catch(() => {});
 let running = '';
 // Dezelfde namen komen duizenden keren voor: antwoord onthouden
@@ -31,7 +34,7 @@ export function matches(name: string, keywords: string[]): boolean {
 /** Zoekt de genres op van de nieuwste titels, een paar tegelijk en maar één keer per titel. */
 export async function learnGenres(kind: 'movie' | 'series', newest: (Movie | Series)[], onChange: () => void) {
   await genresLoaded;
-  const todo = newest.slice(0, NEWEST).filter((x) => !known.has(x.id) && !x.genre);
+  const todo = newest.slice(0, NEWEST).filter((x) => !settled(x.id) && !x.genre);
   const job = `${kind}:${todo.length}:${todo[0]?.id ?? ''}`;
   if (!todo.length || running.includes(job) || !TMDB.hasTMDBKey()) return;
   running += `|${job}`;
@@ -46,9 +49,12 @@ export async function learnGenres(kind: 'movie' | 'series', newest: (Movie | Ser
   const worker = async () => {
     while (i < todo.length) {
       const x = todo[i++];
-      const item = await TMDB.resolve(x.tmdbID, x.title, x.year, kind).catch(() => undefined);
-      if (!item) continue; // geen verbinding of niet gevonden: volgende keer opnieuw
-      known.set(x.id, item.genreIDs ?? []);
+      try {
+        const item = await TMDB.lookUp(x.tmdbID, x.title, x.year, kind);
+        known.set(x.id, item ? item.genreIDs ?? [] : [-day()]);
+      } catch {
+        continue; // geen verbinding: volgende keer opnieuw
+      }
       if (++fresh >= 80) flush();
     }
   };

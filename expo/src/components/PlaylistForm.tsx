@@ -2,14 +2,16 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/Text';
-import { SettingsCard, SettingsField, SwitchRow } from '@/components/settingsUI';
+import { SettingsCard, SettingsField, type SettingsIcon, SwitchRow } from '@/components/settingsUI';
 import { Segments } from '@/components/SetupStep';
 import type { Playlist, PlaylistKind } from '@/lib/types';
 
 export const KIND_NAMES: Record<PlaylistKind, string> = { xtream: 'Xtream', m3u: 'M3U', jellyfin: 'Jellyfin' };
 
-/** Officieel icoon van Jellyfin (CC BY-SA 4.0, zie Bronnen en licenties) */
-export const JELLYFIN_ICON = { image: require('../../assets/services/jellyfin.png') as number };
+/** Elk soort account heeft overal hetzelfde icoon */
+export const KIND_ICONS: Record<PlaylistKind, SettingsIcon> = {
+  xtream: { ion: 'person-circle-outline' }, m3u: { ion: 'list-outline' }, jellyfin: { mci: 'play-box-multiple-outline' },
+};
 
 /** Kijkvoortgang van een Jellyfin-account: bij toevoegen en bij bewerken. */
 export function ServerOptions({ value, onChange }: { value: Pick<Playlist, 'syncProgress'>; onChange(patch: Partial<Playlist>): void }) {

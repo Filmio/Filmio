@@ -26,6 +26,51 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.94.0', date: '2026-12-25', title: "Faster and lighter",
+    intro: "Watchtivo now fetches far less from the internet every time you open it.",
+    improved: [
+      { title: "Rows and tiles are there sooner", text: "The rows on Films and Series, the streaming services and the tiles in Search used to be fetched again every time you opened the app. They are now kept for one day. The second time you open Watchtivo on a day they come straight from your phone, which is faster and uses less data and battery." },
+      { title: "Never the same question twice", text: "The poster, the title, the genre and the streaming service of a film were each looked up separately, even though it was the same film. Watchtivo now looks it up once and uses the answer everywhere." },
+      { title: "Quieter in the background", text: "Checking which titles belong to a streaming service now happens more calmly, so the page you are looking at comes first. If you close the app halfway, it continues where it was instead of starting over." },
+      { title: "Works better with a poor connection", text: "If the rows cannot be refreshed, Watchtivo shows most of what it found the day before instead of leaving them empty." },
+    ],
+    fixed: [
+      { title: "Titles missing from a streaming service", text: "If your connection dropped while Watchtivo was checking a streaming service, some titles were marked as not found and stayed away for up to a week. They are now simply looked up again the next time." },
+      { title: "Mixed languages after changing the language", text: "After you changed the language of titles and descriptions, some rows kept showing the old language until you restarted the app. They now follow your choice right away." },
+      { title: "Unknown titles looked up again and again", text: "Titles that the film database does not know were searched for every time you opened the app. Watchtivo now waits a week before trying them again." },
+    ],
+  },
+  {
+    version: '1.93.1', date: '2026-12-25', title: "Connections keeps its name",
+    intro: "A small change to a name in Settings.",
+    improved: [
+      { title: "Accounts is called Connections again", text: "The page with your playlists and media servers was briefly called Accounts. In Settings and at the top of the page it now says Connections again. Nothing else on the page has changed." },
+    ],
+  },
+  {
+    version: '1.93.0', date: '2026-12-25', title: "A new page for your accounts",
+    intro: "Your accounts are now neatly grouped, and you see at a glance whether they work.",
+    improved: [
+      { title: "IPTV and media servers apart", text: "Under Settings, Connections your Xtream and M3U playlists are now listed under IPTV, and your Jellyfin server under Media server. Tap an account to change it, just like before." },
+      { title: "A dot that tells you enough", text: "Green means the account works, red means it cannot be reached. A grey dot means the account is switched off or still being checked. If your subscription has expired or is blocked, it says so next to the dot. All other details are still on the page of the account, under Account details." },
+      { title: "Add an account", text: "Adding an account now has its own button below the list." },
+    ],
+  },
+  {
+    version: '1.92.2', date: '2026-12-25', title: "The same icons for your accounts",
+    intro: "Every kind of account now has the same icon everywhere.",
+    improved: [
+      { title: "Recognise your accounts", text: "In your list of accounts under Settings, Connections, an M3U playlist had the same icon as an Xtream account. Xtream, M3U and Jellyfin now each have the icon you also see under Add account. The same goes for the list of playlists you can choose from when you make a new profile." },
+    ],
+  },
+  {
+    version: '1.92.1', date: '2026-12-25', title: "A calmer Jellyfin icon",
+    intro: "The icon of Jellyfin now matches the rest of the app.",
+    improved: [
+      { title: "New icon for Jellyfin", text: "The coloured logo stood out between the plain white icons. Jellyfin now has a white icon of a stack with a play sign, in the same style as Xtream and M3U. You see it under Add account and in your list of accounts under Settings, Connections." },
+    ],
+  },
+  {
     version: '1.92.0', date: '2026-12-25', title: "Smoother opening",
     intro: "The app starts more calmly and a few loose ends are solved.",
     improved: [

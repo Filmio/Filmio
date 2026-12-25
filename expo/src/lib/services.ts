@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getPrefs } from '@/lib/prefs';
+import { getPrefs, usePref } from '@/lib/prefs';
 import { useLibrary } from '@/state/AppState';
 import { buildRow, type Matcher, runLimited, toPosters } from './discover';
 import { loadCatalogue, saveCatalogue } from './catalogue';
 import { cachedHome, saveHome } from './homeCache';
 import { sortPosters } from './sortTitles';
-import { discoverRaw, providerIDs, resolve } from './tmdb';
+import { discoverRaw, lookUp, providerIDs } from './tmdb';
 import type { Movie, PosterItem, Series, TMDBItem } from './types';
 import { posterFromMovie, posterFromSeries, tmdbImage } from './utils';
 
@@ -130,10 +130,14 @@ async function compare(kind: 'movie' | 'series', s: Known, m: Matcher): Promise<
   // Anders geschreven titels zonder nummer: opzoeken om welke het gaat
   const todo = left.sort((a, b) => (b.added ?? 0) - (a.added ?? 0)).slice(0, LOOK_UP);
   const fresh = todo.filter((x) => all.looked[x.id] === undefined);
-  await runLimited(fresh.map((x) => () => resolve(undefined, x.title, x.year, kind)), 4, (i, item) => {
+  let count = 0;
+  // Met twee tegelijk: dit is werk voor op de achtergrond, de pagina zelf gaat voor
+  await runLimited(fresh.map((x) => () => lookUp(undefined, x.title, x.year, kind)), 2, (i, item) => {
     const x = fresh[i];
     const year = Number(item?.releaseDate?.slice(0, 4)) || undefined;
     all.looked[x.id] = item && (!x.year || !year || Math.abs(x.year - year) <= 1) ? item.id : 0;
+    // Tussendoor bewaren: sluit je de app halverwege, dan begint hij de volgende keer niet overnieuw
+    if (++count % 100 === 0) saveCatalogue(name, all);
   });
   if (fresh.length) saveCatalogue(name, all);
   for (const x of todo) {
@@ -223,10 +227,11 @@ async function search(kind: Kind, m: Matcher, libraryKey: string, key: string, s
 /** De streamingdiensten die de app in je playlist herkent. */
 export function useServices(kind: Kind, enabled: boolean): { list: FoundService[]; searching: boolean; titles(id: string): Promise<PosterItem[]> } {
   const library = useLibrary();
+  const metaLang = usePref('metaLang');
   const [, redraw] = useState(0);
   useEffect(() => { const l = () => redraw((n) => n + 1); listeners.add(l); return () => { listeners.delete(l); }; }, []);
   const matcher: Matcher = { matchMovie: library.matchMovie, matchSeries: library.matchSeries, movies: library.movies, series: library.series, categories: library.snapshot.categories };
-  const key = `${library.contentKey}|${getPrefs().titleSort}`;
+  const key = `${library.contentKey}|${getPrefs().titleSort}|${metaLang}`;
   useEffect(() => {
     if (!enabled || !library.snapshot.loadedAt) return;
     search(kind, matcher, library.contentKey, key, true).catch(() => { busy.delete(kind); });

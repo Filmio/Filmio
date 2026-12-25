@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useSyncExternalStore } from 'react';
 import { resolveTile, runLimited, TILES, type TileResult } from './discover';
+import { getPrefs } from './prefs';
 import * as TMDB from './tmdb';
 import type { LibrarySnapshot, Movie, PosterItem, Series, TMDBItem } from './types';
 import { posterFromMovie, posterFromSeries, tmdbBackdrop, uniqueBy } from './utils';
@@ -42,7 +43,8 @@ export function tileImages(tiles: SearchHome['tiles']): Record<string, string | 
 }
 
 export async function prepareSearch(library: Source) {
-  const { contentKey, movies, series, recentMovies } = library;
+  const { movies, series, recentMovies } = library;
+  const contentKey = `${library.contentKey}|${getPrefs().metaLang}`;
   if (key === contentKey && Date.now() - at < FRESH) return;
   const changed = key !== contentKey;
   key = contentKey;
