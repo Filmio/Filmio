@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.96.1', date: '2026-12-25', title: "A readable folder panel and clearer names in Settings",
+    intro: "The folder panel is easy to read above any film, and every part of Settings now has a name that tells you what you find there. All your choices stay as they were.",
+    improved: [
+      { title: "New names for your library", text: "Connections is now Connected sources, Content is Synchronise, Downloads is Downloaded and Storage is Manage storage." },
+      { title: "New names for watching", text: "Player is now Video player and Tracking is Watch progress, the place to connect Trakt, Simkl or MDBList. Subtitles is still there, right in between." },
+      { title: "New names for your app", text: "Appearance is now Display, Notifications is Reminders, and About is App information. Each page carries the same name at the top, so you always know where you are." },
+    ],
+    fixed: [
+      { title: "The folder panel was hard to read", text: "Above a light film picture the white names almost disappeared, and the panel had a hard edge next to the page. It is now dark glass that slides over the page, with rounded corners, while the page behind it stays in place and dims a little. The buttons in the top right corner move aside as long as the panel is open." },
+    ],
+  },
+  {
     version: '1.96.0', date: '2026-12-25', title: 'Find folders faster and sort versions your way',
     intro: 'The folder panel has a search field and large tiles, and you now decide exactly which version of a film or episode comes first.',
     added: [

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, FlatList, type GestureResponderEvent, Keyboard, Pressable, StyleSheet, View } from 'react-native';
@@ -20,8 +21,9 @@ type Item =
   | { type: 'title'; key: string; name: string };
 const TILE = 72;
 const GAP = 8;
+const ROW = 50;
 /** Vaste hoogtes, zodat de lijst meteen bij de geopende map kan beginnen */
-const heightOf = (i: Item) => (i.type === 'tiles' ? Math.ceil(i.tiles.length / 2) * (TILE + GAP) : i.type === 'folder' ? 54 : 38);
+const heightOf = (i: Item) => (i.type === 'tiles' ? Math.ceil(i.tiles.length / 2) * (TILE + GAP) : i.type === 'folder' ? ROW : 38);
 
 /** Doorzichtig glas voor de knop zolang de mappen open zijn */
 const PLATE = { backgroundColor: 'rgba(255,255,255,0.17)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.32)' } as const;
@@ -39,7 +41,7 @@ export function FolderButton({ open, onPress }: { open: boolean; onPress(): void
   );
 }
 
-/** Breedte van de balk; ernaast blijft een strook van de pagina te zien */
+/** Breedte van de balk; ernaast blijft de pagina te zien */
 export const panelWidth = (screen: number) => Math.min(300, screen - 84);
 /** Zo lang is je keuze te zien voordat de balk dichtschuift */
 export const PICK_DELAY = 150;
@@ -67,22 +69,29 @@ export function useClosedAfterLeaving(tab: string, open: boolean, progress: Anim
   }, [open, where, progress, setOpen]);
 }
 
-/** Schuift de balk van links in beeld; tikken naast de balk sluit hem. Films, Series en Live gebruiken allemaal deze. */
+/** Zo ver schuiven de knoppen rechtsboven weg: de balk ligt anders half achter ze */
+export const asideFor = (progress: Animated.Value) => progress.interpolate({ inputRange: [0, 1], outputRange: [0, 150] });
+
+/** Schuift de balk als donker glas van links over de pagina, die zelf blijft staan; tikken naast de balk sluit hem. Films, Series en Live gebruiken allemaal deze. */
 export function SlidingPanel({ open, width, progress, onClose, children }: { open: boolean; width: number; progress: Animated.Value; onClose(): void; children: ReactNode }) {
-  const top = useSafeAreaInsets().top + 58;
-  const translateX = useMemo(() => progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }), [progress, width]);
+  const paddingTop = useSafeAreaInsets().top + 58;
+  const translateX = useMemo(() => progress.interpolate({ inputRange: [0, 1], outputRange: [-width - 2, 0] }), [progress, width]);
   return (
     <>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)', opacity: progress }]} />
       {open ? <Pressable style={[StyleSheet.absoluteFill, { left: width }]} onPress={onClose} accessibilityLabel="Mappen sluiten" /> : null}
       <Animated.View pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-        style={{ position: 'absolute', top, bottom: 0, left: 0, width, transform: [{ translateX }] }}>
+        style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width, paddingTop, overflow: 'hidden', borderTopRightRadius: 38, borderBottomRightRadius: 38, transform: [{ translateX }] }}>
+        <BlurView intensity={70} tint="dark" style={StyleSheet.absoluteFill} />
+        {/* Donker genoeg om de namen ook boven een lichte film te kunnen lezen */}
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(22,23,21,0.62)', borderTopRightRadius: 38, borderBottomRightRadius: 38, borderWidth: StyleSheet.hairlineWidth, borderLeftWidth: 0, borderColor: 'rgba(255,255,255,0.2)' }]} />
         {children}
       </Animated.View>
     </>
   );
 }
 
-/** Balk met mappen aan de linkerkant, voor Films, Series en Live. De achtergrond van de pagina loopt eronder door. */
+/** Balk met mappen aan de linkerkant, voor Films, Series en Live. */
 export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, selected, onSelect, onMove }: {
   groups: MediaGroup[]; /** Vaste knoppen boven de mappen */ fixed: PanelButton[]; /** Wat er in de mappen zit: enkelvoud en meervoud */ unit: readonly [string, string]; selected: string; onSelect(id: string): void; onMove(): void;
 }) {
@@ -138,7 +147,7 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
   };
 
   return (
-    <View style={{ flex: 1, overflow: 'hidden', borderTopRightRadius: 34, borderWidth: StyleSheet.hairlineWidth, borderLeftWidth: 0, borderBottomWidth: 0, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.075)', paddingTop: 14 }}>
+    <View style={{ flex: 1, paddingTop: 8 }}>
       <View style={{ height: 44, marginHorizontal: 14, marginBottom: 12, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.13)', flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 15 }}>
         <Ionicons name="search" size={18} color="rgba(255,255,255,0.6)" />
         <TextInput value={text} onChangeText={setText} placeholder="Map zoeken" placeholderTextColor="rgba(255,255,255,0.55)" keyboardAppearance="dark" autoCorrect={false} returnKeyType="done" clearButtonMode="while-editing" accessibilityLabel="Map zoeken" style={{ flex: 1, height: 44, color: '#fff', fontSize: 16 }} />
@@ -148,7 +157,7 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
         data={items}
         keyExtractor={(i) => i.key}
         extraData={`${selected}|${leaving}`}
-        getItemLayout={(_, index) => ({ length: items[index] ? heightOf(items[index]) : 54, offset: offsets[index] ?? 0, index })}
+        getItemLayout={(_, index) => ({ length: items[index] ? heightOf(items[index]) : ROW, offset: offsets[index] ?? 0, index })}
         initialNumToRender={16}
         windowSize={7}
         showsVerticalScrollIndicator={false}
@@ -164,7 +173,7 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
         renderItem={({ item }) => {
           if (item.type === 'tiles') return <Tiles tiles={item.tiles} selected={selected} onSelect={pick} />;
           if (item.type === 'title') return <Text numberOfLines={1} accessibilityRole="header" style={{ height: 38, paddingTop: 14, paddingHorizontal: 24, color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '700' }}>{item.name}</Text>;
-          return <PanelRow id={item.key} name={item.folder.name} count={item.folder.count} unit={unit[item.folder.count === 1 ? 0 : 1]} height={54} selected={selected === item.key} onSelect={pick} folder={item.folder} onHold={hold} leaving={leaving === item.key} onGone={gone} />;
+          return <PanelRow id={item.key} name={item.folder.name} count={item.folder.count} unit={unit[item.folder.count === 1 ? 0 : 1]} height={ROW} selected={selected === item.key} onSelect={pick} folder={item.folder} onHold={hold} leaving={leaving === item.key} onGone={gone} />;
         }}
       />
       <GlassMenu anchor={menu?.anchor} title="Bewerken" onClose={() => setMenu(undefined)} onSelect={choose} options={FOLDER_MENU} />

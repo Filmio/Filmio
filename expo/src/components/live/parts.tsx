@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { memo, type ReactNode, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FolderButton } from '@/components/FolderPanel';
@@ -59,8 +59,8 @@ export function RoundButton({ onPress, label, children }: { onPress(anchor: Menu
 }
 
 /** Kop: links de drie streepjes voor de mappen, in het midden de map, rechts zoeken en de weergave. */
-export function LiveHeader({ title, open, view, right, onMenu, onBack, onTitle, onSearch, onView }: {
-  title: string; open?: boolean; view?: LiveView; right?: ReactNode;
+export function LiveHeader({ title, open, aside, view, right, onMenu, onBack, onTitle, onSearch, onView }: {
+  title: string; open?: boolean; /** De knoppen rechts schuiven opzij voor de balk met mappen */ aside?: Animated.AnimatedInterpolation<number>; view?: LiveView; right?: ReactNode;
   onMenu?(): void; /** In plaats van de drie streepjes: terug */ onBack?(): void; onTitle?(): void; onSearch?(): void; onView?(anchor: MenuAnchor): void;
 }) {
   const insets = useSafeAreaInsets();
@@ -68,7 +68,8 @@ export function LiveHeader({ title, open, view, right, onMenu, onBack, onTitle, 
   const pill = useRef<any>(null);
   const openViews = () => pill.current?.measureInWindow((x: number, y: number, width: number, height: number) => onView?.({ x, y, width, height }));
   return (
-    <View style={{ paddingTop: insets.top + 5, paddingHorizontal: Theme.pad, height: insets.top + 58 }}>
+    // Boven de balk met mappen, zodat de drie streepjes te zien blijven
+    <View pointerEvents="box-none" style={{ zIndex: 2, paddingTop: insets.top + 5, paddingHorizontal: Theme.pad, height: insets.top + 58 }}>
       <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {/* Even breed als de knoppen rechts, zodat de titel echt in het midden staat */}
         <View style={{ width: 90 }}>
@@ -85,7 +86,7 @@ export function LiveHeader({ title, open, view, right, onMenu, onBack, onTitle, 
             <Text numberOfLines={1} style={{ color: '#fff', fontSize: 20, fontWeight: '600', flexShrink: 1 }}>{title}</Text>
           </Pressable>
         </View>
-        <View style={{ width: 90, alignItems: 'flex-end' }}>
+        <Animated.View style={{ width: 90, alignItems: 'flex-end', transform: aside ? [{ translateX: aside }] : [] }}>
           {right ?? (
             <View ref={pill} collapsable={false}>
               <Glass style={{ width: 90, height: 44, flexDirection: 'row' }}>
@@ -94,7 +95,7 @@ export function LiveHeader({ title, open, view, right, onMenu, onBack, onTitle, 
               </Glass>
             </View>
           )}
-        </View>
+        </Animated.View>
       </View>
     </View>
   );

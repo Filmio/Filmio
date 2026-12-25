@@ -33,7 +33,7 @@ import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt'
 import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
 import { downloadLine, DownloadsRow, episodeLine, NewEpisodesRow, SurpriseCard, WideFace } from './HomeExtras';
 import { whenStill } from '@/lib/calm';
-import { panelWidth } from './FolderPanel';
+import { asideFor, panelWidth } from './FolderPanel';
 import { useHoldMenu } from './HoldMenu';
 import { PosterMenu } from './PosterMenu';
 import { useTabActive, useTabAgain, useTabsOnTop } from '@/lib/activeTab';
@@ -392,7 +392,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   // Paneel met alle mappen uit de playlist (de drie streepjes linksboven)
   const drawer = useRef(new Animated.Value(0)).current;
   const drawerWidth = panelWidth(width);
-  const drawerShift = useMemo(() => Animated.multiply(drawer, drawerWidth), [drawer, drawerWidth]);
+  const aside = useMemo(() => asideFor(drawer), [drawer]);
   const openFixedRef = useRef((_: FixedFolder) => {});
   openFixedRef.current = (id: FixedFolder) => {
     if (id === 'all') router.push({ pathname: '/browse', params: { kind: kind === 'series' ? 'series' : 'movie' } });
@@ -491,7 +491,6 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
       {/* Buiten beeld de sfeer van de open pagina; bij het openen vloeit die over in die van de eigen slide */}
       <BlurredBackdrop url={active ? backdrop ?? ambient : ambient ?? backdrop} heroHeight={heroHeight} instant={arriving && !heroIndex} />
-      <Animated.View style={{ flex: 1, transform: [{ translateX: drawerShift }] }}>
       <Animated.ScrollView
         ref={page}
         showsVerticalScrollIndicator={false}
@@ -545,12 +544,11 @@ function MediaPage({ kind }: { kind: HomeKind }) {
           </View>
         )}
       </Animated.ScrollView>
-      </Animated.View>
 
       {kind !== 'all' ? <FolderDrawerHost kind={kind} width={drawerWidth} progress={drawer} onFixed={openFixed} /> : null}
-      <View style={{ position: 'absolute', top: insets.top + 4, right: Theme.pad }}>
+      <Animated.View style={{ position: 'absolute', top: insets.top + 4, right: Theme.pad, transform: [{ translateX: aside }] }}>
         <TopActionsBar />
-      </View>
+      </Animated.View>
     </View>
   );
 }
