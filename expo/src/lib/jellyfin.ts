@@ -1,6 +1,6 @@
 import { deletePassword, loadPassword, savePassword } from '@/state/storage';
 import { AUDIO_NAMES, httpError, LANG2, PlaylistError, VIDEO_NAMES } from './playlist';
-import { resolutionName } from './probeParse';
+import { addLanguage, resolutionName, roundFps } from './probeParse';
 import type { AccountInfo, Episode, LibrarySnapshot, MediaCategory, MediaKind, Movie, Playlist, Series, StreamTech, TMDBItem } from './types';
 import { cleanTitle, fetchWithTimeout, J, type Json, normalize } from './utils';
 
@@ -68,6 +68,17 @@ function techOf(source: Json): StreamTech | undefined {
   }
   const languages = [...new Set(streams.filter((s) => s.Type === 'Audio').map((s) => LANG2[(J.str(s.Language) ?? '').toLowerCase()]).filter(Boolean))];
   if (languages.length) t.languages = languages;
+  const rate = J.num(video?.AverageFrameRate) ?? J.num(video?.RealFrameRate);
+  if (rate) t.fps = roundFps(rate);
+  // Voor het infoknopje: welke talen zitten erin? Heeft de server het bestand zelf, dan heeft hij het ook echt bekeken
+  const own = source.IsRemote !== true;
+  t.sure = { audio: own && streams.some((s) => s.Type === 'Audio'), subtitles: own && !!video };
+  for (const s of streams) {
+    const name = `${J.str(s.Title) ?? ''} ${J.str(s.DisplayTitle) ?? ''}`;
+    if (s.Type === 'Audio') addLanguage(t, 'audioLanguages', J.str(s.Language) ?? '', name);
+    // Losse ondertitels naast het bestand kan de speler nog niet openen
+    else if (s.Type === 'Subtitle' && s.IsExternal !== true) addLanguage(t, 'subtitles', J.str(s.Language) ?? '', name);
+  }
   const size = J.num(source.Size);
   if (size && size > 0) t.sizeBytes = size;
   const ticks = J.num(source.RunTimeTicks);

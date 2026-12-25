@@ -78,7 +78,7 @@ function languageLabel(code: string | undefined): string | undefined {
   const c = all.split('-')[0];
   return NAMES[THREE[c] ?? c];
 }
-function addLanguage(t: StreamTech, field: 'audioLanguages' | 'subtitles', code: string, track = '') {
+export function addLanguage(t: StreamTech, field: 'audioLanguages' | 'subtitles', code: string, track = '') {
   const found = languageLabel(code);
   // Vlaams heeft in de meeste bestanden dezelfde code als Nederlands; de naam van het spoor maakt het verschil
   const name = found === 'Nederlands' && /vlaams|flemish|belgi/i.test(track) ? 'Vlaams' : found;
@@ -86,7 +86,7 @@ function addLanguage(t: StreamTech, field: 'audioLanguages' | 'subtitles', code:
   if (name && !t[field]?.includes(name)) t[field] = [...(t[field] ?? []), name];
 }
 /** Naar de dichtstbijzijnde gangbare snelheid; bestanden ronden die zelf vaak slordig af. */
-const roundFps = (n: number) => [24, 25, 30, 48, 50, 60, 100, 120].find((x) => Math.abs(n - x) / x < 0.02);
+export const roundFps = (n: number) => [24, 25, 30, 48, 50, 60, 100, 120].find((x) => Math.abs(n - x) / x < 0.02);
 
 const text = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
 const uint = (b: Uint8Array, at: number, n: number) => { let v = 0; for (let i = 0; i < n; i++) v = v * 256 + (b[at + i] ?? 0); return v; };

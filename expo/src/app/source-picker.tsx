@@ -56,6 +56,7 @@ export default function SourcePickerScreen() {
       const [first] = await Promise.all([Promise.all(list.map(async (o) => [o.id, clean(o.tech ?? await o.loadTech?.().catch(() => undefined))] as const)), settled]);
       if (control.signal.aborted) return;
       setTech(Object.fromEntries(first));
+      setChecked(Object.fromEntries(list.filter((o) => o.known).map((o) => [o.id, true as const])));
       // De bron die bovenaan staat eerst, want daar kijk je als eerste naar
       const known = new Map<string, StreamTech>(first);
       for (const o of sortSources(list.map((x) => ({ ...x, tech: known.get(x.id) })), getSourcePrefs().sort)) {
