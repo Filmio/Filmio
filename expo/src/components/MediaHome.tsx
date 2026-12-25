@@ -16,7 +16,7 @@ import {
   type HeroEntry, type Movie, type PosterItem, progressFraction, remainingMinutes, type Series, type TMDBItem, type WatchProgress,
 } from '@/lib/types';
 import {
-  getAmbientURL, metaLine, posterFromMovie, posterFromSeries, setAmbientURL, subscribeAmbient, tmdbBackdrop, tmdbYear, uniqueBy,
+  getAmbientURL, metaLine, posterFromMovie, posterFromSeries, setAmbientURL, stash, subscribeAmbient, tmdbBackdrop, tmdbYear, uniqueBy,
 } from '@/lib/utils';
 import { useLibrary, useSettings, useUserData } from '@/state/AppState';
 import { GENRE_ROWS, resolveCollections, resolveGenreRow, resolveShort, resolveTopRated, runLimited } from '@/lib/discover';
@@ -26,7 +26,7 @@ import { learnGenres } from '@/lib/genres';
 import { cachedHome, type Extras, type Opening, saveHome, type TopRow } from '@/lib/homeCache';
 import { useDownloads } from '@/lib/downloads';
 import { loadBecause, loadNewEpisodes } from '@/lib/homeExtras';
-import { useServices } from '@/lib/services';
+import { type ServicePage, useServices } from '@/lib/services';
 import { posterNow } from '@/lib/posters';
 import { sortTitles } from '@/lib/sortTitles';
 import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt';
@@ -427,7 +427,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       const list = inOrder(services.list, (s) => s.id, layout?.order?.providers).filter((s) => layout?.providers[s.id] !== false);
       if (!list.length) return;
       inShort.push(() => ({ title: 'Streamingdiensten', services: true, items: list.slice(0, 3).map((s) => ({ id: s.id, image: s.images[0], name: s.title })) }));
-      sections.push({ key: 'services', node: <ServiceRow heading="Streamingdiensten" services={list} live={active && onTop} onOpen={(s) => { services.titles(s.id).then((items) => openList(s.title, items)).catch(() => {}); }} /> });
+      sections.push({ key: 'services', node: <ServiceRow heading="Streamingdiensten" services={list} live={active && onTop} onOpen={(s) => { services.titles(s.id).then((items) => router.push({ pathname: '/service', params: { key: stash({ id: s.id, title: s.title, kind, items } satisfies ServicePage) } })).catch(() => {}); }} /> });
     },
     trending: () => row('trending', 'Trending', trendingAll, () => trendingAll),
     recentMovies: () => { if (wantMovies) row('recentMovies', 'Recent toegevoegd · Films', recentMovies, () => recentMovies, 'Recent toegevoegd'); },

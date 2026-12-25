@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getPrefs } from '@/lib/prefs';
 import { useLibrary } from '@/state/AppState';
-import { buildRow, type Matcher, runLimited } from './discover';
+import { buildRow, type Matcher, runLimited, toPosters } from './discover';
 import { cachedHome, saveHome } from './homeCache';
 import { sortPosters } from './sortTitles';
-import { providerIDs } from './tmdb';
+import { discoverRaw, providerIDs } from './tmdb';
 import type { PosterItem } from './types';
 import { posterFromMovie, posterFromSeries, tmdbImage } from './utils';
 
@@ -67,6 +67,8 @@ const SERVICES: Known[] = [
 
 /** Zoveel titels uit het aanbod van een dienst moeten er in je playlist staan als er geen map naar heet */
 const ENOUGH = 5;
+/** Zoveel titels van één dienst hooguit */
+const MAX = 3000;
 export interface FoundService { id: string; title: string; images: string[] }
 type Kind = 'all' | 'movie' | 'series';
 
@@ -79,8 +81,24 @@ async function titlesOf(kind: 'movie' | 'series', s: Known, m: Matcher, libraryK
   if (!own.length && !s.here) return [];
   const region = s.region ?? 'NL';
   const ids = s.ids ?? (s.name ? await providerIDs(kind, region, s.name) : undefined);
-  const items = ids ? await buildRow(kind, `service-${s.id}`, { with_watch_providers: ids, watch_region: region }, inFolder, m, libraryKey, sort) : sortPosters(own, sort, m);
+  const items = ids ? await buildRow(kind, `service-${s.id}`, { with_watch_providers: ids, watch_region: region }, inFolder, m, libraryKey, sort, MAX) : sortPosters(own, sort, m);
   return own.length || items.length >= ENOUGH ? items : [];
+}
+
+export interface ServicePage { id: string; title: string; kind: Kind; items: PosterItem[] }
+/** Titels van een dienst op volgorde van hoe populair ze nu zijn. */
+export async function popularOf({ id, kind, items }: ServicePage, m: Pick<Matcher, 'matchMovie' | 'matchSeries'>): Promise<PosterItem[]> {
+  const s = SERVICES.find((x) => x.id === id);
+  if (!s) return [];
+  const region = s.region ?? 'NL';
+  const lists = await Promise.all((kind === 'all' ? ['movie', 'series'] as const : [kind]).map(async (k) => {
+    const ids = s.ids ?? (s.name ? await providerIDs(k, region, s.name) : undefined);
+    if (!ids) return [];
+    const pages = await Promise.all(['1', '2', '3', '4', '5'].map((page) => discoverRaw(k, { with_watch_providers: ids, watch_region: region, sort_by: 'popularity.desc', page })));
+    return toPosters(pages.flat(), m);
+  }));
+  const own = new Set(items.map((x) => x.id));
+  return Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.map((l) => l[i])).flat().filter((x) => !!x && own.has(x.id));
 }
 
 /** Per pagina wat er het laatst is gevonden, met alle titels erbij */

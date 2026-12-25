@@ -26,6 +26,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.90.0', date: '2026-12-25', title: "A page of its own for each streaming service",
+    intro: "Tap a service and you get a full page with rows, instead of one long list.",
+    added: [
+      { title: "Rows for each service", text: "Tap a tile in Streamingdiensten and you now see what is popular on that service, what was added last, the best rated titles, and a row for each genre such as Actie, Komedie and Drama. The button at the bottom opens every title in one list. Tap the name of a row to see all of it. You only see titles from your own playlist, and a genre appears when there are at least four." },
+      { title: "Search within a service", text: "Tap the magnifying glass at the top right of the page to search only in that service." },
+    ],
+  },
+  {
     version: '1.89.2', date: '2026-12-25', title: "Choose services in one place",
     intro: "You now only need Bewerken → Diensten to put streaming services on your page.",
     improved: [

@@ -51,6 +51,7 @@ export default function RootLayout() {
         <Stack.Screen name="list" options={({ route }) => ((route.params as { flow?: string } | undefined)?.flow ? FLOW : {})} />
         {/* Geen fullScreenModal: die blijft op iOS soms na het sluiten als leeg scherm over de app hangen */}
         <Stack.Screen name="search" options={{ animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
+        <Stack.Screen name="service" />
         <Stack.Screen name="surprise" options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="add-playlist" />
         <Stack.Screen name="account" />

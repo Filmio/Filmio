@@ -188,7 +188,7 @@ async function rowCandidates(kind: 'movie' | 'series', filter: Record<string, st
 }
 
 /** Een rij vullen: titels van TMDB plus alles uit de playlist waarvan we weten dat het erbij hoort, in de gekozen volgorde. */
-export async function buildRow(kind: 'movie' | 'series', key: string, filter: Record<string, string>, fits: (x: Movie | Series, category?: string) => boolean, m: Matcher, libraryKey: string, sort: TitleSort): Promise<PosterItem[]> {
+export async function buildRow(kind: 'movie' | 'series', key: string, filter: Record<string, string>, fits: (x: Movie | Series, category?: string) => boolean, m: Matcher, libraryKey: string, sort: TitleSort, max = ROW_MAX): Promise<PosterItem[]> {
   if (rowCacheKey !== libraryKey) { rowCache.clear(); rowCacheKey = libraryKey; }
   const id = `${kind}-${key}-${sort}`;
   const cached = rowCache.get(id);
@@ -198,7 +198,7 @@ export async function buildRow(kind: 'movie' | 'series', key: string, filter: Re
   const own = kind === 'movie'
     ? m.movies.filter((x) => fits(x, x.categoryID && names.get(x.categoryID))).map((x) => posterFromMovie(x))
     : m.series.filter((x) => fits(x, x.categoryID && names.get(x.categoryID))).map((x) => posterFromSeries(x));
-  const items = sortPosters(uniqueBy([...found, ...own], (p) => p.id), sort, m).slice(0, ROW_MAX);
+  const items = sortPosters(uniqueBy([...found, ...own], (p) => p.id), sort, m).slice(0, max);
   // Zonder verbinding niet onthouden, dan probeert de volgende keer het opnieuw
   if (found.length) rowCache.set(id, items);
   return items;
