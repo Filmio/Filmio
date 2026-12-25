@@ -495,7 +495,8 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     // Vangnet: de laadmelding nooit langer dan 2 minuten laten staan.
     setTimeout(() => setHomeReady(true), 120_000);
     (async () => {
-      const list = await readJSON<Playlist[]>(profileKey(Keys.playlists, settings.activeProfileID), []);
+      // Een Jellyfin-server levert alleen films en series; daar valt niets aan uit te zetten
+      const list = (await readJSON<Playlist[]>(profileKey(Keys.playlists, settings.activeProfileID), [])).map((p) => (p.kind === 'jellyfin' ? { ...p, showVOD: true } : p));
       for (const p of list) if (p.kind === 'jellyfin' && p.enabled !== false) jellyfin(p).open().catch(() => {});
       playlistsRef.current = list;
       setPlaylists(list);

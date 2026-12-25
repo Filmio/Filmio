@@ -5,7 +5,7 @@ import type { AccountInfo, Episode, LibrarySnapshot, MediaCategory, MediaKind, M
 import { cleanTitle, fetchWithTimeout, J, type Json, normalize } from './utils';
 
 /**
- * Jellyfin (en servers die hetzelfde werken): inloggen, bibliotheken, versies van een titel, favorieten en waar je gebleven was.
+ * Jellyfin (en servers die hetzelfde werken): inloggen, bibliotheken, versies van een titel en waar je gebleven was.
  * Het wachtwoord en de sessie staan in de sleutelhanger.
  */
 const NETWORK = 'Geen verbinding met de server. Controleer het adres en je internetverbinding.';
@@ -355,16 +355,8 @@ export class JellyfinClient {
     return { id: J.int(provider(o, 'tmdb')) ?? 0, mediaType: kind, title, originalTitle: J.str(o.OriginalTitle) ?? title, overview: J.str(o.Overview) ?? '', voteAverage: J.num(o.CommunityRating) ?? 0, releaseDate: year ? `${year}-01-01` : undefined };
   }
 
-  // MARK: Favorieten en waar je gebleven was
+  // MARK: Waar je gebleven was
 
-  async favorites(): Promise<{ title: ServerTitle; tmdb: TMDBItem }[]> {
-    const s = await this.open();
-    const { list } = await this.items({ Recursive: 'true', Filters: 'IsFavorite', IncludeItemTypes: 'Movie,Series', Fields: 'ProviderIds,DateCreated,Genres,Overview', Limit: String(PAGE) });
-    return list.flatMap((o) => { const title = this.title(s, o); return title && (title.movie || title.series) ? [{ title, tmdb: this.identity(o, title.movie ? 'movie' : 'series') }] : []; });
-  }
-  async setFavorite(id: string, on: boolean): Promise<boolean> {
-    return (await this.either(`/UserFavoriteItems/${id}`, `/Users/{user}/FavoriteItems/${id}`, {}, { method: on ? 'POST' : 'DELETE' })).ok;
-  }
   /** Wat je op de server hebt bekeken of nog kijkt, het nieuwste eerst */
   async watching(): Promise<{ busy: ServerState[]; seen: ServerState[] }> {
     const s = await this.open();

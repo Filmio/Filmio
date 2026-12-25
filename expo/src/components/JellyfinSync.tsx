@@ -1,20 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
-import AsyncStorage from '@/lib/store';
 import { jellyfin, type ServerState, type ServerTitle } from '@/lib/jellyfin';
-import { planSync } from '@/lib/syncPlan';
-import * as TMDB from '@/lib/tmdb';
 import { isFinished, type Movie, type Playlist, type Series, type TMDBItem, type WatchProgress } from '@/lib/types';
 import { useLibrary, useUserData } from '@/state/AppState';
 
 /** Zo vaak kijken of er op de server iets is veranderd */
 const EVERY = 5 * 60_000;
-/** Zoveel favorieten zonder nummer op de server zoeken we per keer op */
-const LOOK_UP = 10;
-interface Saved { both: Record<string, string>; sent: Record<string, string>; dropped: string[] }
-const storeKey = (p: Playlist) => `watchtivo.jellyfinSync.${p.id}`;
 
-/** Houdt favorieten en kijkvoortgang gelijk met je Jellyfin-servers, zoals ingesteld bij het account. */
+/** Houdt je kijkvoortgang gelijk met je Jellyfin-servers, zoals ingesteld bij het account. */
 export function JellyfinSync() {
   const library = useLibrary();
   const user = useUserData();
@@ -22,13 +15,12 @@ export function JellyfinSync() {
   latest.current = { library, user };
   const servers = library.playlists.filter((p) => p.kind === 'jellyfin' && p.enabled !== false && p.showVOD !== false);
   const ready = library.homeReady && !!user.loadedProfile && servers.length > 0;
-  const wanted = servers.map((p) => [p.id, p.favoritesIn, p.favoritesOut, p.syncProgress].join()).join('|');
+  const wanted = servers.map((p) => [p.id, p.syncProgress].join()).join('|');
 
   useEffect(() => {
     if (!ready) return;
     let alive = true;
     let busy = false;
-    const tried = new Set<string>();
 
     /** Titels in je bibliotheek die op deze server staan: nummer op de server → titel in de app */
     const known = (p: Playlist) => {
@@ -47,42 +39,6 @@ export function JellyfinSync() {
       const id = `${kind}-${tmdb.id ? `tmdb${tmdb.id}` : `jf${title.serverID}`}`;
       if (!(kind === 'movie' ? lib.movieByID(id) : lib.seriesByID(id))) lib.remember(title.movie ? { movie: { ...title.movie, id, categoryID: undefined, outside: true } } : { series: { ...title.series!, id, categoryID: undefined, outside: true } });
       return id;
-    };
-
-    const favorites = async (p: Playlist) => {
-      const pull = p.favoritesIn !== false;
-      const push = p.favoritesOut === true;
-      if (!pull && !push) return;
-      const server = jellyfin(p);
-      const list = await server.favorites();
-      if (!alive) return;
-      const { user: data, library: lib } = latest.current;
-      const own = known(p);
-      const local = new Map([...own].filter(([, x]) => data.favorites.has(x.id)).map(([id, x]) => [id, x.id]));
-      const remote = new Map(list.map((x) => [x.title.serverID, x]));
-      const saved = JSON.parse((await AsyncStorage.getItem(storeKey(p)).catch(() => null)) ?? '{"both":{},"sent":{},"dropped":[]}') as Saved;
-      for (const [id, x] of remote) { const mine = adopt(own, x.title, x.tmdb); if (mine && data.favorites.has(mine)) local.set(id, mine); }
-      if (push) {
-        // Favorieten uit een andere playlist: kijken of de server ze ook heeft
-        const there = new Set(local.values());
-        const rest = [...data.favorites].filter((id) => !there.has(id) && !tried.has(id)).flatMap((id) => { const x = lib.movieByID(id) ?? lib.seriesByID(id); return x ? [x] : []; }).slice(0, LOOK_UP);
-        for (const x of rest) {
-          tried.add(x.id);
-          const item = await TMDB.resolve(x.tmdbID, x.title, x.year, 'episodes' in x ? 'series' : 'movie').catch(() => undefined);
-          const hit = item && (await server.find(item, async () => (await TMDB.detailsOrUndefined(item))?.imdbID).catch(() => undefined));
-          if (hit) local.set(hit.serverID, x.id);
-          if (!alive) return;
-        }
-      }
-      const plan = planSync({ local, favorites: data.favorites, remote: new Set(remote.keys()), before: saved.both, sent: saved.sent, dropped: new Set(saved.dropped), find: (id) => { const x = remote.get(id); return x && adopt(own, x.title, x.tmdb); } });
-      const next: Saved = { both: plan.both, sent: {}, dropped: plan.dropped };
-      if (push) {
-        for (const id of plan.removeRemote) await server.setFavorite(id, false);
-        for (const id of plan.addRemote) if (await server.setFavorite(id, true)) next.sent[id] = local.get(id)!;
-      }
-      if (!alive) return;
-      await AsyncStorage.setItem(storeKey(p), JSON.stringify(next)).catch(() => {});
-      if (pull && (plan.addLocal.length || plan.removeLocal.length)) latest.current.user.changeFavorites(plan.addLocal, plan.removeLocal);
     };
 
     const progress = async (p: Playlist) => {
@@ -130,8 +86,7 @@ export function JellyfinSync() {
       if (busy) return;
       busy = true;
       for (const p of latest.current.library.playlists.filter((x) => servers.some((y) => y.id === x.id))) {
-        // Lukt één onderdeel niet, dan gaat de rest gewoon door
-        await favorites(p).catch(() => {});
+        // Lukt het bij één server niet, dan gaat de rest gewoon door
         if (alive) await progress(p).catch(() => {});
       }
       busy = false;

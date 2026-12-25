@@ -8,18 +8,12 @@ import type { Playlist, PlaylistKind } from '@/lib/types';
 
 export const KIND_NAMES: Record<PlaylistKind, string> = { xtream: 'Xtream', m3u: 'M3U', jellyfin: 'Jellyfin' };
 
-/** Wat er met de favorieten en kijkvoortgang van een Jellyfin-account gebeurt: bij toevoegen en bij bewerken. */
-export function ServerOptions({ value, onChange }: { value: Pick<Playlist, 'favoritesIn' | 'favoritesOut' | 'syncProgress'>; onChange(patch: Partial<Playlist>): void }) {
+/** Kijkvoortgang van een Jellyfin-account: bij toevoegen en bij bewerken. */
+export function ServerOptions({ value, onChange }: { value: Pick<Playlist, 'syncProgress'>; onChange(patch: Partial<Playlist>): void }) {
   return (
-    <>
-      <SettingsCard title="Favorieten">
-        <SwitchRow label="Favorieten van de server overnemen" value={value.favoritesIn !== false} onChange={(favoritesIn) => onChange({ favoritesIn })} />
-        <SwitchRow label="Favorieten uit Watchtivo op de server zetten" value={value.favoritesOut === true} onChange={(favoritesOut) => onChange({ favoritesOut })} last />
-      </SettingsCard>
-      <SettingsCard>
-        <SwitchRow label="Kijkvoortgang synchroniseren" value={value.syncProgress !== false} onChange={(syncProgress) => onChange({ syncProgress })} last />
-      </SettingsCard>
-    </>
+    <SettingsCard>
+      <SwitchRow label="Kijkvoortgang synchroniseren" value={value.syncProgress !== false} onChange={(syncProgress) => onChange({ syncProgress })} last />
+    </SettingsCard>
   );
 }
 

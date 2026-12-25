@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.91.5', date: '2026-12-25', title: "Simpler Jellyfin settings",
+    intro: "The page of a Jellyfin account only shows what you need.",
+    improved: [
+      { title: "Fewer switches", text: "Films and series and Favourites are gone from the settings of a Jellyfin account. A server always shows its films and series; switch off the account if you do not want to see them. Favourites are no longer exchanged with the server. The hearts you already have in Watchtivo stay where they are." },
+    ],
+  },
+  {
     version: '1.91.4', date: '2026-12-25', title: "Sound and subtitles of Jellyfin versions",
     intro: "The information button in Choose source now tells you just as much about your server as about your playlists.",
     improved: [
