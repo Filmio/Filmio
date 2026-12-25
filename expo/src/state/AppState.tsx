@@ -102,9 +102,9 @@ interface LibraryValue {
   /** Dezelfde titel op je Jellyfin-servers opzoeken */
   locate(t: TMDBItem): Promise<ServerTitle[]>;
   /** Versies van een film of aflevering op een Jellyfin-server */
-  versions(playlistID: string | undefined, serverID: string): Promise<SourceVersion[]>;
+  versions(playlistID: string | undefined, serverID: string, /** Laat de server opnieuw zoeken naar links */ again?: boolean): Promise<SourceVersion[]>;
   search(q: string): { movies: Movie[]; series: Series[]; channels: Channel[] };
-  episodes(series: Series): Promise<Episode[]>;
+  episodes(series: Series, /** Niet wat we nog weten, maar opnieuw vragen */ again?: boolean): Promise<Episode[]>;
 }
 
 const LibraryContext = createContext<LibraryValue | null>(null);
@@ -806,9 +806,9 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       const imdb = async () => (await detailsOrUndefined(t))?.imdbID;
       return (await Promise.all(servers.map((p) => jellyfin(p).find(t, imdb).catch(() => undefined)))).filter((x): x is ServerTitle => !!x);
     },
-    async versions(playlistID, serverID) {
+    async versions(playlistID, serverID, again) {
       const p = servers.find((x) => x.id === playlistID);
-      return p ? jellyfin(p).versions(serverID, !engineAvailable('aether') && !engineAvailable('ksplayer')) : [];
+      return p ? jellyfin(p).versions(serverID, !engineAvailable('aether') && !engineAvailable('ksplayer'), again) : [];
     },
     search(q) {
       const query = normalize(q);
@@ -819,10 +819,10 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       for (let i = 0; i < index.channelKeys.length && result.channels.length < 80; i++) if (index.channelKeys[i].includes(query)) result.channels.push(snapshot.channels[i]);
       return result;
     },
-    async episodes(series) {
+    async episodes(series, again) {
       if (series.episodes.length) return series.episodes;
       const cached = episodeCache.current.get(series.id);
-      if (cached) return cached;
+      if (cached && !again) return cached;
       const source = playlists.find((p) => p.id === series.playlistID) ?? activePlaylist;
       if (source?.kind === 'jellyfin' && series.sourceID) {
         const list = await jellyfin(source).episodes(series.sourceID);

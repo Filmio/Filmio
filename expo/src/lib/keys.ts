@@ -9,4 +9,6 @@ export const TRAKT_ID = (process.env.EXPO_PUBLIC_TRAKT_ID ?? '').trim();
 export const SIMKL_ID = (process.env.EXPO_PUBLIC_SIMKL_ID ?? '').trim();
 /** Sleutel van TheTVDB (GitHub: TVDB_KEY); zonder deze sleutel is TheTVDB niet te kiezen bij Afleveringsgegevens */
 export const TVDB_KEY = (process.env.EXPO_PUBLIC_TVDB_KEY ?? '').trim();
+/** Sleutel van OpenSubtitles (GitHub: OPENSUBTITLES_KEY); zonder deze sleutel staat Online zoeken niet bij de ondertitels */
+export const OPENSUBTITLES_KEY = (process.env.EXPO_PUBLIC_OPENSUBTITLES_KEY ?? '').trim();
 export const OMDB_KEY = (process.env.EXPO_PUBLIC_OMDB_KEY ?? '').trim();

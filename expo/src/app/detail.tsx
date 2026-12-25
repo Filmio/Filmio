@@ -20,7 +20,7 @@ import { Theme } from '@/components/theme';
 import { fullParam, Glass, GlassMenu, type MenuAnchor, PosterCard, RatingChips, TitleLogo } from '@/components/ui';
 import { episodeKey, toggleEpisodeReminder, useReminders } from '@/lib/reminders';
 import { artKey, useCustomBackdrop } from '@/lib/customArt';
-import { chooseAndPlay, type SourceOption } from '@/lib/sources';
+import { chooseAndPlay, type SourceOption, useSourcePrefs } from '@/lib/sources';
 import type { ServerTitle } from '@/lib/jellyfin';
 import { play } from '@/lib/player';
 import { usePref } from '@/lib/prefs';
@@ -305,6 +305,9 @@ export default function DetailScreen() {
     router.push({ pathname: '/download-picker', params: { key: stash(request) } });
   };
 
+  const sourcePrefs = useSourcePrefs();
+  /** Kies je zelf een bron, dan haalt de app elke keer de nieuwste links op. Verder kijken met de vorige bron gaat meteen */
+  const fresh = (resuming: boolean) => sourcePrefs.mode === 'manual' && !(sourcePrefs.resumeLast && resuming);
   /** Bronnen van een film (alle versies uit je playlists). */
   const movieOptions = async (): Promise<SourceOption[]> => {
     const list = movieVariants.length ? movieVariants : subject.movie ? [subject.movie] : [];
@@ -319,14 +322,14 @@ export default function DetailScreen() {
     }));
     const located = await inTime(locating.current, own.length ? 6000 : 25_000, []);
     const ids = new Map([...list.filter((v) => library.onServer(v.playlistID) && v.streamID).map((v) => [`${v.playlistID}|${v.streamID}`, v] as const), ...located.flatMap((x) => (x.movie ? [[`${x.playlistID}|${x.serverID}`, x.movie] as const] : []))]);
-    const theirs = await Promise.all([...ids.values()].map((v) => serverOptions(v.playlistID, v.streamID!, v.streamURL, own.length > 0, (url) => playMovieSource({ ...v, streamURL: url }))));
+    const theirs = await Promise.all([...ids.values()].map((v) => serverOptions(v.playlistID, v.streamID!, v.streamURL, own.length > 0, fresh(!!movieResumable), (url) => playMovieSource({ ...v, streamURL: url }))));
     return [...own, ...theirs.flat()];
   };
   /** De versies van een film of aflevering op een Jellyfin-server */
-  const serverOptions = async (playlistID: string | undefined, serverID: string, standard: string | undefined, others: boolean, start: (url: string) => void, episode?: string): Promise<SourceOption[]> => {
+  const serverOptions = async (playlistID: string | undefined, serverID: string, standard: string | undefined, others: boolean, again: boolean, start: (url: string) => void, episode?: string): Promise<SourceOption[]> => {
     const name = library.playlistName(playlistID);
     // Reageert de server niet, dan gewoon proberen wat hij zelf als eerste geeft
-    const list = await inTime(library.versions(playlistID, serverID).catch(() => undefined), others ? 15_000 : 40_000, undefined);
+    const list = await inTime(library.versions(playlistID, serverID, again).catch(() => undefined), others ? (again ? 25_000 : 15_000) : 60_000, undefined);
     if (!list) return standard ? [{ id: serverID, playlistName: name, rawName: title, episode, play: () => start(standard) }] : [];
     return list.map((x) => ({ id: x.id, playlistName: name, rawName: x.name, episode, detail: name, tech: x.tech, known: !!x.tech?.resolution, url: x.tech?.sure?.audio && x.tech.sure.subtitles ? undefined : x.url, play: () => start(x.url) }));
   };
@@ -336,13 +339,15 @@ export default function DetailScreen() {
   const playEpisodeWithSources = async (ep: Episode) => {
     if (!subject.series) return;
     setPreparing(true);
+    const before = userData.progress[ep.id];
+    const again = fresh(!!before && !isFinished(before) && before.position > 20);
     const located = await inTime(locating.current, 6000, []);
     const variants = [...(seriesVariants.length ? seriesVariants : [subject.series])];
     for (const x of located) if (x.series && !variants.some((v) => v.playlistID === x.playlistID && v.sourceID === x.serverID)) variants.push(x.series);
-    const lists = await Promise.all(variants.map(async (v) => ({ v, eps: await library.episodes(v).catch(() => [] as Episode[]) })));
+    const lists = await Promise.all(variants.map(async (v) => ({ v, eps: await inTime(library.episodes(v, again).catch(() => [] as Episode[]), 6000, [] as Episode[]).then((list) => (list.length ? list : library.episodes(v).catch(() => [] as Episode[]))) })));
     const options: SourceOption[] = (await Promise.all(lists.map(async ({ v, eps }): Promise<SourceOption[]> => {
       const e = eps.find((x) => x.season === ep.season && x.number === ep.number);
-      if (e && library.onServer(v.playlistID)) return serverOptions(v.playlistID, e.id.replace(/^ep-/, ''), e.streamURL, lists.length > 1, (url) => playEpisode({ ...ep, streamURL: url }), `S${e.season}: E${e.number}`);
+      if (e && library.onServer(v.playlistID)) return serverOptions(v.playlistID, e.id.replace(/^ep-/, ''), e.streamURL, lists.length > 1, again, (url) => playEpisode({ ...ep, streamURL: url }), `S${e.season}: E${e.number}`);
       return e?.streamURL ? [{
         id: `${v.id}|${e.id}`,
         url: e.streamURL,

@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
@@ -9,9 +10,10 @@ import { PanResponder, Platform, Pressable, StyleSheet, View } from 'react-nativ
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChannelLogo, clock, elapsed } from '@/components/live/parts';
-import { ButtonGlass, type MenuAnchor } from '@/components/ui';
+import { ButtonGlass, Glass, type MenuAnchor } from '@/components/ui';
 import { type ToolID, usePref } from '@/lib/prefs';
 import { nowAndNext } from '@/lib/epg';
+import type { Mark } from '@/lib/segments';
 import type { Programme } from '@/lib/types';
 import { ToolIcon } from './icons';
 import type { MCI } from './Menu';
@@ -53,8 +55,11 @@ function RoundButton({ size, label, onPress, children }: { size: number; label: 
   );
 }
 
+/** Breedte van het venstertje met het hoofdstuk */
+const BUBBLE = 230;
+
 /** Tijdbalk: sleep of tik om naar een ander moment te gaan. */
-function Scrubber({ position, duration, from, onScrub, onSeek }: { position: number; duration: number; /** Begintijd van een uitzending: dan staan er kloktijden onder de balk */ from?: number; onScrub(active: boolean): void; onSeek(seconds: number): void }) {
+function Scrubber({ position, duration, from, marks = [], onScrub, onSeek }: { position: number; duration: number; /** Hoofdstukken: streepjes in de balk, met de naam erboven als je sleept */ marks?: Mark[]; /** Begintijd van een uitzending: dan staan er kloktijden onder de balk */ from?: number; onScrub(active: boolean): void; onSeek(seconds: number): void }) {
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<number>();
   const live = useRef({ width: 0, duration: 0, startX: 0, value: 0, onScrub, onSeek });
@@ -82,6 +87,14 @@ function Scrubber({ position, duration, from, onScrub, onSeek }: { position: num
   const fraction = drag ?? (duration > 0 ? Math.min(1, Math.max(0, position / duration)) : 0);
   const shown = drag !== undefined ? drag * duration : position;
   const x = fraction * width;
+  const chapter = marks.length ? marks.reduce((best, m, i) => (m.start <= shown ? i : best), 0) : -1;
+  // Een tikje bij elk hoofdstuk waar je langs sleept
+  const dragging = drag !== undefined;
+  const passed = useRef(chapter);
+  useEffect(() => {
+    if (dragging && passed.current !== chapter && chapter >= 0) Haptics.selectionAsync().catch(() => {});
+    passed.current = chapter;
+  }, [chapter, dragging]);
   return (
     <View>
       <View {...pan.panHandlers} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} hitSlop={{ top: 8, bottom: 8 }} style={{ height: 24, justifyContent: 'center' }}
@@ -89,9 +102,18 @@ function Scrubber({ position, duration, from, onScrub, onSeek }: { position: num
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => onSeek(position + (e.nativeEvent.actionName === 'increment' ? 10 : -10))}>
         <View pointerEvents="none" style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)', overflow: 'hidden' }}>
           <LinearGradient colors={['rgba(255,255,255,0.4)', '#fff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: x, height: 6 }} />
+          {marks.slice(1).map((m) => <View key={m.start} style={{ position: 'absolute', left: (m.start / duration) * width - 1.5, width: 3, height: 6, backgroundColor: 'rgba(0,0,0,0.65)' }} />)}
         </View>
         <View pointerEvents="none" style={{ position: 'absolute', left: Math.max(0, Math.min(width - 3, x - 1.5)), width: 3, height: drag !== undefined ? 24 : 18, borderRadius: 1.5, backgroundColor: '#fff' }} />
       </View>
+      {dragging && chapter >= 0 ? (
+        <View pointerEvents="none" style={{ position: 'absolute', bottom: 54, width: BUBBLE, left: Math.max(0, Math.min(width - BUBBLE, x - BUBBLE / 2)), alignItems: 'center' }}>
+          <Glass radius={18} style={{ paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center' }}>
+            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 15.5, fontWeight: '700' }}>{marks[chapter].title}</Text>
+            <Text numberOfLines={1} style={[styles.time, { marginTop: 3, maxWidth: BUBBLE - 36, color: 'rgba(255,255,255,0.7)' }]}>{[marks[chapter].name, formatTime(shown)].filter(Boolean).join(' · ')}</Text>
+          </Glass>
+        </View>
+      ) : null}
       <View pointerEvents="none" style={{ height: 18, marginTop: 1 }}>
         {from === undefined ? (
           <>
@@ -218,8 +240,8 @@ function Bottom({ children }: { children: ReactNode }) {
 export const EPISODE_LINE = 27;
 
 /** Onderkant voor films en series: logo, knoppen en tijdbalk. Bij een serie staat de aflevering onder het logo. */
-export function VodBottom({ title, logo, subtitle, position, duration, onSeek, onScrub, ...tools }: ToolProps & {
-  title: string; /** Logo van de film of serie; zolang dat er niet is, staat de naam er */ logo?: string; subtitle?: string; position: number; duration: number; onSeek(seconds: number): void; onScrub(active: boolean): void;
+export function VodBottom({ title, logo, subtitle, position, duration, marks, onSeek, onScrub, ...tools }: ToolProps & {
+  title: string; /** Logo van de film of serie; zolang dat er niet is, staat de naam er */ logo?: string; subtitle?: string; position: number; duration: number; marks: Mark[]; onSeek(seconds: number): void; onScrub(active: boolean): void;
 }) {
   const [broken, setBroken] = useState<string>();
   const { landscape } = tools;
@@ -237,7 +259,7 @@ export function VodBottom({ title, logo, subtitle, position, duration, onSeek, o
       {/* Rechtop is er naast de knoppen te weinig plek: dan over de hele breedte */}
       {line && !landscape ? <View pointerEvents="none" style={{ marginTop: EPISODE_LINE - 19 }}>{line}</View> : null}
       <View style={{ height: 14 }} pointerEvents="none" />
-      <Scrubber position={position} duration={duration} onSeek={onSeek} onScrub={onScrub} />
+      <Scrubber position={position} duration={duration} marks={marks} onSeek={onSeek} onScrub={onScrub} />
     </Bottom>
   );
 }

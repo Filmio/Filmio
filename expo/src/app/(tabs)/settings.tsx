@@ -15,7 +15,7 @@ export default function SettingsTab() {
       <SettingsCard title="Afspeelopties">
         <SettingsRow icon={{ ion: 'tv-outline' }} label="Speler" subtitle="Talen, bronnen, spoelen en intro's" onPress={() => openSettingsPage('speler')} />
         <SettingsRow icon={{ ion: 'chatbox-ellipses-outline' }} label="Ondertitels" subtitle="Lettertype, kleur en positie" onPress={() => openSettingsPage('ondertitels')} />
-        <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Kijkstatus" subtitle="Bekeken en voortgang" onPress={() => openSettingsPage('kijkstatus')} last />
+        <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Tracking" subtitle="Bekeken en voortgang" onPress={() => openSettingsPage('kijkstatus')} last />
       </SettingsCard>
 
       <SettingsCard title="Personalisatie">

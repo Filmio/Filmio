@@ -26,6 +26,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.95.0', date: '2026-12-25', title: "More in the player, and always the latest links",
+    intro: "The player shows what comes next and where the chapters are, it is ready to find subtitles online, and choosing a source always gives you fresh links.",
+    added: [
+      { title: "A card for the next episode", text: "At the end of an episode a card slides in with the picture and title of the next one. The white button fills up until the next episode starts. Tap Afspelen to start right away, or Aftiteling to put the card away and watch the credits. If the controls are on screen you see the small button instead." },
+      { title: "Chapters on the timeline", text: "If a film or episode has chapters, you see small marks in the timeline. Drag along the bar and the name of the chapter appears above it, with a small tap at every new chapter. If an episode has no chapters, the recap, intro and credits are marked when they are known." },
+      { title: "Find subtitles online", text: "The subtitle menu in the player gets the option Online zoeken: subtitles from OpenSubtitles in your own language first, with the ones that fit your file best at the top. If a subtitle runs ahead or behind, you can shift it with Gelijkzetten. Watchtivo remembers your choice for that film or episode. The option appears as soon as OpenSubtitles has been connected to the app." },
+    ],
+    improved: [
+      { title: "Always the latest links", text: "If you choose your source yourself, Watchtivo now has your Jellyfin server search again every time you tap play. Some servers remember their list of links for hours, so new links did not show up. Searching again can take a little longer. If you continue watching with the source you used before, it still starts right away." },
+      { title: "All versions while watching", text: "Other sources behind the three dots in the player now also shows all versions of your Jellyfin server, with picture quality and size, and looks for new links as well." },
+      { title: "TVDB", text: "TheTVDB is now simply called TVDB everywhere in the app." },
+      { title: "Tracking", text: "Kijkstatus in Settings is now called Tracking. You still find MDBList, Trakt and Simkl there." },
+    ],
+  },
+  {
     version: '1.94.2', date: '2026-12-25', title: "A calmer opening",
     intro: "The logo now moves up before anything else happens.",
     improved: [

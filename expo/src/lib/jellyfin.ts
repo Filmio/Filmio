@@ -298,9 +298,12 @@ export class JellyfinClient {
   }
 
   /** De versies van een film of aflevering; leeg = de server heeft er nu geen */
-  async versions(itemID: string, /** Alleen in Expo Go: laat de server omzetten wat de speler daar niet kan */ convert: boolean): Promise<SourceVersion[]> {
+  async versions(itemID: string, /** Alleen in Expo Go: laat de server omzetten wat de speler daar niet kan */ convert: boolean, /** Opnieuw zoeken, in plaats van wat de server nog weet */ again = false): Promise<SourceVersion[]> {
     const s = await this.open();
-    const json = await this.json(`/Items/${encodeURIComponent(itemID)}/PlaybackInfo`, {}, undefined, 40_000);
+    const path = `/Items/${encodeURIComponent(itemID)}/PlaybackInfo`;
+    // Servers die zelf links zoeken onthouden die urenlang; met Refresh zoeken ze opnieuw. Een gewone Jellyfin slaat dat woord over
+    const asked = again ? await this.request(path, {}, { method: 'POST', body: JSON.stringify({ UserId: s.userID, Refresh: true }) }, 60_000) : undefined;
+    const json = asked?.ok ? J.obj(await asked.json()) ?? {} : await this.json(path, {}, undefined, 40_000);
     if (J.str(json.ErrorCode)) return [];
     return J.arr(json.MediaSources).map((x) => J.obj(x)).flatMap((o): SourceVersion[] => {
       const id = J.str(o?.Id);
@@ -434,4 +437,10 @@ export function currentStream(url: string): string {
 /** Bestaat de gekozen versie niet meer, dan kiest de server zelf de eerste die er wel is */
 export const withoutVersion = (url: string) => (clientOf(url) && /[?&]mediaSourceId=/i.test(url) && /\/stream(\.|\?)/.test(url) ? url.replace(/mediaSourceId=[^&]*&?/i, '') : undefined);
 export const reportToServer = (action: 'start' | 'progress' | 'stop', url: string, position: number, paused = false) => { clientOf(url)?.report(action, url, position, paused).catch(() => {}); };
+/** Welke titel van welke server er bij dit adres hoort */
+export function serverItem(url: string): { item: string; playlist: string } | undefined {
+  const item = url.match(/\/Videos\/([^/]+)\//)?.[1];
+  const client = clientOf(url);
+  return item && client ? { item, playlist: client.playlist.id } : undefined;
+}
 export const onServer = (url: string) => !!clientOf(url);
