@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.89.0', date: '2026-12-25', title: "Only the streaming services you really have",
+    intro: "Watchtivo now looks in your playlist to see which streaming services are in it, and shows them together in one row.",
+    added: [
+      { title: "Services recognised from your playlist", text: "Next to Netflix, Prime Video, Disney+, Apple TV+, HBO Max, SkyShowtime and Paramount+ the app now knows Videoland, Viaplay, NPO Start, NLZIET, Discovery+, Crunchyroll, CANAL+, Streamz, VRT MAX, Hulu, Peacock and more than twenty others. It recognises a service by the folders in your playlist and by the titles that belong to it. A service that is not in your playlist is not shown, and a new one appears by itself." },
+    ],
+    improved: [
+      { title: "One row instead of many", text: "Streaming services no longer have a row of posters each. They are together in the row Streamingdiensten; tap a tile to see everything from that service. In Bewerken → Diensten you choose which services are in that row. Did you have rows of services on your page? Then the new row has taken their place." },
+      { title: "Nu op tv removed", text: "The row Nu op tv is gone from Films and Series. You still see what is on now on Live." },
+      { title: "JustWatch named as a source", text: "The information about which service has which title comes from JustWatch. You now find it in Settings → Over → Bronnen en licenties." },
+    ],
+  },
+  {
     version: '1.88.0', date: '2026-12-25', title: "Eight new rows, and a quick start for your page",
     intro: "There is much more to put on Films and Series, and the first time you tap Bewerken you can start with a ready-made layout.",
     added: [

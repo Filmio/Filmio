@@ -1,6 +1,5 @@
 import { genresLoaded, hasGenre, matches } from './genres';
 import { sortPosters, type TitleSort } from './sortTitles';
-import { streamService } from './sources';
 import * as TMDB from './tmdb';
 import type { Movie, PosterItem, Series, TMDBItem } from './types';
 import { normalize, posterFromMovie, posterFromSeries, tmdbBackdrop, tmdbImage, uniqueBy } from './utils';
@@ -189,7 +188,7 @@ async function rowCandidates(kind: 'movie' | 'series', filter: Record<string, st
 }
 
 /** Een rij vullen: titels van TMDB plus alles uit de playlist waarvan we weten dat het erbij hoort, in de gekozen volgorde. */
-async function buildRow(kind: 'movie' | 'series', key: string, filter: Record<string, string>, fits: (x: Movie | Series, category?: string) => boolean, m: Matcher, libraryKey: string, sort: TitleSort): Promise<PosterItem[]> {
+export async function buildRow(kind: 'movie' | 'series', key: string, filter: Record<string, string>, fits: (x: Movie | Series, category?: string) => boolean, m: Matcher, libraryKey: string, sort: TitleSort): Promise<PosterItem[]> {
   if (rowCacheKey !== libraryKey) { rowCache.clear(); rowCacheKey = libraryKey; }
   const id = `${kind}-${key}-${sort}`;
   const cached = rowCache.get(id);
@@ -222,24 +221,6 @@ export function tileItems(def: TileDef, items: PosterItem[], library: { movies: 
     ...(src.tvGenre ? library.series.filter((x) => hasGenre(x, src.tvGenre!, src.keywords)).map((x) => posterFromSeries(x)) : []),
   ];
   return sortPosters(uniqueBy([...items, ...more], (p) => p.id), sort, library);
-}
-
-/** Streamingdiensten als rij (titels die bij TMDB bij die dienst staan én in de playlist). */
-/** providerID mag meerdere TMDB-id's bevatten (gescheiden door |), bv. voor varianten van één dienst. */
-export const PROVIDER_ROWS: { id: string; title: string; providerID: string; region?: string }[] = [
-  { id: 'netflix', title: 'Netflix', providerID: '8' },
-  { id: 'prime', title: 'Prime Video', providerID: '119' },
-  { id: 'disney', title: 'Disney+', providerID: '337' },
-  { id: 'apple', title: 'Apple TV+', providerID: '350' },
-  { id: 'hbo', title: 'HBO Max', providerID: '1899' },
-  { id: 'skyshowtime', title: 'SkyShowtime', providerID: '1773' },
-  { id: 'paramount', title: 'Paramount+', providerID: '531|2303|2616|582', region: 'NL' },
-];
-
-export async function resolveProviderRow(kind: 'movie' | 'series', row: (typeof PROVIDER_ROWS)[number], m: Matcher, libraryKey: string, sort: TitleSort): Promise<PosterItem[]> {
-  const folders = new Map<string, boolean>();
-  const inFolder = (name: string) => { let hit = folders.get(name); if (hit === undefined) { hit = streamService(name)?.name === row.title; folders.set(name, hit); } return hit; };
-  return buildRow(kind, `provider-${row.id}`, { with_watch_providers: row.providerID, watch_region: row.region ?? 'NL' }, (_, category) => !!category && inFolder(category), m, libraryKey, sort);
 }
 
 const pagesOf = async (kind: 'movie' | 'series', pages: number, params: Record<string, string>) =>

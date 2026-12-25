@@ -138,6 +138,7 @@ export function SourcesPage() {
     <>
       <SettingsCard title="Gegevens">
         {link('TMDB', 'Films en series', 'https://www.themoviedb.org')}
+        {link('JustWatch', 'Aanbod van streamingdiensten', 'https://www.justwatch.com')}
         {tvdbReady ? link('TheTVDB', 'Afleveringen', 'https://thetvdb.com') : null}
         {link('OMDb', 'Scores', 'https://www.omdbapi.com')}
         {link('MDBList', 'Scores en kijkgeschiedenis', 'https://mdblist.com')}

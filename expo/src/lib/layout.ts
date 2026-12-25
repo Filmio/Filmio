@@ -1,9 +1,9 @@
 import AsyncStorage from '@/lib/store';
 import { useEffect, useState } from 'react';
-import { GENRE_ROWS, PROVIDER_ROWS } from './discover';
+import { GENRE_ROWS } from './discover';
 
 /** Welke rijen er op de Films- en Seriespagina staan (via de knop "Bewerken"). */
-export type FixedRowID = 'continue' | 'services' | 'newEpisodes' | 'trending' | 'because' | 'nowOnTV' | 'recentMovies' | 'recentSeries' | 'favorites' | 'surprise' | 'topRated' | 'short' | 'collections' | 'downloads';
+export type FixedRowID = 'continue' | 'services' | 'newEpisodes' | 'trending' | 'because' | 'recentMovies' | 'recentSeries' | 'favorites' | 'surprise' | 'topRated' | 'short' | 'collections' | 'downloads';
 
 /** only: rij bestaat alleen op pagina's met dat soort titels. */
 export const FIXED_ROWS: { id: FixedRowID; title: string; icon: string; only?: 'movie' | 'series' }[] = [
@@ -12,7 +12,6 @@ export const FIXED_ROWS: { id: FixedRowID; title: string; icon: string; only?: '
   { id: 'newEpisodes', title: 'Nieuwe afleveringen', icon: 'sparkles-outline', only: 'series' },
   { id: 'trending', title: 'Trending', icon: 'flame-outline' },
   { id: 'because', title: 'Omdat je keek', icon: 'bulb-outline' },
-  { id: 'nowOnTV', title: 'Nu op tv', icon: 'tv-outline' },
   { id: 'recentMovies', title: 'Recente films', icon: 'time-outline', only: 'movie' },
   { id: 'recentSeries', title: 'Recente series', icon: 'albums-outline', only: 'series' },
   { id: 'favorites', title: 'Favorieten', icon: 'heart-outline' },
@@ -30,7 +29,10 @@ export const rowOn = (layout: PageLayout | undefined, id: string) => layout?.fix
 export interface PageLayout {
   fixed: Record<string, boolean>;
   genres: Record<string, boolean>;
+  /** Streamingdiensten die je hebt uitgezet (false); wat de app nieuw herkent, staat vanzelf aan */
   providers: Record<string, boolean>;
+  /** 2 = diensten staan als tegels in één rij; daarvoor had elke dienst een eigen rij */
+  v?: 2;
   /** Eigen volgorde per groep. Wat er niet in staat (nieuw in een update) komt achteraan. */
   order?: Partial<Record<LayoutGroup, string[]>>;
 }
@@ -44,13 +46,13 @@ export function inOrder<T>(list: T[], keyOf: (x: T) => string, order?: string[])
 }
 
 const DEFAULT_GENRES = ['Actie', 'Komedie', 'Drama', 'Misdaad', 'Thriller', 'Animatie', 'Familie'];
-const DEFAULT_PROVIDERS = ['netflix', 'prime', 'disney'];
 
 /** Voor profiel dat nooit iets heeft gekozen en van vóór startLayouts is: die houden de rijen die ze al zagen. */
 export const defaultLayout = (kind = 'movie'): PageLayout => ({
   fixed: Object.fromEntries(FIXED_ROWS.map((r) => [r.id, START_ROWS.includes(r.id)])),
   genres: Object.fromEntries(GENRE_ROWS.map((g) => [g.title, kind !== 'all' && DEFAULT_GENRES.includes(g.title)])),
-  providers: Object.fromEntries(PROVIDER_ROWS.map((p) => [p.id, kind !== 'all' && DEFAULT_PROVIDERS.includes(p.id)])),
+  providers: {},
+  v: 2,
 });
 
 /** Elk profiel heeft een eigen indeling; het eerste profiel ('default') gebruikt de bestaande sleutels. */
@@ -75,12 +77,12 @@ const introKey = (id: string) => `watchtivo.layoutIntro.${id}`;
 export const needsLayoutIntro = async () => (await AsyncStorage.getItem(introKey(profile))) !== '1';
 export const layoutIntroSeen = () => { AsyncStorage.setItem(introKey(profile), '1').catch(() => {}); };
 
-export interface LayoutPreset { id: string; title: string; text: string; /** TMDB-genres voor de drie posters */ art: { movie: string; series: string }[]; rows: string[]; genres?: string[]; providers?: string[] }
+export interface LayoutPreset { id: string; title: string; text: string; /** TMDB-genres voor de drie posters */ art: { movie: string; series: string }[]; rows: string[]; genres?: string[] }
 /** Kant-en-klare indelingen om mee te beginnen. */
 export const LAYOUT_PRESETS: LayoutPreset[] = [
   { id: 'calm', title: 'Rustig', text: 'Verder kijken, Trending, Recent en Favorieten', art: [{ movie: '', series: '' }, { movie: '18', series: '18' }, { movie: '878', series: '10765' }], rows: START_ROWS },
   { id: 'genres', title: 'Per genre', text: 'Ook rijen voor Actie, Komedie, Drama en Misdaad', art: [{ movie: '28', series: '10759' }, { movie: '35', series: '35' }, { movie: '80', series: '80' }], rows: START_ROWS, genres: ['Actie', 'Komedie', 'Drama', 'Misdaad'] },
-  { id: 'services', title: 'Per dienst', text: 'Alle streamingdiensten, met rijen van Netflix, Prime Video en Disney+', art: [{ movie: '53', series: '9648' }, { movie: '14', series: '80' }, { movie: '12', series: '18' }], rows: ['services', ...START_ROWS], providers: ['netflix', 'prime', 'disney'] },
+  { id: 'services', title: 'Per dienst', text: 'De streamingdiensten uit je playlist naast elkaar', art: [{ movie: '53', series: '9648' }, { movie: '14', series: '80' }, { movie: '12', series: '18' }], rows: ['services', ...START_ROWS] },
   { id: 'family', title: 'Gezin', text: 'Familie, Animatie, Avontuur en Filmreeksen', art: [{ movie: '16', series: '16' }, { movie: '10751', series: '10751' }, { movie: '16|12', series: '10762' }], rows: ['continue', 'favorites', 'recentMovies', 'recentSeries', 'collections'], genres: ['Familie', 'Animatie', 'Avontuur'] },
 ];
 export function applyPreset(p: LayoutPreset, kinds: string[]) {
@@ -88,7 +90,7 @@ export function applyPreset(p: LayoutPreset, kinds: string[]) {
     saveLayout(kind, {
       fixed: Object.fromEntries(FIXED_ROWS.map((r) => [r.id, p.rows.includes(r.id)])),
       genres: Object.fromEntries(GENRE_ROWS.map((g) => [g.title, !!p.genres?.includes(g.title)])),
-      providers: Object.fromEntries(PROVIDER_ROWS.map((x) => [x.id, !!p.providers?.includes(x.id)])),
+      providers: {},
       ...(p.genres ? { order: { genres: [...p.genres, ...GENRE_ROWS.map((g) => g.title).filter((t) => !p.genres!.includes(t))] } } : {}),
     });
   }
@@ -109,7 +111,7 @@ export function deleteLayouts(id: string) {
  */
 export function startLayouts(id: string) {
   for (const kind of ['all', 'movie', 'series']) {
-    const layout: PageLayout = { fixed: defaultLayout(kind).fixed, genres: defaultLayout('all').genres, providers: defaultLayout('all').providers };
+    const layout: PageLayout = { fixed: defaultLayout(kind).fixed, genres: defaultLayout('all').genres, providers: {}, v: 2 };
     cacheStore[`${id}|${kind}`] = layout;
     AsyncStorage.setItem(id === 'default' ? `watchtivo.layout.${kind}` : `watchtivo.layout.${kind}.${id}`, JSON.stringify(layout)).catch(() => {});
   }
@@ -136,14 +138,21 @@ async function load(kind: string): Promise<PageLayout> {
       delete saved.fixed.recent;
     }
     const d = defaultLayout(kind);
-    cacheStore[slot] = { fixed: { ...d.fixed, ...saved.fixed }, genres: { ...d.genres, ...saved.genres }, providers: { ...d.providers, ...saved.providers }, ...(saved.order ? { order: saved.order } : {}) };
+    if (saved.v !== 2) {
+      // Stonden er diensten onder elkaar op de pagina, dan komt daar de rij met tegels voor in de plaats
+      const had = saved.providers ? Object.values(saved.providers).some(Boolean) : kind !== 'all';
+      saved.fixed = { ...saved.fixed, services: had || !!saved.fixed?.services };
+      saved.providers = {};
+    }
+    cacheStore[slot] = { fixed: { ...d.fixed, ...saved.fixed }, genres: { ...d.genres, ...saved.genres }, providers: saved.providers ?? {}, v: 2, ...(saved.order ? { order: saved.order } : {}) };
   } catch {
     cacheStore[slot] = defaultLayout(kind);
   }
   return cacheStore[slot];
 }
 
-export function saveLayout(kind: string, layout: PageLayout) {
+export function saveLayout(kind: string, next: PageLayout) {
+  const layout = { ...next, v: 2 as const };
   cache[kind] = layout;
   AsyncStorage.setItem(KEY(kind), JSON.stringify(layout)).catch(() => {});
   listeners.forEach((l) => l());

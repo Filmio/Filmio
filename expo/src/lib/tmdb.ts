@@ -639,6 +639,20 @@ export function clearMetadata() {
   detailCache.clear(); trendingCache.clear(); fullCache.clear(); seasonCache.clear();
 }
 
+const providerLists = new Map<string, Promise<{ id: number; name: string }[]>>();
+/** Nummers van een streamingdienst bij TMDB in een land, op naam; undefined als die dienst daar niet bestaat. */
+export async function providerIDs(kind: 'movie' | 'series', region: string, name: RegExp): Promise<string | undefined> {
+  const key = `${kind}-${region}`;
+  let list = providerLists.get(key);
+  if (!list) {
+    list = get(`/watch/providers/${kind === 'movie' ? 'movie' : 'tv'}`, { watch_region: region }).then((json) => J.arr(json.results).flatMap((r) => { const o = J.obj(r); const id = J.int(o?.provider_id); return id ? [{ id, name: J.str(o?.provider_name) ?? '' }] : []; }));
+    providerLists.set(key, list);
+    list.catch(() => providerLists.delete(key));
+  }
+  const ids = (await list.catch(() => [])).filter((p) => name.test(p.name)).map((p) => p.id);
+  return ids.length ? ids.join('|') : undefined;
+}
+
 /** Titels die lijken op deze film of serie. */
 export async function similar(item: TMDBItem): Promise<TMDBItem[]> {
   const key = `lijkt-op-${item.mediaType}-${item.id}`;

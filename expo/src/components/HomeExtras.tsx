@@ -2,20 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { type Download, localFile } from '@/lib/downloads';
-import { type LiveGroup, favoriteChannels, recentlyWatched, useLiveGroups, useLiveState, visibleChannels } from '@/lib/live';
-import { play, playChannel, setLiveList } from '@/lib/player';
-import { usePref } from '@/lib/prefs';
-import { programmeImage } from '@/lib/tmdb';
+import { play } from '@/lib/player';
 import type { NewEpisode } from '@/lib/homeCache';
 import { airedAgo } from '@/lib/homeExtras';
-import { nowAndNext } from '@/lib/epg';
-import { type Channel, type Programme, progressFraction, remainingMinutes } from '@/lib/types';
+import { progressFraction, remainingMinutes } from '@/lib/types';
 import { useLibrary, useUserData } from '@/state/AppState';
-import { ChannelLogo, clock, elapsed, useNow } from './live/parts';
 import { Bouncy } from './motion';
 import { Theme } from './theme';
 import { openDetail, ProgressBar, SectionHeader, TitleLogo } from './ui';
@@ -41,10 +35,10 @@ export function WideFace({ image, logo, title, line, done }: { image?: string; l
   );
 }
 
-const Row = ({ title, gap = 14, children }: { title: string; gap?: number; children: React.ReactNode }) => (
+const Row = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <View style={{ gap: 12 }}>
     <SectionHeader title={title} />
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Theme.pad, gap }}>{children}</ScrollView>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Theme.pad, gap: 14 }}>{children}</ScrollView>
   </View>
 );
 
@@ -80,52 +74,6 @@ export function DownloadsRow({ list }: { list: Download[] }) {
         );
       })}
     </Row>
-  );
-}
-
-/** Nu op tv: je favoriete zenders, of anders de zenders die je het laatst keek. */
-export function NowOnTVRow() {
-  const library = useLibrary();
-  const { favorites } = useUserData();
-  const { recent } = useLiveState();
-  const sort = usePref('channelFavSort');
-  const groups: LiveGroup[] = useLiveGroups(library.snapshot, library.playlists);
-  const now = useNow();
-  const { list, own } = useMemo(() => {
-    const mine = favoriteChannels(groups, favorites, sort);
-    return mine.length ? { list: mine, own: true } : { list: recentlyWatched(visibleChannels(groups), recent), own: false };
-  }, [groups, favorites, sort, recent]);
-  // Zenders zonder tv-gids achteraan
-  const cards = list.slice(0, 40).map((channel) => ({ channel, programme: nowAndNext(channel.epgID ? library.epg[channel.epgID] : undefined, now).now })).sort((a, b) => Number(!!b.programme) - Number(!!a.programme)).slice(0, 15);
-  if (!cards.length) return null;
-  const open = (c: Channel) => { setLiveList(own ? 'favorites' : undefined); playChannel(c); setLiveList(undefined); };
-  return <Row title="Nu op tv" gap={12}>{cards.map(({ channel, programme }) => <NowCard key={channel.id} channel={channel} programme={programme} now={now} onPress={() => open(channel)} />)}</Row>;
-}
-
-function NowCard({ channel, programme, now, onPress }: { channel: Channel; programme?: Programme; now: number; onPress(): void }) {
-  const [image, setImage] = useState<{ title: string; url?: string }>();
-  const title = programme?.title;
-  useEffect(() => {
-    if (!title) return;
-    let alive = true;
-    programmeImage(title).then((url) => { if (alive) setImage({ title, url }); }).catch(() => {});
-    return () => { alive = false; };
-  }, [title]);
-  const art = image && image.title === title ? image.url : undefined;
-  return (
-    <Bouncy to={0.96} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${channel.name}${title ? `, ${title}` : ''}`}>
-      <View style={{ width: 220, height: 124, borderRadius: 16, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.1)', justifyContent: 'space-between', padding: 12 }}>
-        {art ? <><Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /><LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0.1)', 'rgba(0,0,0,0.85)']} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} /></> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <ChannelLogo url={channel.logoURL} name={channel.name} width={56} height={34} />
-          {programme ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{`tot ${clock(programme.stop)}`}</Text> : null}
-        </View>
-        <View style={{ gap: 8 }}>
-          <Text numberOfLines={1} style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>{title ?? channel.name}</Text>
-          {programme ? <ProgressBar value={elapsed(programme, now)} height={3} /> : null}
-        </View>
-      </View>
-    </Bouncy>
   );
 }
 

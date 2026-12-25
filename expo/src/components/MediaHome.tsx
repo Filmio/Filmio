@@ -16,22 +16,22 @@ import {
   type HeroEntry, type Movie, type PosterItem, progressFraction, remainingMinutes, type Series, type TMDBItem, type WatchProgress,
 } from '@/lib/types';
 import {
-  getAmbientURL, metaLine, posterFromMovie, posterFromSeries, setAmbientURL, subscribeAmbient, tmdbBackdrop, tmdbImage, tmdbYear, uniqueBy,
+  getAmbientURL, metaLine, posterFromMovie, posterFromSeries, setAmbientURL, subscribeAmbient, tmdbBackdrop, tmdbYear, uniqueBy,
 } from '@/lib/utils';
 import { useLibrary, useSettings, useUserData } from '@/state/AppState';
-import { GENRE_ROWS, PROVIDER_ROWS, resolveCollections, resolveGenreRow, resolveProviderRow, resolveShort, resolveTopRated, runLimited } from '@/lib/discover';
+import { GENRE_ROWS, resolveCollections, resolveGenreRow, resolveShort, resolveTopRated, runLimited } from '@/lib/discover';
 import { FIXED_ROWS, type FixedRowID, inOrder, rowOn, usePageLayout } from '@/lib/layout';
 import { usePrefs } from '@/lib/prefs';
 import { learnGenres } from '@/lib/genres';
 import { cachedHome, type Extras, type Opening, saveHome, type TopRow } from '@/lib/homeCache';
 import { useDownloads } from '@/lib/downloads';
 import { loadBecause, loadNewEpisodes } from '@/lib/homeExtras';
-import { useLiveState } from '@/lib/live';
+import { useServices } from '@/lib/services';
 import { posterNow } from '@/lib/posters';
 import { sortTitles } from '@/lib/sortTitles';
 import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt';
 import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
-import { downloadLine, DownloadsRow, episodeLine, NewEpisodesRow, NowOnTVRow, SurpriseCard, WideFace } from './HomeExtras';
+import { downloadLine, DownloadsRow, episodeLine, NewEpisodesRow, SurpriseCard, WideFace } from './HomeExtras';
 import { panelWidth } from './FolderPanel';
 import { useHoldMenu } from './HoldMenu';
 import { PosterMenu } from './PosterMenu';
@@ -41,7 +41,7 @@ import { Rise, TabEnter } from './TabEnter';
 import { Theme } from './theme';
 import { Card, Glass, openDetail, openList, LeadHeader, PageDots, PosterFace, PosterRow, RatingChips, SectionHeader, TitleLogo } from './ui';
 import { profileArriving } from './ProfileIntro';
-import { type Service, ServiceFace, ServiceRow } from './ServiceRow';
+import { ServiceFace, ServiceRow } from './ServiceRow';
 import { TopActionsBar } from './TopActionsBar';
 
 // De typings van masked-view passen niet bij React 19; runtime werkt het gewoon.
@@ -82,7 +82,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     if (!page) return undefined;
     const ids = new Set([...library.snapshot.movies, ...library.snapshot.series].map((x) => x.id));
     const own = <T extends { id: string }>(list: T[]) => list.filter((x) => ids.has(x.id));
-    return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length), services: page.services ?? [], extras: {
+    return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.filter((r) => r.id.startsWith('genre-')).map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length), extras: {
       ...page.extras, topRated: own(page.extras?.topRated ?? []), short: own(page.extras?.short ?? []), newEpisodes: own(page.extras?.newEpisodes ?? []),
       because: page.extras?.because && { ...page.extras.because, items: own(page.extras.because.items) }, collections: page.extras?.collections?.map((c) => ({ ...c, items: own(c.items) })),
     } as Extras };
@@ -292,8 +292,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [library.homeReady, library.contentKey, kind]);
   const [genreRows, setGenreRows] = useState<{ id: string; title: string; items: PosterItem[] }[]>(saved?.rows ?? []);
-  const [services, setServices] = useState<{ id: string; images: string[] }[]>(saved?.services ?? []);
-  const loadService = useRef<(id: string) => Promise<PosterItem[]>>(async () => []);
+  const services = useServices(kind, library.homeReady && show('services'));
   useEffect(() => {
     let cancelled = false;
     const matcher = {
@@ -310,15 +309,9 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       return out;
     };
     const libraryKey = library.contentKey;
-    const fromService = (p: (typeof PROVIDER_ROWS)[number]) => both((k) => resolveProviderRow(k, p, matcher, libraryKey, prefs.titleSort));
-    loadService.current = async (id) => fromService(PROVIDER_ROWS.find((p) => p.id === id)!);
-    // Gekozen categorieën en streamingdiensten, in de volgorde van Bewerken
-    const rows = [
-      ...inOrder(GENRE_ROWS, (r) => r.title, layout.order?.genres).filter((r) => (kind === 'all' || (kind === 'movie' ? r.movieGenre : r.tvGenre)) && layout.genres[r.title])
-        .map((r) => ({ id: `genre-${r.title}`, title: r.title, load: () => both((k) => resolveGenreRow(k, r, matcher, libraryKey, prefs.titleSort, genreVersion)) })),
-      ...inOrder(PROVIDER_ROWS, (p) => p.id, layout.order?.providers).filter((p) => layout.providers[p.id])
-        .map((p) => ({ id: `provider-${p.id}`, title: p.title, load: () => fromService(p) })),
-    ];
+    // Gekozen categorieën, in de volgorde van Bewerken
+    const rows = inOrder(GENRE_ROWS, (r) => r.title, layout.order?.genres).filter((r) => (kind === 'all' || (kind === 'movie' ? r.movieGenre : r.tvGenre)) && layout.genres[r.title])
+        .map((r) => ({ id: `genre-${r.title}`, title: r.title, load: () => both((k) => resolveGenreRow(k, r, matcher, libraryKey, prefs.titleSort, genreVersion)) }));
     const found: Record<number, PosterItem[]> = {};
     // Rijen die nog laden, houden zolang hun vorige titels
     const merge = (prev: { id: string; items: PosterItem[] }[]) =>
@@ -332,23 +325,6 @@ function MediaPage({ kind }: { kind: HomeKind }) {
         if (kind !== 'all' && library.snapshot.loadedAt) saveHome(kind, { rows: next });
         return next;
       });
-    }).then(() => {
-      // De tegels van Streamingdiensten pas na de rijen; elke titel hoort bij hooguit één tegel
-      if (cancelled || !layout.fixed.services) return;
-      const used = new Set<string>();
-      const images: Record<number, string[]> = {};
-      return runLimited(PROVIDER_ROWS.map((p) => () => fromService(p)), 2, (i, items) => {
-        if (cancelled || !items.length) return;
-        wholeRows.current.set(`provider-${PROVIDER_ROWS[i].id}`, items);
-        const own = items.map((x) => x.subject.tmdb?.backdropPath).filter((x): x is string => !!x && !used.has(x)).slice(0, 6);
-        own.forEach((x) => used.add(x));
-        images[i] = own.map((x) => tmdbImage(x, 'w780')!);
-        setServices((prev) => {
-          const next = PROVIDER_ROWS.flatMap((p, j) => (images[j] ? [{ id: p.id, images: images[j] }] : prev.filter((x) => x.id === p.id)));
-          if (kind !== 'all' && library.snapshot.loadedAt) saveHome(kind, { services: next });
-          return next;
-        });
-      });
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -357,7 +333,6 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   // Rijen die je zelf aanzet bij Bewerken → Algemeen; ze laden pas als de rest van de pagina staat
   const [extras, setExtras] = useState<Extras>(saved?.extras ?? {});
   const downloads = useDownloads();
-  const liveState = useLiveState();
   const keep = useCallback((patch: Extras) => setExtras((prev) => {
     const next = { ...prev, ...patch };
     if (kind !== 'all' && library.snapshot.loadedAt) saveHome(kind, { extras: next });
@@ -449,11 +424,10 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       ) });
     },
     services: () => {
-      const list = inOrder(PROVIDER_ROWS, (p) => p.id, layout?.order?.providers).flatMap((p): Service[] => { const s = services.find((x) => x.id === p.id); return s ? [{ ...s, title: p.title }] : []; });
+      const list = inOrder(services.list, (s) => s.id, layout?.order?.providers).filter((s) => layout?.providers[s.id] !== false);
       if (!list.length) return;
       inShort.push(() => ({ title: 'Streamingdiensten', services: true, items: list.slice(0, 3).map((s) => ({ id: s.id, image: s.images[0], name: s.title })) }));
-      const open = async (s: Service) => openList(s.title, wholeRows.current.get(`provider-${s.id}`) ?? await loadService.current(s.id));
-      sections.push({ key: 'services', node: <ServiceRow heading="Streamingdiensten" services={list} live={active && onTop} onOpen={(s) => { open(s).catch(() => {}); }} /> });
+      sections.push({ key: 'services', node: <ServiceRow heading="Streamingdiensten" services={list} live={active && onTop} onOpen={(s) => { services.titles(s.id).then((items) => openList(s.title, items)).catch(() => {}); }} /> });
     },
     trending: () => row('trending', 'Trending', trendingAll, () => trendingAll),
     recentMovies: () => { if (wantMovies) row('recentMovies', 'Recent toegevoegd · Films', recentMovies, () => recentMovies, 'Recent toegevoegd'); },
@@ -466,11 +440,6 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       sections.push({ key: 'newEpisodes', node: <NewEpisodesRow list={list} /> });
     },
     because: () => { const b = extras.because; if (b) row('because', b.title, b.items, () => b.items, `Omdat je ${b.title} keek`, false, b.poster); },
-    nowOnTV: () => {
-      if (!liveState.recent.length && !library.snapshot.channels.some((c) => userData.favorites.has(c.id))) return;
-      inShort.push(() => undefined);
-      sections.push({ key: 'nowOnTV', node: <NowOnTVRow /> });
-    },
     surprise: () => {
       inShort.push(() => undefined);
       sections.push({ key: 'surprise', node: <SurpriseCard kind={kind} posters={trendingAll.slice(3, 6).map((p) => posterNow(p)).filter((x): x is string => !!x)} /> });
@@ -504,7 +473,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       saveHome(kind, { top: (end < 0 ? top : top.slice(0, end)) as TopRow[] });
     }, 1500);
     return () => clearTimeout(timer);
-  }, [kind, library.homeReady, trendingAll, continueWatching, recentMovies, recentSeries, favoriteRow, genreRows, services, extras, layout, settings.showPosterTitles]);
+  }, [kind, library.homeReady, trendingAll, continueWatching, recentMovies, recentSeries, favoriteRow, genreRows, services.list, extras, layout, settings.showPosterTitles]);
 
   return (
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
