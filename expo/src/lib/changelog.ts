@@ -26,6 +26,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.94.0', date: '2026-12-25', title: "Faster and lighter",
+    intro: "Watchtivo now fetches far less from the internet every time you open it.",
+    improved: [
+      { title: "Rows and tiles are there sooner", text: "The rows on Films and Series, the streaming services and the tiles in Search used to be fetched again every time you opened the app. They are now kept for one day. The second time you open Watchtivo on a day they come straight from your phone, which is faster and uses less data and battery." },
+      { title: "Never the same question twice", text: "The poster, the title, the genre and the streaming service of a film were each looked up separately, even though it was the same film. Watchtivo now looks it up once and uses the answer everywhere." },
+      { title: "Quieter in the background", text: "Checking which titles belong to a streaming service now happens more calmly, so the page you are looking at comes first. If you close the app halfway, it continues where it was instead of starting over." },
+      { title: "Works better with a poor connection", text: "If the rows cannot be refreshed, Watchtivo shows most of what it found the day before instead of leaving them empty." },
+    ],
+    fixed: [
+      { title: "Titles missing from a streaming service", text: "If your connection dropped while Watchtivo was checking a streaming service, some titles were marked as not found and stayed away for up to a week. They are now simply looked up again the next time." },
+      { title: "Mixed languages after changing the language", text: "After you changed the language of titles and descriptions, some rows kept showing the old language until you restarted the app. They now follow your choice right away." },
+      { title: "Unknown titles looked up again and again", text: "Titles that the film database does not know were searched for every time you opened the app. Watchtivo now waits a week before trying them again." },
+    ],
+  },
+  {
     version: '1.93.1', date: '2026-12-25', title: "Connections keeps its name",
     intro: "A small change to a name in Settings.",
     improved: [

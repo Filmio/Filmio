@@ -339,7 +339,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     }));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, library.snapshot.movies, layout, prefs.titleSort, genreVersion]);
+  }, [kind, library.snapshot.movies, layout, prefs.titleSort, prefs.metaLang, genreVersion]);
 
   // Rijen die je zelf aanzet bij Bewerken → Algemeen; ze laden pas als de rest van de pagina staat
   const [extras, setExtras] = useState<Extras>(saved?.extras ?? {});
