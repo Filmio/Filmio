@@ -11,6 +11,7 @@ import { Bouncy, reduceMotion, smooth } from '@/components/motion';
 import { prefetchPage } from '@/components/MediaHome';
 import { PosterWall } from '@/components/PosterWall';
 import { playProfileIntro } from '@/components/ProfileIntro';
+import { holdStill } from '@/lib/calm';
 import { Theme } from '@/components/theme';
 import { GlassMenu, type MenuAnchor, ProfileAvatar } from '@/components/ui';
 import type { Opening } from '@/lib/homeCache';
@@ -32,23 +33,33 @@ const startedAt = Date.now();
  * Openpagina (ontwerp B met D): eerst het logo midden op de posterwand zolang de app laadt; bij "Wie kijkt er?"
  * schuift het daarna omhoog en komen de profielen eronder.
  */
-export function WhoIsWatching({ onChosen, onReveal, loading, still }: { onChosen(): void; /** Het profiel dat al open is staat erachter klaar: laat dit scherm wegvloeien */ onReveal?(): void; /** Nog aan het laden: alleen het logo */ loading?: boolean; /** Meteen de profielen, zonder opening */ still?: boolean }) {
+export function WhoIsWatching({ onChosen, onReveal, onMoving, loading, still }: { onChosen(): void; /** Het logo schuift omhoog: begin nu niet aan iets zwaars */ onMoving?(moving: boolean): void; /** Het profiel dat al open is staat erachter klaar: laat dit scherm wegvloeien */ onReveal?(): void; /** Nog aan het laden: alleen het logo */ loading?: boolean; /** Meteen de profielen, zonder opening */ still?: boolean }) {
   const settings = useSettings();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const up = useRef(new Animated.Value(still ? 1 : 0)).current; // 0 = logo in het midden, 1 = bovenaan
   const [people, setPeople] = useState(!!still);
+  const [moving, setMoving] = useState(false);
+  const tellMoving = useRef(onMoving);
+  tellMoving.current = onMoving;
   useEffect(() => {
     if (loading || still) return;
     let alive = true;
+    let stop = () => {};
     const timer = setTimeout(async () => {
-      // Eerst de profielen klaarzetten (nog onzichtbaar) en wachten tot alles rustig is; pas dan beweegt het logo
+      // Eerst de profielen klaarzetten (nog onzichtbaar), de posterwand stilzetten en wachten tot alles rustig is; pas dan beweegt het logo
+      const release = holdStill();
+      const done = () => { release(); setMoving(false); tellMoving.current?.(false); };
+      stop = done;
+      tellMoving.current?.(true);
       setPeople(true);
-      await smooth(1400);
+      setMoving(true);
+      await new Promise((r) => setTimeout(r, 180));
+      await smooth(2000, 8);
       if (!alive) return;
-      Animated.timing(up, { toValue: 1, duration: reduceMotion() ? 0 : 760, easing: Easing.bezier(0.45, 0, 0.15, 1), useNativeDriver: true }).start();
+      Animated.timing(up, { toValue: 1, duration: reduceMotion() ? 0 : 780, easing: Easing.bezier(0.45, 0, 0.15, 1), useNativeDriver: true }).start(() => { if (alive) setTimeout(done, 120); });
     }, Math.max(0, startedAt + HOLD - Date.now()));
-    return () => { alive = false; clearTimeout(timer); };
+    return () => { alive = false; clearTimeout(timer); stop(); };
   }, [loading, still, up]);
   const down = up.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   /** De profielen komen in één beweging met het logo mee */
@@ -93,6 +104,8 @@ export function WhoIsWatching({ onChosen, onReveal, loading, still }: { onChosen
   const choose = (id: string) => {
     if (chosen.current) return;
     chosen.current = true;
+    // Ook nu de posterwand stil: de foto vliegt eroverheen
+    setMoving(true);
     const index = settings.profiles.findIndex((x) => x.id === id);
     const p = settings.profiles[index];
     const done = () => { settings.selectProfile(id); onChosen(); };
@@ -107,7 +120,7 @@ export function WhoIsWatching({ onChosen, onReveal, loading, still }: { onChosen
       {/* Tot de instellingen gelezen zijn alleen het logo, net als het opstartbeeld van de iPhone */}
       {settings.ready ? (
         <Appear>
-          <PosterWall />
+          <PosterWall frozen={moving} />
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: down }]} pointerEvents="none">
             <LinearGradient colors={['rgba(19,20,18,0.3)', 'rgba(19,20,18,0.82)', 'rgba(19,20,18,0.82)', 'rgba(19,20,18,0.3)']} locations={[0, 0.42, 0.6, 1]} style={StyleSheet.absoluteFill} />
           </Animated.View>

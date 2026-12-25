@@ -6,6 +6,7 @@ import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/Text';
 import { avatarSource } from '@/lib/avatars';
+import { holdStill } from '@/lib/calm';
 import type { Opening as Page } from '@/lib/homeCache';
 import { BlurredBackdrop, OpeningPage } from './MediaHome';
 import { reduceMotion } from './motion';
@@ -170,8 +171,10 @@ function ProfileIntro({ intro, onDone }: { intro: Intro; onDone(): void }) {
       if (intro.onReveal) {
         const lands = !calm && await intro.opening === 'button';
         if (stopped) return;
+        const release = holdStill();
         intro.onReveal();
         await play(...(lands ? flyTo(spot, 560) : [run(v.photo, 0, 260)]));
+        release();
         if (stopped) return;
         landed.setValue(1);
         await play(run(v.photo, 0, 90));

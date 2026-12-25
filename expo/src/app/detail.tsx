@@ -376,8 +376,7 @@ export default function DetailScreen() {
       const scene = customBackdrop ?? details?.cleanBackdrop ?? tmdbBackdrop(subject.tmdb);
       const clean = details?.logoURL ? details.cleanPoster ?? scene : undefined;
       setPreparing(true);
-      const options = await movieOptions();
-      setPreparing(false);
+      const options = await movieOptions().catch(() => [] as SourceOption[]).finally(() => setPreparing(false));
       if (left.current) return;
       if (!options.length) { nothing(); return; }
       chooseAndPlay({ key: movie.id, title, year, logoURL: clean ? details?.logoURL : undefined, wide: !!clean && !details?.cleanPoster, imageURL: clean ?? poster ?? backdrop, options, resuming: !!movieResumable });
@@ -386,7 +385,7 @@ export default function DetailScreen() {
       const again = isWatched && !resume?.resuming;
       if (again) userData.startAgain([itemID, ...episodes.map((e) => e.id)]);
       const ep = again ? episodes[0] : resume?.episode ?? episodes[0];
-      if (ep) playEpisodeWithSources(ep);
+      if (ep) playEpisodeWithSources(ep).catch(() => setPreparing(false));
     }
   };
 

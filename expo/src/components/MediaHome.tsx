@@ -32,6 +32,7 @@ import { sortTitles } from '@/lib/sortTitles';
 import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt';
 import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
 import { downloadLine, DownloadsRow, episodeLine, NewEpisodesRow, SurpriseCard, WideFace } from './HomeExtras';
+import { whenStill } from '@/lib/calm';
 import { panelWidth } from './FolderPanel';
 import { useHoldMenu } from './HoldMenu';
 import { PosterMenu } from './PosterMenu';
@@ -68,8 +69,9 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   const [full, setFull] = useState(false);
   useEffect(() => {
     if (!active || full) return;
-    const t = setTimeout(() => setFull(true), 700);
-    return () => clearTimeout(t);
+    let alive = true;
+    const t = setTimeout(() => whenStill().then(() => { if (alive) setFull(true); }), 700);
+    return () => { alive = false; clearTimeout(t); };
   }, [active, full]);
   const library = useLibrary();
   const settings = useSettings();
@@ -115,6 +117,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
         wantMovies ? TMDB.trendingOrEmpty('movie') : Promise.resolve([] as TMDBItem[]),
         wantSeries ? TMDB.trendingOrEmpty('series') : Promise.resolve([] as TMDBItem[]),
       ]);
+      await whenStill();
       if (cancelled) return;
 
       if (!movies.length && !shows.length) {
@@ -192,6 +195,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
           ratings: TMDB.mergeRatings(entry.ratings, extra),
         };
       }));
+      await whenStill();
       if (!cancelled) {
         const next = enriched.filter(complete).slice(0, 10);
         if (library.snapshot.loadedAt) {
@@ -324,7 +328,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     const merge = (prev: { id: string; items: PosterItem[] }[]) =>
       rows.map((r, j) => ({ id: r.id, title: r.title, items: found[j] ?? prev.find((p) => p.id === r.id)?.items ?? [] })).filter((r) => r.items.length);
     setGenreRows(merge);
-    runLimited(rows.map((r) => r.load), 4, (i, items) => {
+    whenStill().then(() => runLimited(cancelled ? [] : rows.map((r) => r.load), 4, (i, items) => {
       if (items.length) { found[i] = items.slice(0, 30); wholeRows.current.set(rows[i].id, items); } // niets gevonden kan ook "geen verbinding" zijn
       if (cancelled) return;
       setGenreRows((prev) => {
@@ -332,7 +336,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
         if (kind !== 'all' && library.snapshot.loadedAt) saveHome(kind, { rows: next });
         return next;
       });
-    });
+    }));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, library.snapshot.movies, layout, prefs.titleSort, genreVersion]);
