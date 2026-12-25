@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, FlatList, Pressable, useWindowDimensions, View } from 'react-native';
-import { FolderPanel, type PanelButton, panelWidth, PICK_DELAY, slidePanel, SlidingPanel, useClosedAfterLeaving } from '@/components/FolderPanel';
+import { asideFor, FolderPanel, type PanelButton, panelWidth, PICK_DELAY, slidePanel, SlidingPanel, useClosedAfterLeaving } from '@/components/FolderPanel';
 import { Guide } from '@/components/live/Guide';
 import { ChannelGridCard, ChannelListRow, GRID_GAP, LIST_ROW, LiveEmpty, LiveHeader, LiveScreen, useNow, ViewIcon } from '@/components/live/parts';
 import { ReorderFolders } from '@/components/live/ReorderFolders';
@@ -83,7 +83,7 @@ export default function LiveHome() {
   // MARK: Mappen open en dicht, net als bij Films en Series
   const panel = panelWidth(width);
   const slide = useRef(new Animated.Value(0)).current;
-  const shift = useMemo(() => Animated.multiply(slide, panel), [slide, panel]);
+  const aside = useMemo(() => asideFor(slide), [slide]);
   const [open, setOpen] = useState(false);
   const show = useCallback((next: boolean) => { slidePanel(slide, next); setOpen(next); }, [slide]);
   const close = useCallback(() => show(false), [show]);
@@ -138,12 +138,11 @@ export default function LiveHome() {
 
   return (
     <LiveScreen>
-      <LiveHeader title={title} open={open} onMenu={view === 'guide' ? undefined : menu} onBack={view === 'guide' ? back : undefined} onTitle={view === 'list' ? menu : undefined}
+      <LiveHeader title={title} open={open} aside={aside} onMenu={view === 'guide' ? undefined : menu} onBack={view === 'guide' ? back : undefined} onTitle={view === 'list' ? menu : undefined}
         view={view} onSearch={() => router.push('/live/search')} onView={setViewMenu} />
       <Rise style={{ flex: 1 }}>
         {view === 'guide' ? empty ?? <Guide key={`${id}|${guideFrom}`} channels={channels} epg={library.epg} now={now} opened={opened} list={channelList} /> : (
           <View style={{ flex: 1, overflow: 'hidden' }}>
-            <Animated.View style={{ flex: 1, transform: [{ translateX: shift }] }}>
               <FadeIn key={`${view}-${id}`} distance={12} style={{ flex: 1 }}>
                 {empty ?? (list ? (
                   <FlatList
@@ -172,7 +171,6 @@ export default function LiveHome() {
                   />
                 ))}
               </FadeIn>
-            </Animated.View>
           </View>
         )}
       </Rise>

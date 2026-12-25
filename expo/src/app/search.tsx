@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@/lib/store';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionSheetIOS, Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text, TextInput } from '@/components/Text';
@@ -36,6 +36,9 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const input = useRef<any>(null);
   const [query, setQuery] = useState('');
+  /** Eerst wat je meteen ziet, de rest zodra de pagina openstaat: dan reageert het vergrootglas direct */
+  const [full, setFull] = useState(false);
+  useEffect(() => { const t = setTimeout(() => startTransition(() => setFull(true)), 320); return () => clearTimeout(t); }, []);
   const [recents, setRecents] = useState<string[]>([]);
   useEffect(() => {
     if (!inTab) setSearchOpen(true);
@@ -302,7 +305,7 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
             <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 16, textAlign: 'center', paddingHorizontal: PAD, marginTop: 30 }}>
               Er staan geen films of series aan in je playlists.
             </Text>
-          ) : SECTIONS.map((section) => {
+          ) : (full ? SECTIONS : SECTIONS.slice(0, 1)).map((section) => {
             const defs = TILES.filter((t) => t.section === section.id && (tiles[t.id]?.items.length ?? 0) > 0);
             const pending = TILES.some((t) => t.section === section.id && !tiles[t.id]);
             if (!defs.length && !pending) return null;

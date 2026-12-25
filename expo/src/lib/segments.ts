@@ -58,6 +58,32 @@ export const merge = (...lists: Segment[][]): Segment[] =>
 
 /** Hoofdstukken uit het bestand zelf: veel series hebben daar een hoofdstuk "Intro" of "Credits" in. */
 export interface Chapter { title: string; start: number; end: number }
+/**
+ * Hoofdstukken voor op de tijdbalk. Heeft het bestand er geen, dan de stukken die we van een aflevering kennen
+ * (samenvatting, intro, aftiteling). Leeg als er niets te verdelen is.
+ */
+export interface Mark { start: number; title: string; /** Naam van het hoofdstuk, als dat er een heeft */ name?: string }
+export function timelineMarks(chapters: Chapter[], segments: Segment[], duration: number): Mark[] {
+  if (!duration) return [];
+  const own = chapters.filter((c) => c.start < duration - 1).sort((a, b) => a.start - b.start);
+  if (own.length > 1) {
+    return own.map((c, i) => {
+      const name = c.title.trim();
+      // "Chapter 4", een nummer of alleen een tijd zegt niets extra's
+      return { start: i ? c.start : 0, title: `Hoofdstuk ${i + 1}`, name: !name || /^((chapter|hoofdstuk|kapitel|chapitre)\s*)?[\d:.,\s]*$/i.test(name) ? undefined : name };
+    });
+  }
+  const NAMES = { recap: 'Samenvatting', intro: 'Intro', credits: 'Aftiteling' };
+  const out: Mark[] = [];
+  let at = 0;
+  for (const s of segments) {
+    if (s.start > at + 1) out.push({ start: at, title: 'Aflevering' });
+    out.push({ start: s.start < 1 ? 0 : s.start, title: NAMES[s.kind] });
+    at = s.end ?? duration;
+  }
+  if (out.length && at < duration - 1) out.push({ start: at, title: 'Aflevering' });
+  return out.length > 1 ? out : [];
+}
 export function chapterSegments(chapters: Chapter[], duration: number): Segment[] {
   return chapters.flatMap((c): Segment[] => {
     const name = c.title.trim();

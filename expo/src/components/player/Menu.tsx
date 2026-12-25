@@ -21,6 +21,8 @@ export interface MenuItem {
   /** Menu open laten na het tikken (aan/uit-knoppen) */
   stay?: boolean;
   items?: MenuItem[];
+  /** Het onderdeel wordt geopend: nu pas ophalen wat erin staat */
+  onOpen?(): void;
 }
 
 const ROW = 36;
@@ -83,7 +85,7 @@ export function PlayerMenu({ items, anchor, onClose }: { items: MenuItem[]; anch
   let open: MenuItem | undefined;
   let list = items;
   for (const key of path) { open = list.find((i) => i.key === key); list = open?.items ?? []; }
-  const go = (key: string) => setPath((p) => [...p, key]);
+  const go = (key: string) => { list.find((i) => i.key === key)?.onOpen?.(); setPath((p) => [...p, key]); };
   return (
     <View style={StyleSheet.absoluteFill}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Menu sluiten" />

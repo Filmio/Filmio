@@ -3,7 +3,8 @@ name: Watchtivo voor Expo Go
 # Publiceert de Expo-app (map expo/) als update voor Expo Go, via GitHub Actions
 # in plaats van EAS Workflows (die gebruiken het beperkte CI-tegoed van Expo).
 # Nodig als repository-secret: EXPO_TOKEN (Expo access token), TMDB_KEY en OMDB_KEY (posters en scores).
-# Mag ook: TRAKT_ID (Client ID van Trakt); zonder staat Trakt in de app op "Binnenkort". Net zo SIMKL_ID (Client ID van Simkl).
+# Mag ook: TRAKT_ID (Client ID van Trakt); zonder staat Trakt in de app op "Binnenkort". Net zo SIMKL_ID (Client ID van Simkl) en
+# OPENSUBTITLES_KEY (ondertitels zoeken in de speler).
 
 on:
   push:
@@ -44,6 +45,7 @@ jobs:
           TRAKT: ${{ secrets.TRAKT_ID }}
           TVDB: ${{ secrets.TVDB_KEY }}
           SIMKL: ${{ secrets.SIMKL_ID }}
+          SUBS: ${{ secrets.OPENSUBTITLES_KEY }}
         run: |
           # Werkt een sleutel niet, dan niet publiceren: de vorige versie blijft dan gewoon staan
           fout=0
@@ -73,6 +75,13 @@ jobs:
           else
             echo "::notice::SIMKL_ID ontbreekt, Simkl staat op Binnenkort"
           fi
+          SUBS="$(printf %s "$SUBS" | xargs)"
+          if [ -n "$SUBS" ]; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 -A 'Watchtivo v1.0' -H "Api-Key: $SUBS" 'https://api.opensubtitles.com/api/v1/subtitles?languages=nl&tmdb_id=603')
+            [ "$code" = 200 ] && echo "::notice::OPENSUBTITLES_KEY werkt" || echo "::warning::OPENSUBTITLES_KEY werkt niet (antwoord $code, lengte ${#SUBS})"
+          else
+            echo "::notice::OPENSUBTITLES_KEY ontbreekt, Online zoeken staat niet bij de ondertitels"
+          fi
           exit $fout
 
       - name: Pakketten installeren
@@ -88,4 +97,5 @@ jobs:
           EXPO_PUBLIC_TRAKT_ID: ${{ secrets.TRAKT_ID }}
           EXPO_PUBLIC_TVDB_KEY: ${{ secrets.TVDB_KEY }}
           EXPO_PUBLIC_SIMKL_ID: ${{ secrets.SIMKL_ID }}
+          EXPO_PUBLIC_OPENSUBTITLES_KEY: ${{ secrets.OPENSUBTITLES_KEY }}
         run: npx --yes eas-cli@latest update --channel main --platform ios --message "Watchtivo update" --non-interactive

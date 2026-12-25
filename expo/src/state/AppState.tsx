@@ -19,15 +19,17 @@ import { openingOf, preloadHome, readEPG, saveEPG } from '@/lib/homeCache';
 import { deleteLiveProfile, setLiveProfile, stampNewChannels, useChannelNames, useHiddenMedia } from '@/lib/live';
 import { describeFailures, epgNotice, isOffline, type Notice, type PlaylistFailure, toFailure } from '@/lib/refreshErrors';
 import {
-  type Channel, emptySnapshot, type Episode, isFinished, type LibrarySnapshot, type MediaCategory, type MediaKind,
+  type Channel, type Episode, isFinished, type LibrarySnapshot, type MediaCategory, type MediaKind,
   type AccountInfo, customEPGSources, type StreamTech, type Movie, type PlaybackRequest, PLAYLIST_REFRESH, type Playlist, type PlaylistRefresh, type Programme, type Series, type TMDBItem, type WatchProgress,
 } from '@/lib/types';
-import { groupKey as rawGroupKey, normalize as rawNormalize, normalize, tmdbPoster } from '@/lib/utils';
+import { inSlices } from '@/lib/slices';
+import { normalize, tmdbPoster } from '@/lib/utils';
 import { deletePrefs, loadPrefs, readStartPage, usePref } from '@/lib/prefs';
 import {
   deletePassword, deleteSnapshot, Keys, loadPassword, profileKey, readJSON, readSnapshot, readString, savePassword, writeJSON,
   writeSnapshot, writeString,
 } from './storage';
+import { buildLibrary, type BuiltLibrary, EMPTY_LIBRARY, sameContent } from './libraryIndex';
 
 // MARK: - Bibliotheek
 
@@ -38,6 +40,8 @@ interface LibraryValue {
   contentKey: string;
   activePlaylist?: Playlist;
   snapshot: LibrarySnapshot;
+  /** Wanneer er voor het laatst is gekeken of er iets nieuws is */
+  checkedAt: number;
   /** Aantal titels per map (ook van verborgen mappen), per vaste mapsleutel */
   folderCounts: Map<string, number>;
   /** Films/series zonder dubbelen (zelfde titel in andere kwaliteit wordt samengevoegd). */
@@ -102,9 +106,9 @@ interface LibraryValue {
   /** Dezelfde titel op je Jellyfin-servers opzoeken */
   locate(t: TMDBItem): Promise<ServerTitle[]>;
   /** Versies van een film of aflevering op een Jellyfin-server */
-  versions(playlistID: string | undefined, serverID: string): Promise<SourceVersion[]>;
+  versions(playlistID: string | undefined, serverID: string, /** Laat de server opnieuw zoeken naar links */ again?: boolean): Promise<SourceVersion[]>;
   search(q: string): { movies: Movie[]; series: Series[]; channels: Channel[] };
-  episodes(series: Series): Promise<Episode[]>;
+  episodes(series: Series, /** Niet wat we nog weten, maar opnieuw vragen */ again?: boolean): Promise<Episode[]>;
 }
 
 const LibraryContext = createContext<LibraryValue | null>(null);
@@ -154,8 +158,12 @@ function publishRefresh(v: RefreshUpdate) {
 }
 export const useRefreshStatus = () => useSyncExternalStore((l) => { refreshListeners.add(l); return () => { refreshListeners.delete(l); }; }, () => refreshNow);
 
+/** Bij het openen van de app kun je nog nergens op tikken: dan mogen de stukjes werk (ms) groter zijn, zodat alles er eerder staat */
+const OPENING_BUDGET = 40;
 const OWN_SETTINGS = 'watchtivo.ownSettings';
 const EPG_AT = 'watchtivo.epgAt';
+/** Per playlist wanneer er voor het laatst is gekeken zonder dat er iets veranderde */
+const CHECKED_AT = 'watchtivo.checkedAt';
 /** Titels van buiten je playlists die je opende, bewaarde of keek */
 const OUTSIDE = 'watchtivo.outside';
 const OUTSIDE_MAX = 400;
@@ -170,10 +178,6 @@ const guideURLs = (p: Playlist, s: LibrarySnapshot) => [
   ...(p.epgProvider !== false && s.epgURL ? [s.epgURL] : []),
   ...customEPGSources(p).filter((x) => x.enabled && x.url).map((x) => x.url),
 ];
-
-/** Mappen herkennen voor "Anime verbergen" en "Adult verbergen" */
-const ANIME = /\banime\b/i;
-const ADULT = /\b(adults?|xxx|porn\w*|eroti\w*|for adults)\b|18\s?\+|\+\s?18|volwassenen/i;
 
 function bestMatch<T extends { year?: number; tmdbID?: number }>(index: Map<string, T[]>, item: TMDBItem): T | undefined {
   const wanted = item.releaseDate ? Number(item.releaseDate.slice(0, 4)) : undefined;
@@ -271,37 +275,22 @@ function LibraryProvider({ children }: { children: ReactNode }) {
   const hideAdult = usePref('hideAdult');
   const labels = usePref('hiddenLabels');
   const folderLabels = usePref('hiddenFolderLabels');
-  /** Alles met de namen zoals in de playlist. Het zware werk (films, series, zoeken) hangt hieraan en niet aan de nette namen. */
-  const base = useMemo<LibrarySnapshot>(() => {
-    const hidden = new Set(hiddenMedia ? hiddenMedia.split('\n') : []);
-    const out = emptySnapshot();
-    let first = true;
-    for (const p of playlists) {
-      const s = snapshots[p.id];
-      if (p.enabled === false || !s) continue;
-      const pre = first ? '' : `${p.id}:`;
-      first = false;
-      const fix = (id?: string) => (id && pre ? pre + id : id);
-      const vod = p.showVOD !== false;
-      const live = p.showLive !== false;
-      if (vod) {
-        // Titels uit verborgen mappen doen nergens mee. (Geen push(...lijst): dat loopt vast bij heel grote playlists.)
-        const off = new Set(s.categories.filter((c) => (hideAnime && ANIME.test(c.name)) || (hideAdult && ADULT.test(c.name))).map((c) => c.id));
-        const shown = (categoryID?: string) => !categoryID || (!hidden.has(`${p.id}|${categoryID}`) && !off.has(categoryID));
-        for (const m of s.movies) if (shown(m.categoryID)) out.movies.push({ ...m, id: pre + m.id, categoryID: fix(m.categoryID), playlistID: p.id });
-        for (const x of s.series) if (shown(x.categoryID)) out.series.push({ ...x, id: pre + x.id, categoryID: fix(x.categoryID), playlistID: p.id });
-      }
-      if (live) {
-        for (const c of s.channels) out.channels.push({ ...c, raw: c.name, id: pre + c.id, categoryID: fix(c.categoryID), ...(c.alsoIn ? { alsoIn: c.alsoIn.map((x) => pre + x) } : {}), playlistID: p.id, key: `${p.id}|${c.id}` });
-        if (!out.epgURL) out.epgURL = s.epgURL;
-      }
-      const folders = s.categories.filter((c) => (c.kind === 'live' ? live : vod && !(hideAnime && ANIME.test(c.name)) && !(hideAdult && ADULT.test(c.name))));
-      out.categories.push(...folders.map((c) => ({ ...c, id: pre + c.id, playlistID: p.id, key: `${p.id}|${c.id}` })));
-      out.loadedAt = Math.max(out.loadedAt, s.loadedAt);
-    }
-    return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playlists, snapshots, hiddenMedia, hideAnime, hideAdult, showOutside]);
+  /** Wat de app van alle playlists samen uitrekent, in stukjes op de achtergrond. Tot het nieuwe klaar is, blijft het vorige staan */
+  const [built, setBuilt] = useState<BuiltLibrary>(EMPTY_LIBRARY);
+  /** De bewaarde inhoud is ingelezen: vanaf dan heeft rekenen zin */
+  const [cachedRead, setCachedRead] = useState(false);
+  const buildTurn = useRef(0);
+  useEffect(() => {
+    if (!cachedRead) return;
+    const turn = ++buildTurn.current;
+    const current = () => mounted.current && turn === buildTurn.current;
+    inSlices(buildLibrary({ playlists, snapshots, hiddenMedia, hideAnime, hideAdult }), current, turn === 1 ? OPENING_BUDGET : undefined).then((next) => {
+      if (!next || !current()) return;
+      setBuilt(next);
+      setReady(true);
+    });
+  }, [cachedRead, playlists, snapshots, hiddenMedia, hideAnime, hideAdult]);
+  const { base, folderCounts, index } = built;
   // Nette namen (Zenderlabels en categorieën verbergen) komen er als laatste overheen
   const channelNames = useChannelNames();
   const channels = useMemo(() => {
@@ -317,21 +306,6 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     return ids.flatMap((id) => cleanCategories(base.categories.filter((c) => c.playlistID === id), folderLabels));
   }, [base, folderLabels]);
   const snapshot = useMemo<LibrarySnapshot>(() => ({ ...base, channels, categories }), [base, channels, categories]);
-
-  const folderCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    const add = (key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
-    for (const p of playlists) {
-      const s = snapshots[p.id];
-      if (!s) continue;
-      for (const m of s.movies) if (m.categoryID) add(`${p.id}|${m.categoryID}`);
-      for (const x of s.series) if (x.categoryID) add(`${p.id}|${x.categoryID}`);
-      const live = new Set(s.categories.filter((c) => c.kind === 'live').map((c) => c.id));
-      for (const c of s.channels) add(c.categoryID && live.has(c.categoryID) ? `${p.id}|${c.categoryID}` : `${p.id}|none`);
-      for (const c of s.channels) for (const x of c.alsoIn ?? []) if (x !== c.categoryID && live.has(x)) add(`${p.id}|${x}`);
-    }
-    return counts;
-  }, [playlists, snapshots]);
 
   /** Tv-gids van alle playlists met live tv, samengevoegd. */
   // Geeft false als er wel bronnen zijn, maar er geen enkele kon worden opgehaald.
@@ -428,10 +402,18 @@ function LibraryProvider({ children }: { children: ReactNode }) {
         await new Promise((r) => setTimeout(r, 350));
         if (gone(playlist)) continue;
         keepIncomplete(snap, snapshotsRef.current[playlist.id]);
-        stampNewChannels(snap, snapshotsRef.current[playlist.id]);
-        writeSnapshot(playlist.id, snap);
+        const before = snapshotsRef.current[playlist.id];
+        await inSlices(stampNewChannels(snap, before));
         episodeCache.current.clear();
+        if (before && await inSlices(sameContent(before, snap))) {
+          // Niets veranderd: alleen onthouden dat er is gekeken. De rest van de app hoeft dan niets te doen
+          before.loadedAt = snap.loadedAt;
+          readJSON<Record<string, number>>(CHECKED_AT, {}).then((all) => writeJSON(CHECKED_AT, { ...all, [playlist.id]: snap.loadedAt }));
+          continue;
+        }
+        if (gone(playlist)) continue;
         setSnap(playlist.id, snap);
+        writeSnapshot(playlist.id, snap, () => !gone(playlist));
       } catch (e) {
         failures.push(toFailure(playlist, e));
         failure = `${playlist.name}: ${e instanceof Error ? e.message : String(e)}`;
@@ -497,7 +479,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setHomeReady(true), 120_000);
     (async () => {
       // Een Jellyfin-server levert alleen films en series; daar valt niets aan uit te zetten
-      const list = (await readJSON<Playlist[]>(profileKey(Keys.playlists, settings.activeProfileID), [])).map((p) => (p.kind === 'jellyfin' ? { ...p, showVOD: true } : p));
+      const list = (await readProfilePlaylists(settings.activeProfileID)).map((p) => (p.kind === 'jellyfin' ? { ...p, showVOD: true } : p));
       for (const p of list) if (p.kind === 'jellyfin' && p.enabled !== false) jellyfin(p).open().catch(() => {});
       playlistsRef.current = list;
       setPlaylists(list);
@@ -510,9 +492,11 @@ function LibraryProvider({ children }: { children: ReactNode }) {
         preloadHome(settings.activeProfileID),
         ...list.map(async (p) => { const snap = await readSnapshot(p.id); if (snap) cached[p.id] = snap; }),
       ]);
+      // Stond er na het vernieuwen hetzelfde in, dan is alleen het tijdstip apart bewaard
+      for (const [id, at] of Object.entries(await readJSON<Record<string, number>>(CHECKED_AT, {}))) if (cached[id] && cached[id].loadedAt < at) cached[id].loadedAt = at;
       snapshotsRef.current = cached;
       setSnapshots(cached);
-      setReady(true);
+      setCachedRead(true);
       // Tv-gids van de vorige keer tonen tot de nieuwe binnen is
       whenStill().then(() => readEPG(settings.activeProfileID)).then(async (old) => { await whenStill(); if (old) setEPG((cur) => (Object.keys(cur).length ? cur : old)); });
       // Pas vernieuwen nadat bij "Wie kijkt er?" een profiel is gekozen
@@ -547,108 +531,6 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshPlaylists]);
 
-  const index = useMemo(() => {
-    // Elke titel wordt meermaals opgezocht; de sleutel maar één keer uitrekenen
-    const once = (make: (s: string) => string) => {
-      const known = new Map<string, string>();
-      return (s: string) => { let v = known.get(s); if (v === undefined) { v = make(s); known.set(s, v); } return v; };
-    };
-    const groupKey = once(rawGroupKey);
-    const normalize = once(rawNormalize);
-    // Dubbele titels (andere kwaliteit/taal) samenvoegen tot één item met varianten.
-    // Staat een titel ook in een gewone playlist, dan gaat die voor: favorieten en kijkvoortgang horen bij zijn nummer
-    const servers = new Set(playlists.filter((p) => p.kind === 'jellyfin').map((p) => p.id));
-    const dedupe = <T extends { id: string; title: string; year?: number; tmdbID?: number; posterURL?: string; added?: number; playlistID?: string }>(list: T[]) => {
-      const fromServer = (x: T) => !!x.playlistID && servers.has(x.playlistID);
-      const groups = new Map<string, T[]>();
-      for (const item of list) {
-        const base = groupKey(item.title) || item.id;
-        const key = item.tmdbID ? `tmdb${item.tmdbID}` : `${base}|${item.year ?? ''}`;
-        const existing = groups.get(key) ?? (item.tmdbID ? undefined : groups.get(`${base}|`));
-        if (existing) existing.push(item);
-        else groups.set(key, [item]);
-      }
-      // Titels zonder jaar bij de enige variant met jaar voegen
-      const byBase = new Map<string, string[]>();
-      for (const [key, items] of groups) {
-        const base = groupKey(items[0].title);
-        const same = byBase.get(base);
-        if (same) same.push(key); else byBase.set(base, [key]);
-      }
-      for (const keys of byBase.values()) {
-        const noYear = keys.find((k) => k.endsWith('|') && !k.startsWith('tmdb'));
-        const withYear = keys.filter((k) => k !== noYear);
-        if (noYear && withYear.length === 1) {
-          groups.get(withYear[0])!.push(...groups.get(noYear)!);
-          groups.delete(noYear);
-        }
-        if (!servers.size || keys.length < 2) continue;
-        // Dezelfde titel op een server en in een playlist, waarvan er één het nummer niet weet: samen één
-        for (const key of keys) {
-          const items = groups.get(key);
-          if (!items?.every(fromServer)) continue;
-          const same = keys.filter((k) => { const other = k !== key && groups.get(k); return other && !other.every(fromServer) && (key.startsWith('tmdb') !== k.startsWith('tmdb')) && other.some((x) => !x.year || items.some((y) => !y.year || y.year === x.year)); });
-          if (same.length !== 1) continue;
-          groups.get(same[0])!.push(...items);
-          groups.delete(key);
-        }
-      }
-      const unique: T[] = [];
-      const variants = new Map<string, T[]>();
-      for (const items of groups.values()) {
-        const mine = servers.size ? items.filter((i) => !fromServer(i)) : items;
-        const pool = mine.length ? mine : items;
-        let rep = pool.find((i) => i.tmdbID && i.posterURL) ?? pool.find((i) => i.posterURL) ?? pool[0];
-        const own = rep;
-        // Wat de playlist niet weet, vult de server aan
-        if (pool !== items && (!rep.tmdbID || !rep.posterURL)) rep = { ...rep, tmdbID: rep.tmdbID ?? items.find((i) => i.tmdbID)?.tmdbID, posterURL: rep.posterURL ?? items.find((i) => i.posterURL)?.posterURL };
-        // Kwam er later nog een versie bij, dan telt die datum voor "Recent toegevoegd"
-        const added = Math.max(...pool.map((i) => i.added ?? 0));
-        if (added > (rep.added ?? 0)) rep = { ...rep, added };
-        unique.push(rep);
-        variants.set(rep.id, [rep, ...items.filter((i) => i !== own)]);
-      }
-      return { unique, variants };
-    };
-    const movieGroups = dedupe(base.movies);
-    const seriesGroups = dedupe(base.series);
-    const movies = movieGroups.unique;
-    const series = seriesGroups.unique;
-
-    const movieByTMDB = new Map<number, Movie>();
-    const seriesByTMDB = new Map<number, Series>();
-    const movieByTitle = new Map<string, Movie[]>();
-    const seriesByTitle = new Map<string, Series[]>();
-    const movieKeys = movies.map((m) => normalize(m.title));
-    const seriesKeys = series.map((x) => normalize(x.title));
-    const channelKeys = base.channels.map((c) => normalize(c.raw ?? c.name));
-    movies.forEach((m, i) => {
-      if (m.tmdbID && !movieByTMDB.has(m.tmdbID)) movieByTMDB.set(m.tmdbID, m);
-      const k = movieKeys[i];
-      const list = movieByTitle.get(k);
-      if (list) list.push(m); else movieByTitle.set(k, [m]);
-      const g = groupKey(m.title);
-      if (g !== k) { const l2 = movieByTitle.get(g); if (l2) l2.push(m); else movieByTitle.set(g, [m]); }
-    });
-    series.forEach((x, i) => {
-      if (x.tmdbID && !seriesByTMDB.has(x.tmdbID)) seriesByTMDB.set(x.tmdbID, x);
-      const k = seriesKeys[i];
-      const list = seriesByTitle.get(k);
-      if (list) list.push(x); else seriesByTitle.set(k, [x]);
-      const g = groupKey(x.title);
-      if (g !== k) { const l2 = seriesByTitle.get(g); if (l2) l2.push(x); else seriesByTitle.set(g, [x]); }
-    });
-    const recent = <T extends { added?: number }>(list: T[]) => {
-      const dated = list.filter((x) => x.added).sort((a, b) => (b.added ?? 0) - (a.added ?? 0)).slice(0, 20);
-      return dated.length ? dated : list.slice(-20).reverse();
-    };
-    return {
-      movies, series, movieVariants: movieGroups.variants, seriesVariants: seriesGroups.variants,
-      movieByID: new Map(base.movies.map((m) => [m.id, m])), seriesByID: new Map(base.series.map((x) => [x.id, x])),
-      movieByTMDB, seriesByTMDB, movieByTitle, seriesByTitle, movieKeys, seriesKeys, channelKeys,
-      recentMovies: recent(movies), recentSeries: recent(series),
-    };
-  }, [base]);
   const byKind = useMemo(() => {
     const map = new Map<MediaKind, MediaCategory[]>();
     for (const c of categories) { const list = map.get(c.kind); if (list) list.push(c); else map.set(c.kind, [c]); }
@@ -668,9 +550,10 @@ function LibraryProvider({ children }: { children: ReactNode }) {
   const value: LibraryValue = {
     ready,
     playlists,
-    contentKey: `${snapshot.loadedAt}:${snapshot.movies.length}:${snapshot.series.length}:${snapshot.channels.length}:${playlists.map((p) => `${p.id}${p.enabled !== false ? 1 : 0}${p.showVOD !== false ? 1 : 0}${p.showLive !== false ? 1 : 0}`).join(',')}${showOutside ? ':alles' : ''}`,
+    contentKey: `${snapshot.loadedAt}:${snapshot.movies.length}:${snapshot.series.length}:${snapshot.channels.length}:${built.flags}${showOutside ? ':alles' : ''}`,
     activePlaylist,
     snapshot,
+    checkedAt: Math.max(0, ...visiblePlaylists.map((p) => snapshots[p.id]?.loadedAt ?? 0)),
     folderCounts,
     movies: index.movies,
     series: index.series,
@@ -806,9 +689,9 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       const imdb = async () => (await detailsOrUndefined(t))?.imdbID;
       return (await Promise.all(servers.map((p) => jellyfin(p).find(t, imdb).catch(() => undefined)))).filter((x): x is ServerTitle => !!x);
     },
-    async versions(playlistID, serverID) {
+    async versions(playlistID, serverID, again) {
       const p = servers.find((x) => x.id === playlistID);
-      return p ? jellyfin(p).versions(serverID, !engineAvailable('aether') && !engineAvailable('ksplayer')) : [];
+      return p ? jellyfin(p).versions(serverID, !engineAvailable('aether') && !engineAvailable('ksplayer'), again) : [];
     },
     search(q) {
       const query = normalize(q);
@@ -819,10 +702,10 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       for (let i = 0; i < index.channelKeys.length && result.channels.length < 80; i++) if (index.channelKeys[i].includes(query)) result.channels.push(snapshot.channels[i]);
       return result;
     },
-    async episodes(series) {
+    async episodes(series, again) {
       if (series.episodes.length) return series.episodes;
       const cached = episodeCache.current.get(series.id);
-      if (cached) return cached;
+      if (cached && !again) return cached;
       const source = playlists.find((p) => p.id === series.playlistID) ?? activePlaylist;
       if (source?.kind === 'jellyfin' && series.sourceID) {
         const list = await jellyfin(source).episodes(series.sourceID);
@@ -1049,15 +932,13 @@ function UserDataProvider({ children }: { children: ReactNode }) {
     },
   };
 
-  // Posters kijken alleen hiernaar: tijdens het kijken verandert de kijkpositie steeds, maar dit niet
-  const marks = useMemo(() => ({ favorites, watched }), [favorites, watched]);
-  return <UserDataContext.Provider value={value}><MarksContext.Provider value={marks}>{children}</MarksContext.Provider></UserDataContext.Provider>;
+  // Posters kijken alleen naar de vinkjes: tijdens het kijken verandert de kijkpositie steeds, maar dit niet
+  return <UserDataContext.Provider value={value}><WatchedContext.Provider value={watched}>{children}</WatchedContext.Provider></UserDataContext.Provider>;
 }
 
-const NO_MARKS = { favorites: new Set<string>(), watched: new Set<string>() };
-const MarksContext = createContext<{ favorites: Set<string>; watched: Set<string> }>(NO_MARKS);
-/** Alleen hartjes en vinkjes; lichter dan useUserData */
-export const useMarks = () => useContext(MarksContext);
+const WatchedContext = createContext<Set<string>>(new Set());
+/** Alleen de vinkjes; lichter dan useUserData */
+export const useWatched = () => useContext(WatchedContext);
 
 export function useUserData() {
   const ctx = useContext(UserDataContext);
@@ -1133,7 +1014,7 @@ function SettingsProvider({ children }: { children: ReactNode }) {
       setShowWho((await readString(Keys.showWhoOnStart)) !== '0');
       setLayoutProfile(list.some((x) => x.id === active) ? active : list[0].id);
 
-      const policy = await readString(Keys.refreshPolicy);
+      const policy = shorter(await readString(Keys.refreshPolicy));
       const known = PLAYLIST_REFRESH.map((r) => r.value) as string[];
       if (known.includes(policy)) setPolicy(policy as RefreshPolicy);
       else if (policy === 'hourly') setPolicy('4h');
@@ -1256,7 +1137,11 @@ function ProfileLibrary({ children }: { children: ReactNode }) {
 }
 
 /** Playlists van een (ander) profiel lezen, bv. om te dupliceren. */
-export const readProfilePlaylists = (profileID: string) => readJSON<Playlist[]>(profileKey(Keys.playlists, profileID), []);
+/** Elke 24 en 36 uur bestaan niet meer; dat wordt elke 12 uur */
+const DAILY = /^(24|36)h$/;
+const shorter = <T extends string | undefined>(v: T) => (v && DAILY.test(v) ? '12h' as const : v);
+export const readProfilePlaylists = async (profileID: string) =>
+  (await readJSON<Playlist[]>(profileKey(Keys.playlists, profileID), [])).map((p) => ({ ...p, refresh: shorter(p.refresh), epgRefresh: shorter(p.epgRefresh) }));
 /** Waar dit profiel op opent. Op Live staat geen profielknop, en zonder playlist kom je op het welkomscherm. */
 export const profileOpening = async (profileID: string) => {
   const [playlists, page] = await Promise.all([readProfilePlaylists(profileID), readStartPage(profileID)]);

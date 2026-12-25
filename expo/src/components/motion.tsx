@@ -7,18 +7,6 @@ AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { reduced = v; }).catch(
 AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => { reduced = v; });
 export const reduceMotion = () => reduced;
 
-/** Wacht tot het toestel even niets te doen heeft: een paar beeldjes op rij zonder vertraging. Een beweging die dan begint, hapert niet. */
-export async function smooth(maxWait: number, frames = 6) {
-  const began = Date.now();
-  let last = began;
-  for (let good = 0; good < frames && Date.now() - began < maxWait;) {
-    await new Promise(requestAnimationFrame);
-    const now = Date.now();
-    good = now - last < 30 ? good + 1 : 0;
-    last = now;
-  }
-}
-
 /** Knop, poster of tegel die zacht meeveert als je hem aanraakt. */
 export function Bouncy({ children, style, outerStyle, to = 0.95, ...props }: Omit<PressableProps, 'style' | 'children'> & {
   children: ReactNode; style?: StyleProp<ViewStyle>; outerStyle?: StyleProp<ViewStyle>; to?: number;

@@ -24,7 +24,7 @@ export function ContentPage() {
   return (
     <>
       <SettingsCard title="Vernieuwen & EPG" footer={library.error}>
-        <SettingsRow icon={{ ion: 'sync-outline' }} label="Inhoud vernieuwen" subtitle={`Laatst bijgewerkt: ${when(library.snapshot.loadedAt)}`} chevron={false} right={busy && !library.epgLoading ? spinner : null} onPress={busy ? undefined : () => library.refresh()} />
+        <SettingsRow icon={{ ion: 'sync-outline' }} label="Inhoud vernieuwen" subtitle={`Laatst bijgewerkt: ${when(library.checkedAt)}`} chevron={false} right={busy && !library.epgLoading ? spinner : null} onPress={busy ? undefined : () => library.refresh()} />
         <SettingsRow icon={{ ion: 'calendar-outline' }} label="EPG vernieuwen" subtitle={`Laatst bijgewerkt: ${when(library.epgAt)}`} chevron={false} right={library.epgLoading ? spinner : null} onPress={busy ? undefined : () => library.refreshEPG()} last />
       </SettingsCard>
       <SettingsCard title="Bewerken">

@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { Alert, Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
+import { onlineSubtitlesReady } from '@/lib/openSubtitles';
 import { Bouncy, FadeIn } from '@/components/motion';
 import { openSettingsPage, SettingsCard, SettingsRow } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
@@ -139,11 +140,12 @@ export function SourcesPage() {
       <SettingsCard title="Gegevens">
         {link('TMDB', 'Films en series', 'https://www.themoviedb.org')}
         {link('JustWatch', 'Aanbod van streamingdiensten', 'https://www.justwatch.com')}
-        {tvdbReady ? link('TheTVDB', 'Afleveringen', 'https://thetvdb.com') : null}
+        {tvdbReady ? link('TVDB', 'Afleveringen', 'https://thetvdb.com') : null}
         {link('OMDb', 'Scores', 'https://www.omdbapi.com')}
         {link('MDBList', 'Scores en kijkgeschiedenis', 'https://mdblist.com')}
         {link('Trakt', 'Kijkgeschiedenis', 'https://trakt.tv')}
         {simklReady ? link('Simkl', 'Kijkgeschiedenis', 'https://simkl.com') : null}
+        {onlineSubtitlesReady ? link('OpenSubtitles', 'Ondertitels', 'https://www.opensubtitles.com') : null}
         {link('IntroDB', "Intro's", 'https://introdb.app', true)}
       </SettingsCard>
     </>

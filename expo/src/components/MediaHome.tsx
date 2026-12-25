@@ -33,7 +33,7 @@ import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt'
 import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
 import { downloadLine, DownloadsRow, episodeLine, NewEpisodesRow, SurpriseCard, WideFace } from './HomeExtras';
 import { whenStill } from '@/lib/calm';
-import { panelWidth } from './FolderPanel';
+import { asideFor, panelWidth } from './FolderPanel';
 import { useHoldMenu } from './HoldMenu';
 import { PosterMenu } from './PosterMenu';
 import { useTabActive, useTabAgain, useTabsOnTop } from '@/lib/activeTab';
@@ -84,8 +84,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   const [saved] = useState(() => {
     const page = cachedHome(kind);
     if (!page) return undefined;
-    const ids = new Set([...library.snapshot.movies, ...library.snapshot.series].map((x) => x.id));
-    const own = <T extends { id: string }>(list: T[]) => list.filter((x) => ids.has(x.id) || (library.showOutside && 'subject' in x && outsideSubject(x.subject as DetailSubject)));
+    const own = <T extends { id: string }>(list: T[]) => list.filter((x) => { const mine = library.movieByID(x.id) ?? library.seriesByID(x.id); return (mine && !mine.outside) || (library.showOutside && 'subject' in x && outsideSubject(x.subject as DetailSubject)); });
     return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.filter((r) => r.id.startsWith('genre-')).map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length), extras: {
       ...page.extras, topRated: own(page.extras?.topRated ?? []), short: own(page.extras?.short ?? []), newEpisodes: own(page.extras?.newEpisodes ?? []),
       because: page.extras?.because && { ...page.extras.because, items: own(page.extras.because.items) }, collections: page.extras?.collections?.map((c) => ({ ...c, items: own(c.items) })),
@@ -263,7 +262,9 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       movies: kind === 'series' ? [] : sorted(library.movies, library.movieByID).map((m) => posterFromMovie(m)),
       series: kind === 'movie' ? [] : sorted(library.series, library.seriesByID).map((x) => posterFromSeries(x)),
     };
-  }, [kind, library, userData.favorites, prefs.titleFavSort]);
+    // Niet bij elke kleine verandering in de bibliotheek opnieuw: dit loopt je hele playlist door
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, library.movies, library.series, library.playlists, library.showOutside, userData.favorites, prefs.titleFavSort]);
   const allFavorites = useMemo(() => [...favorites.movies, ...favorites.series], [favorites]);
   const favoriteRow = useMemo(() => allFavorites.slice(0, 30), [allFavorites]);
   const recentMovies = useMemo(() => library.recentMovies.map((m) => posterFromMovie(m)), [library.recentMovies]);
@@ -392,20 +393,20 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   // Paneel met alle mappen uit de playlist (de drie streepjes linksboven)
   const drawer = useRef(new Animated.Value(0)).current;
   const drawerWidth = panelWidth(width);
-  const drawerShift = useMemo(() => Animated.multiply(drawer, drawerWidth), [drawer, drawerWidth]);
+  const aside = useMemo(() => asideFor(drawer), [drawer]);
   const openFixedRef = useRef((_: FixedFolder) => {});
   openFixedRef.current = (id: FixedFolder) => {
     if (id === 'all') router.push({ pathname: '/browse', params: { kind: kind === 'series' ? 'series' : 'movie' } });
-    else if (id === 'trending') openList('Trending', trendingAll, false, true);
+    else if (id === 'trending') openList('Trending', trendingAll, true);
     else if (id === 'favorites') {
-      openList('Favorieten', allFavorites, true, true);
+      openList('Favorieten', allFavorites, true);
     } else {
       const items = continueWatching.flatMap((p) => {
         if (kind === 'movie') { const m = library.movieByID(p.id); return m ? [posterFromMovie(m)] : []; }
         const x = library.seriesByID(p.seriesID ?? '');
         return x ? [posterFromSeries(x)] : [];
       });
-      openList('Verder Kijken', items, false, true);
+      openList('Verder Kijken', items, true);
     }
   };
   const openFixed = useCallback((id: FixedFolder) => openFixedRef.current(id), []);
@@ -417,10 +418,10 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   const sections: { key: string; node: ReactNode }[] = [];
   /** Dezelfde rijen in het kort, voor als je straks een profiel kiest */
   const inShort: (() => TopRow | undefined)[] = [];
-  const row = (key: string, title: string, items: PosterItem[], all: () => PosterItem[], listTitle = title, hideHeart = false, lead?: string) => {
+  const row = (key: string, title: string, items: PosterItem[], all: () => PosterItem[], listTitle = title, lead?: string) => {
     if (!items.length) return;
     inShort.push(() => ({ title, lead, items: items.slice(0, 5).map((p) => ({ id: p.id, image: posterNow(p), rank: p.rank, name: settings.showPosterTitles ? p.title : undefined })) }));
-    sections.push({ key, node: <PosterRow still title={title} lead={lead} items={items} hideHeart={hideHeart} onSeeAll={() => openList(listTitle, all(), hideHeart)} /> });
+    sections.push({ key, node: <PosterRow still title={title} lead={lead} items={items} onSeeAll={() => openList(listTitle, all())} /> });
   };
   const fixedRows: Record<FixedRowID, () => void> = {
     continue: () => {
@@ -444,14 +445,14 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     trending: () => row('trending', 'Trending', trendingAll, () => trendingAll),
     recentMovies: () => { if (wantMovies) row('recentMovies', 'Recent toegevoegd · Films', recentMovies, () => recentMovies, 'Recent toegevoegd'); },
     recentSeries: () => { if (wantSeries) row('recentSeries', 'Recent toegevoegd · Series', recentSeries, () => recentSeries, 'Recent toegevoegd'); },
-    favorites: () => row('favorites', 'Favorieten', favoriteRow, () => allFavorites, 'Favorieten', true),
+    favorites: () => row('favorites', 'Favorieten', favoriteRow, () => allFavorites),
     newEpisodes: () => {
       const list = wantSeries ? extras.newEpisodes ?? [] : [];
       if (!list.length) return;
       inShort.push(() => ({ title: 'Nieuwe afleveringen', wide: true, items: list.slice(0, 3).map((e) => ({ id: e.id, image: e.imageURL, logo: e.logoURL, name: e.title, line: episodeLine(e) })) }));
       sections.push({ key: 'newEpisodes', node: <NewEpisodesRow list={list} /> });
     },
-    because: () => { const b = extras.because; if (b) row('because', b.title, b.items, () => b.items, `Omdat je ${b.title} keek`, false, b.poster); },
+    because: () => { const b = extras.because; if (b) row('because', b.title, b.items, () => b.items, `Omdat je ${b.title} keek`, b.poster); },
     surprise: () => {
       inShort.push(() => undefined);
       sections.push({ key: 'surprise', node: <SurpriseCard kind={kind} posters={trendingAll.slice(3, 6).map((p) => posterNow(p)).filter((x): x is string => !!x)} /> });
@@ -491,7 +492,6 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
       {/* Buiten beeld de sfeer van de open pagina; bij het openen vloeit die over in die van de eigen slide */}
       <BlurredBackdrop url={active ? backdrop ?? ambient : ambient ?? backdrop} heroHeight={heroHeight} instant={arriving && !heroIndex} />
-      <Animated.View style={{ flex: 1, transform: [{ translateX: drawerShift }] }}>
       <Animated.ScrollView
         ref={page}
         showsVerticalScrollIndicator={false}
@@ -545,12 +545,11 @@ function MediaPage({ kind }: { kind: HomeKind }) {
           </View>
         )}
       </Animated.ScrollView>
-      </Animated.View>
 
       {kind !== 'all' ? <FolderDrawerHost kind={kind} width={drawerWidth} progress={drawer} onFixed={openFixed} /> : null}
-      <View style={{ position: 'absolute', top: insets.top + 4, right: Theme.pad }}>
+      <Animated.View style={{ position: 'absolute', top: insets.top + 4, right: Theme.pad, transform: [{ translateX: aside }] }}>
         <TopActionsBar />
-      </View>
+      </Animated.View>
     </View>
   );
 }

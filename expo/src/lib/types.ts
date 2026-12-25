@@ -135,7 +135,7 @@ export const emptySnapshot = (): LibrarySnapshot => ({ movies: [], series: [], c
 export type PlaylistKind = 'xtream' | 'm3u' | 'jellyfin';
 
 /** Hoe vaak een playlist automatisch wordt vernieuwd. */
-export type PlaylistRefresh = 'general' | 'manual' | 'startup' | '4h' | '6h' | '8h' | '12h' | '24h' | '36h';
+export type PlaylistRefresh = 'general' | 'manual' | 'startup' | '4h' | '6h' | '8h' | '12h';
 
 export const PLAYLIST_REFRESH: { value: PlaylistRefresh; label: string; ms: number }[] = [
   { value: 'manual', label: 'Handmatig', ms: -1 },
@@ -144,8 +144,6 @@ export const PLAYLIST_REFRESH: { value: PlaylistRefresh; label: string; ms: numb
   { value: '6h', label: 'Elke 6 uur', ms: 6 * 3600_000 },
   { value: '8h', label: 'Elke 8 uur', ms: 8 * 3600_000 },
   { value: '12h', label: 'Elke 12 uur', ms: 12 * 3600_000 },
-  { value: '24h', label: 'Elke 24 uur', ms: 24 * 3600_000 },
-  { value: '36h', label: 'Elke 36 uur', ms: 36 * 3600_000 },
 ];
 
 export interface Playlist {

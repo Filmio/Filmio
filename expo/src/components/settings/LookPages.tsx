@@ -30,7 +30,7 @@ export function LookPage() {
         <PickerRow label="Metadata-taal" value={prefs.metaLang} options={META_LANGUAGES} onChange={(metaLang) => { if (metaLang === prefs.metaLang) return; setPrefs({ metaLang }); clearMetadata(); clearTitles(); }} />
         <PickerRow label="Metadata-bron" value={prefs.posterSource} onChange={set('posterSource')} options={[{ value: 'tmdb', label: 'TMDB' }, { value: 'playlist', label: 'Provider' }]} />
         <PickerRow label="Afleveringsgegevens" value={tvdbReady ? prefs.episodeSource : 'tmdb'} onChange={(episodeSource) => { if (episodeSource === prefs.episodeSource) return; setPrefs({ episodeSource }); clearMetadata(); }}
-          options={[{ value: 'tmdb', label: 'TMDB' }, ...(tvdbReady ? [{ value: 'tvdb' as const, label: 'TheTVDB' }] : [])]} />
+          options={[{ value: 'tmdb', label: 'TMDB' }, ...(tvdbReady ? [{ value: 'tvdb' as const, label: 'TVDB' }] : [])]} />
         <PickerRow label="Opstartpagina" value={prefs.tabs.includes(prefs.startPage) ? prefs.startPage : prefs.tabs[0]} onChange={set('startPage')} options={prefs.tabs.map((t) => ({ value: t, label: TAB_ITEMS[t].label }))} />
         <PickerRow label="Tijdnotatie" value={prefs.clock} onChange={set('clock')} last options={[{ value: '24', label: '24-uurs (13:00)' }, { value: '12', label: '12-uurs (1:00 pm)' }]} />
       </SettingsCard>

@@ -228,17 +228,20 @@ export const recentlyAdded = (channels: Channel[]) =>
  * Sommige playlists (M3U) vermelden niet wanneer een zender is toegevoegd. Dan vergelijken we
  * met de vorige keer. Lijkt meer dan de helft nieuw, dan zijn alleen de adressen veranderd.
  */
-export function stampNewChannels(next: LibrarySnapshot, previous: LibrarySnapshot | undefined) {
+export function* stampNewChannels(next: LibrarySnapshot, previous: LibrarySnapshot | undefined): Generator<void, void> {
   if (!previous) return;
-  const stamp = (list: { id: string; added?: number }[], before: { id: string; added?: number }[]) => {
-    if (!before.length || list.every((x) => x.added)) return;
-    const old = new Map(before.map((x) => [x.id, x.added]));
+  for (const [list, before] of [[next.channels, previous.channels], [next.movies, previous.movies], [next.series, previous.series]] as [{ id: string; added?: number }[], { id: string; added?: number }[]][]) {
+    if (!before.length || list.every((x) => x.added)) continue;
+    const old = new Map<string, number | undefined>();
+    for (let i = 0; i < before.length; i++) { old.set(before[i].id, before[i].added); if (i % 300 === 299) yield; }
     const plausible = list.filter((x) => !old.has(x.id)).length <= list.length / 2;
-    for (const x of list) if (!x.added) x.added = old.has(x.id) ? old.get(x.id) : plausible ? next.loadedAt : undefined;
-  };
-  stamp(next.channels, previous.channels);
-  stamp(next.movies, previous.movies);
-  stamp(next.series, previous.series);
+    yield;
+    for (let i = 0; i < list.length; i++) {
+      const x = list[i];
+      if (!x.added) x.added = old.has(x.id) ? old.get(x.id) : plausible ? next.loadedAt : undefined;
+      if (i % 300 === 299) yield;
+    }
+  }
 }
 
 // MARK: Mappen van elk soort (voor het menu bij Films en Series, en Inhoud bewerken)

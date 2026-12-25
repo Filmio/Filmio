@@ -17,27 +17,29 @@ import { type Channel, type Episode, isFinished, type PlaybackRequest, type Prog
 import { shiftedLive } from '@/lib/catchup';
 import { closeMini, miniVolume, newPlayer, openMini } from '@/lib/miniPlayer';
 import { localFile, useDownloads } from '@/lib/downloads';
-import { findTrack, trackNames, usePrefs } from '@/lib/prefs';
-import { type Chapter, chapterSegments, episodeSegments, merge, type Segment, segmentAt } from '@/lib/segments';
-import { getSourcePrefs, sortSources } from '@/lib/sources';
+import { findTrack, languageName, LANGUAGES, trackNames, usePrefs } from '@/lib/prefs';
+import { type Chapter, chapterSegments, episodeSegments, merge, type Segment, segmentAt, timelineMarks } from '@/lib/segments';
+import { type ChosenSubtitle, chosenSubtitle, type Cue, keepSubtitle, type OnlineSubtitle, onlineSubtitlesReady, openSubtitle, searchSubtitles, SubtitleError, type SubtitleTarget, useCue } from '@/lib/openSubtitles';
+import { formatSize, sortSources, techFromName } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
 import { episodeDisplayTitle, metaLine, stash, tmdbYear } from '@/lib/utils';
 import { SubtitleText } from '@/components/SubtitleText';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { AppleSurface } from './AppleSurface';
 import { useFreeRotation } from '@/lib/orientation';
-import { withoutVersion } from '@/lib/jellyfin';
+import { serverItem, withoutVersion } from '@/lib/jellyfin';
 import { useScrobble, useServerReport } from '@/lib/scrobble';
 import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
 import { ChannelGuide } from './ChannelGuide';
-import { ArchiveBottom, CenterButtons, EPISODE_LINE, LiveBottom, type ToolProps, TopBar, VodBottom } from './Controls';
+import { ArchiveBottom, CenterButtons, LiveBottom, type ToolProps, TopBar, VodBottom } from './Controls';
 import { appleCanOpen, engineAvailable, engineOrder, fileType, preferredEngine } from './engines';
 import { EpisodePanel } from './EpisodePanel';
 import { type MenuItem, PlayerMenu } from './Menu';
 import { NativeSurface } from './NativeSurface';
 import { type PauseInfo, PauseScreen } from './PauseScreen';
+import { CARD_HEIGHT, NextCard, type NextInfo } from './NextCard';
 import { type Skip, SkipPill } from './SkipPill';
 import { StreamInfoSheet } from './StreamInfoSheet';
 import { SwipeLayer, SwipePill, type SwipePillHandle } from './SwipeLayer';
@@ -378,9 +380,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const versions = async (e: Episode) => (await Promise.all(library.seriesVariants(request.seriesID ?? '').map(async (v) => ({ v, eps: await library.episodes(v).catch(() => [] as Episode[]) }))))
     .flatMap(({ v, eps }) => { const x = eps.find((y) => y.season === e.season && y.number === e.number); return x?.streamURL ? [{ v, e: x, url: x.streamURL }] : []; });
   /** Van een Jellyfin-server alle versies, zodat ook daar de beste wordt gekozen */
-  const allVersions = async (e: Episode) => (await Promise.all((await versions(e)).map(async (x) => {
+  const allVersions = async (e: Episode, again = false) => (await Promise.all((await versions(e)).map(async (x) => {
     if (!library.onServer(x.v.playlistID)) return [x];
-    const list = await library.versions(x.v.playlistID, x.e.id.replace(/^ep-/, '')).catch(() => []);
+    const list = await library.versions(x.v.playlistID, x.e.id.replace(/^ep-/, ''), again).catch(() => []);
     return list.length ? list.map((y) => ({ v: { ...x.v, name: y.name }, e: { ...x.e, tech: y.tech }, url: y.url })) : [x];
   }))).flat();
   const picking = useRef<string>(undefined);
@@ -392,15 +394,16 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     const list = await allVersions(e).catch(() => []);
     // Ondertussen iets anders gekozen
     if (picking.current !== e.id) return;
-    const [best] = sortSources(list.map(({ v, e: x, url }) => ({ id: v.id, url, playlistName: '', rawName: v.name, tech: x.tech, play: () => {} })), getSourcePrefs().sort);
+    const [best] = sortSources(list.map(({ v, e: x, url }) => ({ id: v.id, url, playlistName: '', rawName: v.name, tech: x.tech, play: () => {} })));
     const p = progress[e.id];
     switchTo({ ...request, itemID: e.id, url: best?.url ?? e.streamURL, subtitle: `S${e.season} · E${e.number}`, imageURL: e.imageURL ?? request.imageURL, startAt: p && !isFinished(p) ? p.position : 0 });
   };
 
   // MARK: Intro overslaan en volgende aflevering
-  const [online, setSegments] = useState<Segment[]>([]);
+  const [published, setSegments] = useState<Segment[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
-  const segments = useMemo(() => merge(request.seriesID ? chapterSegments(chapters, time.duration) : [], online), [chapters, online, time.duration, request.seriesID]);
+  const segments = useMemo(() => merge(request.seriesID ? chapterSegments(chapters, time.duration) : [], published), [chapters, published, time.duration, request.seriesID]);
+  const marks = useMemo(() => timelineMarks(chapters, segments, time.duration), [chapters, segments, time.duration]);
   const skipped = useRef<Segment>(undefined);
   /** TMDB-nummer van deze film of serie, voor introtijden en online ondertitels */
   const findOwn = () => (request.seriesID ? library.seriesByID(request.seriesID) : library.movieByID(request.itemID));
@@ -424,6 +427,26 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   /** Automatisch = bij de aftiteling, of een halve minuut voor het einde als we die niet kennen */
   const nextFrom = choices.nextBefore ? time.duration - choices.nextBefore : credits?.start ?? time.duration - 30;
   const showNext = !!following && choices.nextButton && time.duration > 120 && time.position >= nextFrom && !sleepAtEnd;
+  /** "Aftiteling" gekozen: de kaart blijft weg voor deze aflevering */
+  const [noCard, setNoCard] = useState<string>();
+  const [nextMeta, setNextMeta] = useState<{ id: string; title?: string; image?: string }>();
+  const nextSoon = !!following && choices.nextButton && time.duration > 120 && time.position >= nextFrom - 60;
+  useEffect(() => {
+    // Beeld en titel van de volgende alvast ophalen
+    if (!nextSoon || !following) return;
+    let alive = true;
+    findTMDB().then((id) => (id ? TMDB.seasonEpisodes(id, following.season) : [])).then((list) => {
+      const m = list.find((x) => x.number === following.number);
+      if (alive) setNextMeta({ id: following.id, title: m?.name, image: m?.stillURL });
+    }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextSoon, following?.id]);
+  const nextInfo: NextInfo | undefined = showNext && following && noCard !== request.itemID ? {
+    id: following.id, line: `S${following.season}: E${following.number}`,
+    title: (nextMeta?.id === following.id ? nextMeta.title : undefined) ?? episodeDisplayTitle(following.title, following.number),
+    image: (nextMeta?.id === following.id ? nextMeta.image : undefined) ?? following.imageURL ?? request.imageURL,
+  } : undefined;
   const skipSegment = (s: Segment) => { skipped.current = s; seek(s.end!); setVisible(false); };
   useEffect(() => {
     // Eén keer per intro, zodat je hem met terugspoelen alsnog kunt bekijken
@@ -462,22 +485,6 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     };
   };
 
-  /** Logo van de film of serie, onder in beeld */
-  const [foundLogo, setFoundLogo] = useState<{ title: string; url?: string }>();
-  const title = vod ? request.seriesID ?? request.itemID : undefined;
-  useEffect(() => {
-    if (!title || request.logoURL || !library.snapshot.loadedAt) return;
-    let alive = true;
-    (async () => {
-      const own = findOwn();
-      const item = await TMDB.resolve(own?.tmdbID, own?.title ?? request.title, own?.year, request.seriesID ? 'series' : 'movie');
-      const url = item && (await TMDB.detailsOrUndefined(item))?.logoURL;
-      if (alive) setFoundLogo({ title, url });
-    })().catch(() => {});
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, request.logoURL, library.snapshot.loadedAt]);
-  const logo = title ? request.logoURL ?? (foundLogo?.title === title ? foundLogo.url : undefined) : undefined;
 
   // MARK: Trakt en Simkl: doorgeven wat je kijkt, terwijl je kijkt
   useServerReport({ url: request.url, active: vod && known, playing, position: time.position });
@@ -492,8 +499,67 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   /** De ondertitel die aan hoort te staan. Een groot bestand is soms nog aan het openen en vergeet de keuze: dan nog eens vragen */
   const wantedSubtitle = useRef<{ id?: string; tries: number }>({ tries: 0 });
   const selectSubtitle = (id?: string) => { wantedSubtitle.current = { id, tries: 0 }; surface.current?.selectSubtitle(id); };
+  // MARK: Ondertitels van OpenSubtitles
+  const canSearch = onlineSubtitlesReady && vod && !casting;
+  const [online, setOnline] = useState<ChosenSubtitle & { itemID: string; cues: Cue[] }>();
+  const mine = online?.itemID === request.itemID && !casting ? online : undefined;
+  const onlineCue = useCue(mine?.cues, time.position, playing && status === 'ready' && !scrubbing, mine?.offset ?? 0);
+  /** Resultaten per taal; undefined = nog aan het zoeken */
+  const [results, setResults] = useState<Record<string, OnlineSubtitle[] | 'failed' | undefined>>({});
+  const targetKey = `${request.itemID}|${episode?.id ?? ''}`;
+  useEffect(() => { setResults({}); }, [targetKey]);
+  const lookFor = async (language: string) => {
+    if (Array.isArray(results[language])) return;
+    setResults((r) => ({ ...r, [language]: undefined }));
+    const put = (list: OnlineSubtitle[] | 'failed') => setResults((r) => ({ ...r, [language]: list }));
+    try {
+      const id = await findTMDB();
+      if (!id || (request.seriesID && !episode)) { put([]); return; }
+      const target: SubtitleTarget = episode ? { tmdb: id, season: episode.season, episode: episode.number } : { tmdb: id };
+      const name = library.movieVariants(request.itemID).find((m) => m.streamURL === request.url)?.name ?? '';
+      put(await searchSubtitles(target, language, `${name} ${request.url.split(/[?#]/)[0].split('/').pop() ?? ''}`));
+    } catch { put('failed'); }
+  };
+  const showOnline = async (choice: ChosenSubtitle, itemID: string, quiet = false) => {
+    try {
+      if (!quiet) setHint('Ondertitel ophalen…');
+      const cues = await openSubtitle(choice.fileID);
+      selectSubtitle(undefined);
+      setCue('');
+      setTracks((t) => ({ ...t, subtitleID: undefined }));
+      setOnline({ ...choice, itemID, cues });
+      keepSubtitle(itemID, choice).catch(() => {});
+      if (!quiet) setHint(`${choice.label} staat aan`);
+    } catch (e) {
+      if (!quiet) setHint(e instanceof SubtitleError ? e.message : 'Deze ondertitel is niet op te halen');
+    }
+  };
+  const stopOnline = () => { if (!online) return; setOnline(undefined); keepSubtitle(online.itemID).catch(() => {}); };
+  const shiftOnline = (by: number) => {
+    if (!mine) return;
+    const offset = by ? Math.round((mine.offset + by) * 10) / 10 : 0;
+    setOnline({ ...mine, offset });
+    keepSubtitle(mine.itemID, { fileID: mine.fileID, label: mine.label, offset }).catch(() => {});
+  };
+  useEffect(() => {
+    // De vorige keer een ondertitel gekozen? Dan staat die er weer
+    if (!canSearch) return;
+    let alive = true;
+    const itemID = request.itemID;
+    chosenSubtitle(itemID).then((c) => { if (alive && c) showOnline(c, itemID, true); }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request.itemID, canSearch]);
+
   const onTracks = (t: TrackState) => {
     const next = { ...t };
+    // Staat er een ondertitel van OpenSubtitles aan, dan die uit het bestand niet ook nog
+    if (mine) {
+      chosenTracks.current.subtitles = true;
+      wantedSubtitle.current = { tries: 0 };
+      if (t.subtitleID) surface.current?.selectSubtitle(undefined);
+      next.subtitleID = undefined;
+    }
     // AetherEngine meldt de sporen soms voordat hij weet welk er speelt; te vroeg kiezen laat hem de zender opnieuw laden
     if (!chosenTracks.current.audio && t.audio.length > 1 && (t.audioID || engine !== 'aether')) {
       chosenTracks.current.audio = true;
@@ -517,6 +583,12 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     setTracks(next);
   };
 
+  /** Naam van een versie op een Jellyfin-server: beeld en grootte zeggen meer dan de bestandsnaam */
+  const serverSource = (name: string, tech: Episode['tech'], address: string, i: number) => {
+    const t = { ...techFromName(name), ...tech };
+    return { id: `${address}|${i}`, label: [t.resolution, t.hdr === 'SDR' ? undefined : t.hdr].filter(Boolean).join(' ') || name, note: formatSize(t.sizeBytes), url: address };
+  };
+
   // MARK: Andere bronnen (zelfde titel of zender in een andere kwaliteit of playlist)
   const [sources, setSources] = useState<{ id: string; label: string; /** Verschil tussen bronnen met dezelfde naam */ note?: string; url: string; channel?: Channel }[]>([]);
   const loadSources = async () => {
@@ -524,9 +596,23 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       setSources(channel ? channelSources(channel, library) : []);
     } else if (request.seriesID) {
       if (!episode) return;
-      setSources((await versions(episode)).map(({ v, url }) => ({ id: v.id, label: v.name, url })));
+      const name = (x: { v: { name: string; playlistID?: string }; e: Episode; url: string }, i: number) => (library.onServer(x.v.playlistID) ? serverSource(x.v.name, x.e.tech, x.url, i) : { id: x.url, label: x.v.name, url: x.url });
+      const known = await versions(episode);
+      setSources(known.map(name));
+      // De server zoekt ondertussen naar de nieuwste links
+      if (known.some((x) => library.onServer(x.v.playlistID))) setSources((await allVersions(episode, true)).map(name));
     } else {
-      setSources(library.movieVariants(request.itemID).filter((m) => m.streamURL).map((m) => ({ id: m.id, label: m.name, url: m.streamURL! })));
+      const known = library.movieVariants(request.itemID).filter((m) => m.streamURL);
+      const own = known.filter((m) => !library.onServer(m.playlistID)).map((m) => ({ id: m.id, label: m.name, url: m.streamURL! }));
+      setSources(known.map((m) => ({ id: m.id, label: m.name, url: m.streamURL! })));
+      // Speelt hij van de server, dan staat het nummer in het adres; ook als de film in geen playlist staat
+      const theirs = new Map(known.filter((m) => library.onServer(m.playlistID) && m.streamID).map((m) => [m.streamID!, m.playlistID]));
+      const here = serverItem(request.url);
+      if (here) theirs.set(here.item, here.playlist);
+      if (!theirs.size) return;
+      const lists = await Promise.all([...theirs].map(([item, playlist]) => library.versions(playlist, item, true).catch(() => [])));
+      const found = lists.flat().map((x, i) => serverSource(x.name, x.tech, x.url, i));
+      if (found.length) setSources([...own, ...found]);
     }
   };
   const pickSource = (s: (typeof sources)[number]) => {
@@ -741,16 +827,38 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     ] } as MenuItem]),
     ...(casting ? [] : [{ key: 'engine', label: 'Speler', icon: 'play-box-outline', items: (['aether', 'ksplayer'] as const).map((id) => ({ key: id, label: ENGINE_NAMES[id], checked: id === engine, dimmed: !engineAvailable(id), onPress: () => pickEngine(id) })) } as MenuItem]),
   ];
+  /** 1 of 0,5 s */
+  const seconds = (n: number) => `${n.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+  const firstLanguage = choices.subtitleLang || choices.metaLang.slice(0, 2);
+  const onlineItems = (language: string): MenuItem[] => {
+    const list = results[language];
+    if (list === undefined) return [{ key: 'busy', label: 'Zoeken…', dimmed: true, stay: true }];
+    if (list === 'failed') return [{ key: 'again', label: 'Zoeken lukt niet, probeer opnieuw', stay: true, onPress: () => { lookFor(language).catch(() => {}); } }];
+    if (!list.length) return [{ key: 'none', label: `Niets in het ${languageName(language) ?? language}`, dimmed: true, stay: true }];
+    return list.map((s) => ({ key: String(s.fileID), label: s.label, note: s.uses ? `${s.uses < 10_000 ? s.uses.toLocaleString('nl-NL') : `${Math.round(s.uses / 1000)}k`}×` : undefined, checked: mine?.fileID === s.fileID, onPress: () => { showOnline({ fileID: s.fileID, label: `${languageName(language) ?? ''} ${s.label}`.trim(), offset: 0 }, request.itemID).catch(() => {}); } }));
+  };
   const menuItems: MenuItem[] = menu?.kind === 'cast' ? castItems : menu?.kind === 'subtitles'
     ? [
-        { key: 'off', label: 'Uit', checked: !tracks.subtitleID, onPress: () => { selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
-        ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
+        { key: 'off', label: 'Uit', checked: !tracks.subtitleID && !mine, onPress: () => { stopOnline(); selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
+        ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { stopOnline(); selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
+        ...(mine ? [
+          { key: 'online', label: mine.label, note: 'Online', checked: true, stay: true },
+          { key: 'shift', label: 'Gelijkzetten', icon: 'timer-outline' as const, note: seconds(mine.offset), items: [
+            { key: 'now', label: mine.offset ? `Staat ${seconds(Math.abs(mine.offset))} ${mine.offset > 0 ? 'later' : 'eerder'}` : 'Staat gelijk met de film', dimmed: true, stay: true },
+            ...([-0.5, -0.1, 0.1, 0.5] as const).map((by) => ({ key: String(by), label: `${seconds(Math.abs(by))} ${by > 0 ? 'later' : 'eerder'}`, icon: (by > 0 ? 'plus' : 'minus') as MenuItem['icon'], stay: true, onPress: () => shiftOnline(by) })),
+            { key: 'zero', label: 'Weer op 0,0 s', icon: 'restore' as const, dimmed: !mine.offset, stay: true, onPress: () => shiftOnline(0) },
+          ] },
+        ] satisfies MenuItem[] : []),
+        ...(canSearch ? [{ key: 'search', label: 'Online zoeken', icon: 'magnify' as const, onOpen: () => { lookFor(firstLanguage).catch(() => {}); }, items: [
+          ...onlineItems(firstLanguage),
+          { key: 'languages', label: 'Andere taal', icon: 'translate' as const, items: LANGUAGES.filter((l) => l.code !== firstLanguage).map((l) => ({ key: l.code, label: l.name, onOpen: () => { lookFor(l.code).catch(() => {}); }, items: onlineItems(l.code) })) },
+        ] } satisfies MenuItem] : []),
       ]
     : menu?.kind === 'audio'
       ? tracks.audio.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.audioID === t.id, onPress: () => { surface.current?.selectAudio(t.id); setTracks((x) => ({ ...x, audioID: t.id })); } }))
       : moreItems;
   const openTracks = (kind: 'subtitles' | 'audio') => (anchor: MenuAnchor) => {
-    if (!tracks[kind].length) { setHint(kind === 'audio' ? 'Geen andere audiosporen' : 'Geen ondertiteling beschikbaar'); touch(); return; }
+    if (!tracks[kind].length && !(kind === 'subtitles' && canSearch)) { setHint(kind === 'audio' ? 'Geen andere audiosporen' : 'Geen ondertiteling beschikbaar'); touch(); return; }
     setMenu({ kind, anchor });
   };
 
@@ -765,27 +873,29 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const skipForward = live ? choices.liveStep : choices.forward;
   /** Dubbel tikken om te spoelen kan alleen als het beeld gekanteld is */
   const doubleTap = landscape && canSkip && !locked && status !== 'error';
-  const skipButton = !locked && !resting && !menu && !panel && (!!intro || showNext);
+  // Staat de bediening in beeld, dan is er geen plek voor de kaart: dan de kleine knop
+  const card = !visible && !locked && !resting && !menu && !panel ? nextInfo : undefined;
+  const skipButton = !card && !locked && !resting && !menu && !panel && (!!intro || (showNext && visible));
   const skipPill: Skip | undefined = !skipButton ? undefined
     : showNext && following ? { id: `next-${episode?.id}`, label: 'Volgende aflevering', from: nextFrom, to: time.duration, onPress: () => pickEpisode(following) }
     : intro ? { id: `${intro.kind}-${intro.start}`, label: intro.kind === 'recap' ? 'Samenvatting overslaan' : 'Intro overslaan', from: intro.start, to: intro.end! - 1, onPress: () => skipSegment(intro) }
     : undefined;
   // Ondertitels schuiven rustig mee als de bediening verschijnt of verdwijnt
   const controls = visible && !locked && panel !== 'episodes';
-  const lifted = vod && subtitle && !landscape ? EPISODE_LINE : 0;
   const cueShift = useRef(new Animated.Value(0)).current;
-  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 + lifted : 0) + (skipButton ? 52 : 0));
+  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 : 0) + (card ? CARD_HEIGHT + 12 : skipButton ? 52 : 0));
   useEffect(() => { Animated.timing(cueShift, { toValue: cueTo, duration: reduceMotion() ? 0 : 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [cueTo, cueShift]);
+  const shownCue = mine ? onlineCue : cue;
   const cueStyle = choices.subtitleStyle.system ? { position: 'bottom' as const, margin: 0 } : choices.subtitleStyle;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <StatusBar hidden animated />
       {status !== 'error' && !held ? (casting ? <CastSurface key={surfaceKey} request={request} {...surfaceProps} /> : engine === 'apple' ? <AppleSurface key={surfaceKey} {...surfaceProps} /> : <NativeSurface key={surfaceKey} engine={engine} {...surfaceProps} />) : null}
-      {cue && !resting ? (
+      {shownCue && !resting ? (
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: insets.left + 24, right: insets.right + 24, alignItems: 'center' }, cueStyle.position !== 'middle' && { transform: [{ translateY: cueShift }] }, cueStyle.position === 'middle' ? { top: 0, bottom: 0, justifyContent: 'center' }
           : cueStyle.position === 'top' ? { top: insets.top + 16 + cueStyle.margin } : { bottom: insets.bottom + 24 + cueStyle.margin }]}>
-          <SubtitleText text={cue} style={choices.subtitleStyle} />
+          <SubtitleText text={shownCue} style={choices.subtitleStyle} />
         </Animated.View>
       ) : null}
 
@@ -821,12 +931,15 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
             {live
               ? <LiveBottom name={request.title} logo={request.imageURL} now={now} behind={livePaused || behind > 5 ? behind : undefined} paused={livePaused} programmes={programmes} {...tools} />
               : aired ? <ArchiveBottom name={aired.name} logo={aired.logoURL} programme={aired.programme} programmes={airedGuide} position={time.position} onSeek={seek} onScrub={setScrubbing} {...tools} />
-              : <VodBottom title={request.title} logo={logo} subtitle={subtitle} position={time.position} duration={time.duration} onSeek={seek} onScrub={setScrubbing} {...tools} />}
+              : <VodBottom title={request.title} subtitle={subtitle} position={time.position} duration={time.duration} marks={marks} onSeek={seek} onScrub={setScrubbing} {...tools} />}
           </>
         )}
       </Animated.View>
 
-      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 + lifted : 14)} />
+      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 : 14)} />
+
+      <NextCard next={card} left={time.duration - time.position} total={time.duration - nextFrom} auto={choices.autoNext} right={insets.right + 24} bottom={Math.max(insets.bottom, 14) + 10} width={Math.min(356, width - insets.left - insets.right - 48)}
+        onPlay={() => { if (following) pickEpisode(following).catch(() => {}); }} onDismiss={() => setNoCard(request.itemID)} />
 
       {showLoader && !live ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={42} /></View> : null}
       {status === 'error' ? (

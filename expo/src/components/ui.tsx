@@ -14,8 +14,8 @@ import { usePoster, usePosterTitle } from '@/lib/posters';
 import { useScore } from '@/lib/scores';
 import { usePrefs } from '@/lib/prefs';
 import { avatarSource } from '@/lib/avatars';
-import { type Profile, profileColor, useMarks, useSettings } from '@/state/AppState';
-import { Bouncy, Dot, FadeIn, Pop, PopIn } from './motion';
+import { type Profile, profileColor, useSettings, useWatched } from '@/state/AppState';
+import { Bouncy, Dot, FadeIn, PopIn } from './motion';
 import { useHoldMenu } from './HoldMenu';
 import { PosterMenu } from './PosterMenu';
 import { Theme } from './theme';
@@ -220,8 +220,8 @@ export function openDetail(item: PosterItem | { subject: PosterItem['subject'] }
   router.push({ pathname: '/detail', params: { key: stash(item.subject), ...fullParam() } });
 }
 
-export function openList(title: string, items: PosterItem[], hideHeart = false, /** Vanuit de balk met mappen: laten overvloeien */ flow = false) {
-  router.push({ pathname: '/list', params: { title, key: stash(items), ...(hideHeart ? { hideHeart: '1' } : {}), ...(flow ? { flow: '1' } : {}), ...fullParam() } });
+export function openList(title: string, items: PosterItem[], /** Vanuit de balk met mappen: laten overvloeien */ flow = false) {
+  router.push({ pathname: '/list', params: { title, key: stash(items), ...(flow ? { flow: '1' } : {}), ...fullParam() } });
 }
 
 /** Geen poster, niet bij de metadata en niet in de playlist: popcorn op glas met de titel en het jaar. */
@@ -242,6 +242,13 @@ function NoPoster({ item, width }: { item: PosterItem; width: number }) {
 }
 
 const SCORE_NAMES = { none: '', imdb: 'IMDb', tmdb: 'TMDB', rt: 'RT' };
+/** Vinkje rechtsboven: op een aflevering en op de poster van een film of serie die je helemaal hebt gezien. */
+export const SeenBadge = ({ inset = 8 }: { inset?: number }) => (
+  <View style={{ position: 'absolute', right: inset, top: inset, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+    <Ionicons name="checkmark" size={16} color="#fff" />
+  </View>
+);
+
 /** Alleen het uiterlijk van een poster */
 export const PosterFace = ({ image, rank, title }: { image?: string; rank?: number; title?: string }) => (
   <View style={{ width: Theme.posterWidth }}>
@@ -253,14 +260,13 @@ export const PosterFace = ({ image, rank, title }: { image?: string; rank?: numb
   </View>
 );
 
-export const PosterCard = memo(function PosterCard({ item, width = Theme.posterWidth, dimsUnavailable = false, hideHeart = false }: { item: PosterItem; width?: number; dimsUnavailable?: boolean; /** In Favorieten is een hartje overbodig */ hideHeart?: boolean }) {
-  const { favorites, watched } = useMarks();
+export const PosterCard = memo(function PosterCard({ item, width = Theme.posterWidth, dimsUnavailable = false }: { item: PosterItem; width?: number; dimsUnavailable?: boolean; }) {
+  const watched = useWatched();
   const { showPosterTitles } = useSettings();
   /** Playlists verwijzen vaak naar een plaatje dat niet meer bestaat: dan het volgende proberen */
   const [broken, setBroken] = useState<string[]>([]);
   const poster = usePoster(item, broken);
   const displayTitle = usePosterTitle(item, showPosterTitles);
-  const isFavorite = !hideHeart && favorites.has(item.id);
   const { posterScore } = usePrefs();
   const isWatched = watched.has(item.id);
   const frame = useRef<any>(null);
@@ -272,22 +278,14 @@ export const PosterCard = memo(function PosterCard({ item, width = Theme.posterW
         {poster ? (
           <Image source={poster} onError={() => setBroken((b) => (b.includes(poster) ? b : [...b, poster]))} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} recyclingKey={item.id} />
         ) : poster === undefined ? null : <NoPoster item={item} width={width} />}
-        <View style={{ position: 'absolute', top: 6, left: 9, gap: 2, alignItems: 'flex-start' }}>
-          {/* Hartje onder het trending-nummer */}
-          {item.rank ? <Text style={styles.rank}>{item.rank}</Text> : null}
-          <Pop on={isFavorite}>{isFavorite ? <Ionicons name="heart" size={18} color="#fff" style={styles.shadow} /> : null}</Pop>
-        </View>
+        {item.rank ? <Text style={[styles.rank, { position: 'absolute', top: 6, left: 9 }]}>{item.rank}</Text> : null}
         {score ? (
-          <View style={{ position: 'absolute', right: 6, top: 6, height: 20, borderRadius: 10, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(0,0,0,0.6)' }}>
+          <View style={{ position: 'absolute', left: 6, bottom: 6, height: 20, borderRadius: 10, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(0,0,0,0.6)' }}>
             <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 9.5, fontWeight: '800' }}>{SCORE_NAMES[posterScore]}</Text>
             <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>{score}</Text>
           </View>
         ) : null}
-        {isWatched ? (
-          <View style={{ position: 'absolute', right: 6, bottom: 6, width: 18, height: 18, borderRadius: 9, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="checkmark" size={11} color="#fff" />
-          </View>
-        ) : null}
+        {isWatched ? <SeenBadge inset={6} /> : null}
     </>
   );
   // Ingedrukt houden tilt de poster met zijn titel op
@@ -307,15 +305,15 @@ export const PosterCard = memo(function PosterCard({ item, width = Theme.posterW
   );
 });
 
-interface RowProps { title: string; /** Omdat je keek: poster van die titel in de kop */ lead?: string; items: PosterItem[]; onSeeAll?: () => void; dimsUnavailable?: boolean; hideHeart?: boolean; /** De pagina laat de rij zelf al binnenkomen */ still?: boolean }
+interface RowProps { title: string; /** Omdat je keek: poster van die titel in de kop */ lead?: string; items: PosterItem[]; onSeeAll?: () => void; dimsUnavailable?: boolean; /** De pagina laat de rij zelf al binnenkomen */ still?: boolean }
 const ROW_GAP = 12;
 const ROW_STEP = Theme.posterWidth + ROW_GAP;
 const rowLayout = (_: unknown, index: number) => ({ length: ROW_STEP, offset: Theme.pad + ROW_STEP * index, index });
 const rowStyle = { paddingHorizontal: Theme.pad, gap: ROW_GAP };
 const posterID = (i: PosterItem) => i.id;
 /** Rij posters. Alleen wat (bijna) in beeld is wordt opgebouwd, en alleen opnieuw als de titels zelf veranderen. */
-export const PosterRow = memo(function PosterRow({ title, lead, items, onSeeAll, dimsUnavailable, hideHeart, still }: RowProps) {
-  const renderItem = useCallback(({ item }: { item: PosterItem }) => <PosterCard item={item} dimsUnavailable={dimsUnavailable} hideHeart={hideHeart} />, [dimsUnavailable, hideHeart]);
+export const PosterRow = memo(function PosterRow({ title, lead, items, onSeeAll, dimsUnavailable, still }: RowProps) {
+  const renderItem = useCallback(({ item }: { item: PosterItem }) => <PosterCard item={item} dimsUnavailable={dimsUnavailable} />, [dimsUnavailable]);
   if (!items.length) return null;
   const Frame = still ? View : FadeIn;
   return (
@@ -326,7 +324,7 @@ export const PosterRow = memo(function PosterRow({ title, lead, items, onSeeAll,
     </Frame>
   );
   // De knop "alles" hoort bij de titels: verandert alleen die functie, dan hoeft de rij niet opnieuw
-}, (a, b) => a.title === b.title && a.lead === b.lead && a.items === b.items && a.dimsUnavailable === b.dimsUnavailable && a.hideHeart === b.hideHeart && a.still === b.still && !a.onSeeAll === !b.onSeeAll);
+}, (a, b) => a.title === b.title && a.lead === b.lead && a.items === b.items && a.dimsUnavailable === b.dimsUnavailable && a.still === b.still && !a.onSeeAll === !b.onSeeAll);
 
 // MARK: Categorieën
 
@@ -363,7 +361,6 @@ const styles = StyleSheet.create({
   chipLabel: { fontSize: 13, fontWeight: '900' },
   chipValue: { color: '#fff', fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
   rank: { color: '#fff', fontSize: 30, fontWeight: '900', textShadowColor: 'rgba(0,0,0,0.65)', textShadowRadius: 6 },
-  shadow: { textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 },
 });
 
 /** Paginakop zonder balk: titel in het midden en een glazen terugknop, scrolt mee met de pagina. */

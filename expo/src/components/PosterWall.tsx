@@ -9,6 +9,8 @@ import { reduceMotion } from './motion';
 const GAP = 11;
 const TILT = '-14deg';
 const SECONDS = [46, 60, 52, 66]; // elke kolom een eigen tempo
+/** Zo lang (ms) doet de wand erover om op gang te komen */
+const START = 2500;
 const EMPTY = ['#2b332a', '#26302f', '#33302a', '#2a2d36', '#322a2d'];
 
 /**
@@ -42,15 +44,17 @@ async function fetchPosters() {
 
 /**
  * Schuine wand met posters van populaire films en series, die langzaam naar beneden schuift.
- * frozen: even stil, als één plaatje. Dan hoeft het toestel niet elk beeldje alle posters opnieuw te tekenen terwijl er iets anders beweegt.
+ * frozen: stil, als één plaatje. Dan hoeft het toestel niet elk beeldje alle posters opnieuw te tekenen terwijl er iets anders beweegt.
  */
 export function PosterWall({ frozen = false }: { frozen?: boolean }) {
   const { width, height } = useWindowDimensions();
   const [posters, setPosters] = useState<string[]>(known);
+  // Bewaarde posters staan er meteen; alleen als ze nog van internet moeten komen, verschijnen ze zacht
+  const [stored, setStored] = useState(known.length > 0);
   useEffect(() => {
     let alive = true;
     const use = () => { if (alive && known.length) setPosters(known); };
-    saved.then(() => { use(); fresh ??= fetchPosters(); return fresh; }).then(use);
+    saved.then(() => { if (alive && known.length) setStored(true); use(); fresh ??= fetchPosters(); return fresh; }).then(use);
     return () => { alive = false; };
   }, []);
 
@@ -62,7 +66,7 @@ export function PosterWall({ frozen = false }: { frozen?: boolean }) {
     <View pointerEvents="none" shouldRasterizeIOS={frozen} renderToHardwareTextureAndroid={frozen} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={{ position: 'absolute', flexDirection: 'row', gap: GAP, left: (width - columns * (w + GAP)) / 2, top: -height * 0.24, transform: [{ rotate: TILT }] }}>
         {Array.from({ length: columns }, (_, c) => (
-          <Column key={c} frozen={frozen} seconds={SECONDS[c % SECONDS.length]} span={rows * (h + GAP)}
+          <Column key={c} soft={!stored} frozen={frozen} seconds={SECONDS[c % SECONDS.length]} span={rows * (h + GAP)}
             // Elke kolom andere titels; de reeks staat er twee keer, zodat hij zonder sprong doorloopt
             items={Array.from({ length: rows }, (_, r) => ({ url: posters.length ? posters[(c * rows + r) % posters.length] : undefined, color: EMPTY[(c * 3 + r) % EMPTY.length] }))} w={w} h={h} />
         ))}
@@ -71,7 +75,7 @@ export function PosterWall({ frozen = false }: { frozen?: boolean }) {
   );
 }
 
-function Column({ items, seconds, span, w, h, frozen }: { frozen: boolean; items: { url?: string; color: string }[]; seconds: number; span: number; w: number; h: number }) {
+function Column({ items, seconds, span, w, h, frozen, soft }: { frozen: boolean; soft: boolean; items: { url?: string; color: string }[]; seconds: number; span: number; w: number; h: number }) {
   const v = useRef(new Animated.Value(0)).current;
   const at = useRef(0);
   useEffect(() => {
@@ -80,14 +84,17 @@ function Column({ items, seconds, span, w, h, frozen }: { frozen: boolean; items
     // Verder vanaf waar hij stond; aan het eind weer vooraan, want de reeks staat er twee keer
     const run = (from: number) => Animated.timing(v, { toValue: 1, duration: seconds * 1000 * (1 - from), easing: Easing.linear, useNativeDriver: true })
       .start(({ finished }) => { if (!finished || !alive) return; v.setValue(0); at.current = 0; run(0); });
-    run(at.current);
+    // Rustig op gang komen: na deze aanloop gaat hij precies even hard als daarna
+    const lead = at.current + START / (2 * seconds * 1000);
+    if (lead >= 1) run(at.current);
+    else Animated.timing(v, { toValue: lead, duration: START, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(({ finished }) => { if (finished && alive) run(lead); });
     return () => { alive = false; v.stopAnimation((x) => { at.current = x % 1; }); };
   }, [v, seconds, frozen]);
   return (
     <Animated.View style={{ gap: GAP, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-span, 0] }) }] }}>
       {[...items, ...items].map((p, i) => (
         <View key={i} style={{ width: w, height: h, borderRadius: 14, overflow: 'hidden', backgroundColor: p.color }}>
-          {p.url ? <Image source={p.url} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} cachePolicy="memory-disk" /> : null}
+          {p.url ? <Image source={p.url} style={StyleSheet.absoluteFill} contentFit="cover" transition={soft ? 300 : 0} cachePolicy="memory-disk" /> : null}
         </View>
       ))}
     </Animated.View>

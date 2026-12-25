@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, startTransition, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Blank, Breathe } from '@/components/Breathe';
@@ -13,7 +13,7 @@ import { type InfoHandle, InfoWindow } from '@/components/SourceInfo';
 import { Theme } from '@/components/theme';
 import { ButtonGlass, type MenuAnchor } from '@/components/ui';
 import { probeFile } from '@/lib/probe';
-import { formatSize, getSourcePrefs, rememberSource, type SourceOption, type SourceRequest, sortSources, soundLabels, techFromName, useSourcePrefs } from '@/lib/sources';
+import { distinct, formatSize, rememberSource, type SourceOption, type SourceRequest, sortSources, soundLabels, techFromName, useSourcePrefs } from '@/lib/sources';
 import type { StreamTech } from '@/lib/types';
 import { unstash } from '@/lib/utils';
 
@@ -41,6 +41,11 @@ export default function SourcePickerScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
+  const [options, setOptions] = useState(req?.options ?? []);
+  const optionsNow = useRef(options);
+  /** Er wordt nog gezocht op een server; wat gevonden wordt, komt er vanzelf bij */
+  const [searching, setSearching] = useState(!!req?.later);
+
   // Eerst wat de server weet, daarna de rest (talen, ondertitels) uit het begin van het bestand zelf. Eén voor één,
   // en stoppen zodra je kiest: de meeste aanbieders staan maar één verbinding tegelijk toe.
   const probing = useRef<AbortController>(undefined);
@@ -51,16 +56,29 @@ export default function SourcePickerScreen() {
     const settled = new Promise((done) => setTimeout(done, 450));
     // Als overgang: een tik gaat altijd voor het bijwerken van gegevens
     const add = (id: string, t?: StreamTech) => { if (t && !control.signal.aborted) startTransition(() => setTech((prev) => ({ ...prev, [id]: { ...prev[id], ...clean(t) } }))); };
-    (async () => {
-      const list = req?.options ?? [];
-      const [first] = await Promise.all([Promise.all(list.map(async (o) => [o.id, clean(o.tech ?? await o.loadTech?.().catch(() => undefined))] as const)), settled]);
+    const known = new Map<string, StreamTech>();
+    const seen = new Set<string>();
+    const looked = new Set<string>();
+    /** Wat de server al vertelde meteen tonen */
+    const welcome = async (list: SourceOption[]) => {
+      const fresh = list.filter((o) => !seen.has(o.id));
+      fresh.forEach((o) => seen.add(o.id));
+      const [first] = await Promise.all([Promise.all(fresh.map(async (o) => [o.id, clean(o.tech ?? await o.loadTech?.().catch(() => undefined))] as const)), settled]);
       if (control.signal.aborted) return;
-      setTech(Object.fromEntries(first));
-      setChecked(Object.fromEntries(list.filter((o) => o.known).map((o) => [o.id, true as const])));
-      // De bron die bovenaan staat eerst, want daar kijk je als eerste naar
-      const known = new Map<string, StreamTech>(first);
-      for (const o of sortSources(list.map((x) => ({ ...x, tech: known.get(x.id) })), getSourcePrefs().sort)) {
-        if (control.signal.aborted) return;
+      first.forEach(([id, t]) => known.set(id, t));
+      setTech((prev) => ({ ...Object.fromEntries(first), ...prev }));
+      setChecked((c) => ({ ...c, ...Object.fromEntries(fresh.filter((o) => o.known).map((o) => [o.id, true as const])) }));
+      probe();
+    };
+    let running = false;
+    const probe = async () => {
+      if (running) return;
+      running = true;
+      while (!control.signal.aborted) {
+        // De bron die bovenaan staat eerst, want daar kijk je als eerste naar
+        const o = sortSources(optionsNow.current.filter((x) => known.has(x.id) && !looked.has(x.id)).map((x) => ({ ...x, tech: known.get(x.id) })))[0];
+        if (!o) break;
+        looked.add(o.id);
         if (o.url) {
           // Een trage server mag de rest niet ophouden: na een poos tonen we wat er wel bekend is
           const one = new AbortController();
@@ -73,15 +91,21 @@ export default function SourcePickerScreen() {
         }
         if (!control.signal.aborted) startTransition(() => setChecked((c) => ({ ...c, [o.id]: true })));
       }
-    })();
+      running = false;
+    };
+    const show = (list: SourceOption[]) => { optionsNow.current = list; setOptions(list); welcome(list); };
+    welcome(optionsNow.current);
+    req?.later?.((from, list) => {
+      if (!control.signal.aborted) show(distinct([...optionsNow.current.filter((o) => o.from !== from), ...list.map((o) => ({ ...o, from }))]));
+    }).catch(() => {}).finally(() => { if (!control.signal.aborted) setSearching(false); });
     return () => control.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
   // Blijkt later dat een andere bron voor moet, dan schuift die naar boven. De volgorde komt uit Instellingen → Speler
   const sorted = useMemo(
-    () => sortSources((req?.options ?? []).map((o) => ({ ...o, tech: { ...clean(o.tech), ...tech[o.id] } })), prefs.sort),
-    [req, tech, prefs.sort],
+    () => sortSources(options.map((o) => ({ ...o, tech: { ...clean(o.tech), ...tech[o.id] } })), prefs),
+    [options, tech, prefs],
   );
   const [best, ...others] = sorted;
 
@@ -93,7 +117,7 @@ export default function SourcePickerScreen() {
     rememberSource(req.key, o.id);
     router.back();
     // Pas openen als dit venster helemaal weg is
-    setTimeout(() => o.play(), 500);
+    setTimeout(() => o.play(), 430);
   };
   const show = (id: string) => (anchor: MenuAnchor) => root.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
     info.current?.open({ id, anchor: { ...anchor, x: anchor.x - x, y: anchor.y - y }, page: { width: w, height: h } });
@@ -149,9 +173,12 @@ export default function SourcePickerScreen() {
             </Bouncy>
             <InfoButton size={54} onPress={show(best.id)} />
           </View>
-          {others.length ? (
+          {others.length || searching ? (
             <View style={{ marginTop: 28 }}>
-              <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700', marginBottom: 10 }}>Andere bronnen</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 10 }}>
+                <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>Andere bronnen</Text>
+                {searching ? <ActivityIndicator size="small" color="rgba(255,255,255,0.7)" accessibilityLabel="Er wordt nog gezocht naar bronnen" /> : null}
+              </View>
               {others.map((o, i) => <SourceRow key={o.id} option={o} turn={i} busy={!checked[o.id]} onInfo={show(o.id)} onPress={() => choose(o)} />)}
             </View>
           ) : null}

@@ -26,6 +26,107 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.98.0', date: '2026-12-25', title: "Faster everywhere",
+    intro: "The app reacts sooner when you tap something, sources open right away, and the page of a film or series shows the best trailers.",
+    improved: [
+      { title: "Taps respond right away", text: "With a large playlist the app could be busy for a moment while loading or refreshing, and a tap in that moment only came through later. That work is now done in small pieces, so your tap always goes first." },
+      { title: "Quicker start", text: "The app opens faster with content from last time. If a playlist turns out to be unchanged after refreshing, nothing is rebuilt anymore." },
+      { title: "Choose source opens immediately", text: "When you tap Play, the sources that are already known appear at once. If your media server is still looking for more, you see a small spinner next to Other sources and new ones are added by themselves. Before, you had to wait until every server had answered." },
+      { title: "Films and series start sooner in the Watchtivo app", text: "The Watchtivo app from FlareStore now starts playing as soon as the first bit has arrived and builds up its reserve while you watch. If the picture does stall, it saves up a little more each time. This applies when the network buffer in the player is set to automatic." },
+      { title: "Trailers instead of videos", text: "On the page of a film or series, Videos is now called Trailers. You see two at most, official ones first, and an official trailer says so underneath. Clips and behind the scenes videos are no longer shown." },
+      { title: "Search opens faster", text: "The search page now shows the top part first and fills in the rest a moment later." },
+    ],
+  },
+  {
+    version: '1.97.0', date: '2026-12-25', title: "See at a glance what you have watched",
+    intro: "Films and series you have finished now carry the same check mark on their poster as watched episodes, and the player shows the plain title again.",
+    improved: [
+      { title: "Check mark in the top right corner", text: "The mark on a poster used to be tiny and sat at the bottom. It is now the same check mark as on an episode, in the top right corner." },
+      { title: "No more heart on posters", text: "Films and series you added to your favourites no longer show a heart on their poster. You find them in your favourites, and the heart on the page of a title still tells you whether it is one of them." },
+      { title: "Scores in the bottom left corner", text: "If you show scores on posters, they are now at the bottom left instead of the top right. That leaves the top right corner free for the check mark. You turn scores on in Settings, Display." },
+      { title: "A series gets its check mark by itself", text: "Once every episode is watched, the series is marked too. This also works when you marked the last episodes by hand, or when they come from Trakt, Simkl, MDBList or your media server. Mark one episode as not watched and the mark on the series disappears again." },
+      { title: "The title in plain letters in the player", text: "Films and series show their name at the bottom of the player again, instead of a logo. With a series, the season and episode are above it. The pause screen still shows the logo." },
+    ],
+  },
+  {
+    version: '1.96.3', date: '2026-12-25', title: "Tracking and About are back",
+    intro: "Two names in Settings are short and familiar again.",
+    improved: [
+      { title: "Watch progress is called Tracking again", text: "Below it you now read what it is for: your watch history and progress. This is still the place to connect Trakt, Simkl or MDBList." },
+      { title: "App information is called About again", text: "You find it at the bottom of Settings, with the version, updates and what is new." },
+    ],
+  },
+  {
+    version: '1.96.2', date: '2026-12-25', title: "Sources, short and simple",
+    intro: "The place where you add and manage your playlists and media servers has a shorter name.",
+    improved: [
+      { title: "Connected sources is now Sources", text: "You find it at the top of Settings. Everything in it works the same, and your playlists and media servers are still there." },
+      { title: "Versions in the video player settings", text: "In Settings, Video player, the part where you choose which version of a film or episode starts was also called Sources. It is now called Versions, so you do not mix up the two." },
+      { title: "Downloaded is called Downloads again", text: "The page with films and episodes you saved on your iPhone has its old, familiar name back." },
+    ],
+  },
+  {
+    version: '1.96.1', date: '2026-12-25', title: "A readable folder panel and clearer names in Settings",
+    intro: "The folder panel is easy to read above any film, and every part of Settings now has a name that tells you what you find there. All your choices stay as they were.",
+    improved: [
+      { title: "New names for your library", text: "Connections is now Connected sources, Content is Synchronise, Downloads is Downloaded and Storage is Manage storage." },
+      { title: "New names for watching", text: "Player is now Video player and Tracking is Watch progress, the place to connect Trakt, Simkl or MDBList. Subtitles is still there, right in between." },
+      { title: "New names for your app", text: "Appearance is now Display, Notifications is Reminders, and About is App information. Each page carries the same name at the top, so you always know where you are." },
+    ],
+    fixed: [
+      { title: "The folder panel was hard to read", text: "Above a light film picture the white names almost disappeared, and the panel had a hard edge next to the page. It is now dark glass that slides over the page, with rounded corners, while the page behind it stays in place and dims a little. The buttons in the top right corner move aside as long as the panel is open." },
+    ],
+  },
+  {
+    version: '1.96.0', date: '2026-12-25', title: 'Find folders faster and sort versions your way',
+    intro: 'The folder panel has a search field and large tiles, and you now decide exactly which version of a film or episode comes first.',
+    added: [
+      { title: "Search your folders", text: "Search your folders: open the folders in Films, Series or Live and type part of a name in the field at the top. Only matching folders stay in the list, handy when a playlist has hundreds of them." },
+      { title: "A page for sorting versions", text: "Sorting versions has its own page: Settings, Player, Sort versions. Choose Best picture, Best sound, Quick start (smallest file first), Balanced (1080p, up to 8 GB) or My language." },
+      { title: "Or decide everything yourself", text: "Prefer to decide yourself? Choose Custom on that page. Tick what matters to you (audio language, picture, HDR, sound, subtitles, file size) and drag the most important one to the top. With nothing ticked, versions stay in the order your playlist or media server gives them." },
+    ],
+    improved: [
+      { title: "A new folder panel", text: "New folder panel in Films, Series and Live: the fixed parts, such as All films, Continue watching, Trending and Favourites, are now tiles at the top. Below them you see each playlist by name, with the number of titles or channels next to every folder and a clear highlight on the open one." },
+      { title: "Your earlier choice is kept", text: "Your earlier sorting choice is kept: Quality is now called Best picture, and Server order and File size are found under Custom." },
+      { title: "Profiles is out of Settings", text: "Profiles is no longer listed in Settings. Tap your profile picture in the top right corner and choose Manage profiles; everything is still there. If you have profiles turned off, a tap on that picture opens the page straight away, so you can turn them on." },
+    ],
+    fixed: [
+      { title: "The logo moves up only once", text: "When opening the app the logo could slide up, jump back to the middle and slide up again. This happened if the app opens on a different page than Start. It now moves up once, straight to the profiles." },
+    ],
+  },
+  {
+    version: '1.95.1', date: '2026-12-25', title: "Fewer choices for refreshing",
+    intro: "Your playlist no longer gets out of date without you noticing.",
+    improved: [
+      { title: "Every 24 and 36 hours are gone", text: "When you open an account under Settings, Connections, you choose how often your playlist and TV guide are refreshed. Every 24 hours and every 36 hours are no longer in that list. If you had chosen one of them, it is now every 12 hours." },
+    ],
+  },
+  {
+    version: '1.95.0', date: '2026-12-25', title: "More in the player, and always the latest links",
+    intro: "The player shows what comes next and where the chapters are, it is ready to find subtitles online, and choosing a source always gives you fresh links.",
+    added: [
+      { title: "A card for the next episode", text: "At the end of an episode a card slides in with the picture and title of the next one. The white button fills up until the next episode starts. Tap Afspelen to start right away, or Aftiteling to put the card away and watch the credits. If the controls are on screen you see the small button instead." },
+      { title: "Chapters on the timeline", text: "If a film or episode has chapters, you see small marks in the timeline. Drag along the bar and the name of the chapter appears above it, with a small tap at every new chapter. If an episode has no chapters, the recap, intro and credits are marked when they are known." },
+      { title: "Find subtitles online", text: "The subtitle menu in the player gets the option Online zoeken: subtitles from OpenSubtitles in your own language first, with the ones that fit your file best at the top. If a subtitle runs ahead or behind, you can shift it with Gelijkzetten. Watchtivo remembers your choice for that film or episode. The option appears as soon as OpenSubtitles has been connected to the app." },
+    ],
+    improved: [
+      { title: "Always the latest links", text: "If you choose your source yourself, Watchtivo now has your Jellyfin server search again every time you tap play. Some servers remember their list of links for hours, so new links did not show up. Searching again can take a little longer. If you continue watching with the source you used before, it still starts right away." },
+      { title: "All versions while watching", text: "Other sources behind the three dots in the player now also shows all versions of your Jellyfin server, with picture quality and size, and looks for new links as well." },
+      { title: "TVDB", text: "TheTVDB is now simply called TVDB everywhere in the app." },
+      { title: "Tracking", text: "Kijkstatus in Settings is now called Tracking. You still find MDBList, Trakt and Simkl there." },
+    ],
+  },
+  {
+    version: '1.94.2', date: '2026-12-25', title: "A calmer opening",
+    intro: "The logo now moves up before anything else happens.",
+    improved: [
+      { title: "The logo moves up sooner", text: "The opening no longer waits until the whole app is ready. The logo slides up right away and Wie kijkt er? appears sooner; your films and series are prepared behind it afterwards." },
+    ],
+    fixed: [
+      { title: "The logo did not move smoothly", text: "While the logo slid up, your iPhone also had to draw the complete page behind it, and the posters in the background stopped at that very moment. Now only the logo and the profiles move. The posters stand still at first and start moving gently once everything is ready." },
+    ],
+  },
+  {
     version: '1.94.1', date: '2026-12-25', title: "Small fixes",
     intro: "We went through the whole app again, also with a failing connection, and fixed what we found.",
     fixed: [

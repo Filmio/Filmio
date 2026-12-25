@@ -5,28 +5,27 @@ export default function SettingsTab() {
   return (
     <TabEnter tab="settings">
     <SettingsScreen title="Instellingen" enter>
-      <SettingsCard title="Media">
-        <SettingsRow icon={{ ion: 'link-outline' }} label="Verbindingen" subtitle="Playlists toevoegen en beheren" onPress={() => openSettingsPage('verbindingen')} />
-        <SettingsRow icon={{ ion: 'sync-outline' }} label="Inhoud" subtitle="Vernieuwen, tv-gids en sorteren" onPress={() => openSettingsPage('inhoud')} />
-        <SettingsRow icon={{ ion: 'arrow-down-circle-outline' }} label="Downloads" subtitle="Titels offline bekijken" onPress={() => openSettingsPage('downloads')} />
-        <SettingsRow icon={{ mci: 'harddisk' }} label="Opslag" subtitle="Cache en gebruikte ruimte" onPress={() => openSettingsPage('opslag')} last />
+      <SettingsCard title="Bibliotheek">
+        <SettingsRow icon={{ ion: 'link-outline' }} label="Bronnen" subtitle="Playlists en mediaservers" onPress={() => openSettingsPage('verbindingen')} />
+        <SettingsRow icon={{ ion: 'sync-outline' }} label="Synchroniseren" subtitle="Titels, zenders en tv-gids" onPress={() => openSettingsPage('inhoud')} />
+        <SettingsRow icon={{ ion: 'arrow-down-circle-outline' }} label="Downloads" subtitle="Films en afleveringen op je iPhone" onPress={() => openSettingsPage('downloads')} />
+        <SettingsRow icon={{ mci: 'harddisk' }} label="Opslagbeheer" subtitle="Cache en gebruikte ruimte" onPress={() => openSettingsPage('opslag')} last />
       </SettingsCard>
 
-      <SettingsCard title="Afspeelopties">
-        <SettingsRow icon={{ ion: 'tv-outline' }} label="Speler" subtitle="Talen, bronnen, spoelen en intro's" onPress={() => openSettingsPage('speler')} />
-        <SettingsRow icon={{ ion: 'chatbox-ellipses-outline' }} label="Ondertitels" subtitle="Lettertype, kleur en positie" onPress={() => openSettingsPage('ondertitels')} />
-        <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Kijkstatus" subtitle="Bekeken en voortgang" onPress={() => openSettingsPage('kijkstatus')} last />
+      <SettingsCard title="Afspelen">
+        <SettingsRow icon={{ ion: 'tv-outline' }} label="Videospeler" subtitle="Talen, versies en intro's" onPress={() => openSettingsPage('speler')} />
+        <SettingsRow icon={{ ion: 'chatbox-ellipses-outline' }} label="Ondertiteling" subtitle="Lettertype, kleur en positie" onPress={() => openSettingsPage('ondertitels')} />
+        <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Tracking" subtitle="Kijkgeschiedenis en voortgang" onPress={() => openSettingsPage('kijkstatus')} last />
       </SettingsCard>
 
-      <SettingsCard title="Personalisatie">
-        <SettingsRow icon={{ ion: 'people' }} label="Profielen" subtitle="Wie kijkt er?" onPress={() => openSettingsPage('profielen')} />
-        <SettingsRow icon={{ ion: 'color-wand-outline' }} label="Uiterlijk" subtitle="Thema, tabbalk en posters" onPress={() => openSettingsPage('uiterlijk')} />
-        <SettingsRow icon={{ ion: 'notifications-outline' }} label="Meldingen" subtitle="Herinneringen en nieuwe afleveringen" onPress={() => openSettingsPage('meldingen')} last />
+      <SettingsCard title="Persoonlijk">
+        <SettingsRow icon={{ ion: 'color-wand-outline' }} label="Weergave" subtitle="Thema, tabbalk en posters" onPress={() => openSettingsPage('uiterlijk')} />
+        <SettingsRow icon={{ ion: 'notifications-outline' }} label="Herinneringen" subtitle="Programma's en nieuwe afleveringen" onPress={() => openSettingsPage('meldingen')} last />
       </SettingsCard>
 
       <SettingsCard>
-        <SettingsRow icon={{ mci: 'crown' }} label="Watchtivo Premium" subtitle="Extra functies" onPress={() => openSettingsPage('premium')} />
-        <SettingsRow icon={{ ion: 'information-circle-outline' }} label="Over" subtitle="Versie en informatie" onPress={() => openSettingsPage('over')} last />
+        <SettingsRow icon={{ mci: 'crown' }} label="Premium" subtitle="Extra functies" onPress={() => openSettingsPage('premium')} />
+        <SettingsRow icon={{ ion: 'information-circle-outline' }} label="Over" subtitle="Versie en updates" onPress={() => openSettingsPage('over')} last />
       </SettingsCard>
     </SettingsScreen>
     </TabEnter>

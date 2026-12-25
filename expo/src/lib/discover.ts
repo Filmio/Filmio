@@ -1,5 +1,6 @@
 import { genresLoaded, hasGenre, matches } from './genres';
 import { getPrefs } from './prefs';
+import { inSlices, mapped } from './slices';
 import { sortPosters, type TitleSort } from './sortTitles';
 import * as TMDB from './tmdb';
 import type { Movie, PosterItem, Series, TMDBItem } from './types';
@@ -198,9 +199,9 @@ export async function buildRow(kind: 'movie' | 'series', key: string, filter: Re
   if (cached) return cached;
   const found = toPosters(await rowCandidates(kind, filter, sort), m);
   const names = new Map(m.categories.map((c) => [c.id, c.raw ?? c.name]));
-  const own = kind === 'movie'
-    ? m.movies.filter((x) => fits(x, x.categoryID && names.get(x.categoryID))).map((x) => posterFromMovie(x))
-    : m.series.filter((x) => fits(x, x.categoryID && names.get(x.categoryID))).map((x) => posterFromSeries(x));
+  const suits = (x: Movie | Series) => fits(x, x.categoryID && names.get(x.categoryID));
+  // In stukjes: bij een grote playlist duurt dit even, en er staan veel rijen op een pagina
+  const own = (await inSlices(kind === 'movie' ? mapped(m.movies, (x) => (suits(x) ? posterFromMovie(x) : undefined)) : mapped(m.series, (x) => (suits(x) ? posterFromSeries(x) : undefined))))!;
   const items = sortPosters(uniqueBy([...found, ...own], (p) => p.id), sort, m).slice(0, max);
   // Zonder verbinding niet onthouden, dan probeert de volgende keer het opnieuw
   if (found.length) rowCache.set(id, items);
