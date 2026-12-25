@@ -74,6 +74,8 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
     private var gravity = UIView.ContentMode.scaleAspectFit
     private var lastSent = 0.0
     private var lastCue = ""
+    /// Ondertitels die als plaatje in het bestand staan
+    let pictures = SubtitlePictures()
 
     @objc public override init() { super.init() }
 
@@ -125,6 +127,7 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
         let layer = KSPlayerLayer(url: url, isAutoPlay: true, options: ks, delegate: self)
         self.layer = layer
         mount()
+        pictures.cover(container)
     }
 
     /// Het beeld van de speler in het scherm zetten.
@@ -136,6 +139,8 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
             view.topAnchor.constraint(equalTo: container.topAnchor), view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             view.leadingAnchor.constraint(equalTo: container.leadingAnchor), view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
         ])
+        // Komt het beeld later, dan toch onder de ondertitels
+        if pictures.superview === container { container.bringSubviewToFront(pictures) }
     }
 
     // MARK: Meldingen van KSPlayer
@@ -186,7 +191,21 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
 
     public func player(layer _: KSPlayerLayer, bufferedCount _: Int, consumeTime _: TimeInterval) {}
 
+    /// KSPlayer geeft alleen de plek in beeldpunten; het doek is bijna altijd 1920 breed, bij een dvd 720.
+    private func picture(_ part: SubtitlePart, video: CGSize) -> SubtitlePictures.Item? {
+        guard let image = part.image?.cgImage else { return nil }
+        let size = CGSize(width: image.width, height: image.height)
+        let right = part.origin.x + size.width
+        let canvas = video.width <= 1024 && right <= 720 ? CGSize(width: 720, height: video.height > 480 ? 576 : 480)
+            : right <= 1920 ? CGSize(width: 1920, height: 1080) : CGSize(width: 3840, height: 2160)
+        let place = CGRect(x: part.origin.x / canvas.width, y: part.origin.y / canvas.height, width: size.width / canvas.width, height: size.height / canvas.height)
+        return .init(image: image, place: place, canvas: canvas)
+    }
+
     private func sendCue() {
+        let video = layer?.player.naturalSize ?? .zero
+        pictures.video = video
+        pictures.items = subtitles.parts.compactMap { picture($0, video: video) }
         let text = subtitles.parts.compactMap { $0.text?.string }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         guard text != lastCue else { return }
         lastCue = text
@@ -206,7 +225,7 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
         send([
             "type": "tracks",
             "audio": audio.map { ["id": String($0.trackID), "label": label($0), "language": $0.languageCode ?? ""] },
-            "subtitles": subtitles.subtitleInfos.map { info in ["id": info.subtitleID, "label": (info as? any MediaPlayerTrack).map(label) ?? info.name, "language": (info as? any MediaPlayerTrack)?.languageCode ?? ""] },
+            "subtitles": subtitles.subtitleInfos.map { info in ["id": info.subtitleID, "label": (info as? any MediaPlayerTrack).map(label) ?? info.name, "language": (info as? any MediaPlayerTrack)?.languageCode ?? "", "picture": (info as? any MediaPlayerTrack)?.isImageSubtitle == true ? "1" : ""] },
             "audioID": audio.first { $0.isEnabled }.map { String($0.trackID) } ?? "",
             "subtitleID": subtitles.selectedSubtitleInfo?.subtitleID ?? "",
         ])
@@ -228,11 +247,13 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
             sendTracks()
         case "subtitle":
             subtitles.selectedSubtitleInfo = value.length == 0 ? nil : subtitles.subtitleInfos.first { $0.subtitleID == value as String }
+            pictures.items = []
             if value.length == 0 { lastCue = ""; send(["type": "cue", "text": ""]) }
             sendTracks()
         case "aspect":
             gravity = value == "cover" ? .scaleAspectFill : value == "fill" ? .scaleToFill : .scaleAspectFit
             layer.player.contentMode = gravity
+            pictures.gravity = gravity
         default: break
         }
     }
@@ -265,6 +286,7 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
         layer.pause()
         layer.stop()
         layer.player.view?.removeFromSuperview()
+        pictures.removeFromSuperview()
     }
 
     private func send(_ event: [String: Any]) {

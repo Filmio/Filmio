@@ -19,6 +19,12 @@ public final class AetherBridge: NSObject {
     private var loadTask: Task<Void, Never>?
     private var isLive = false
     private var lastCue = ""
+    /// Ondertitels die als plaatje in het bestand staan
+    let pictures = SubtitlePictures()
+    private var shownPictures: [Int] = []
+    /// Gekozen ondertitel. Kiest de app die terwijl een groot bestand nog opent, dan bij het eerste beeld nog eens
+    private var earlySubtitle: Int?
+    private var started = false
     /// Klein venster buiten de app, alleen bij live tv
     private var pip: AVPictureInPictureController?
     private weak var pipLayer: AVPlayerLayer?
@@ -34,6 +40,7 @@ public final class AetherBridge: NSObject {
         surface.frame = container.bounds
         surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         container.addSubview(surface)
+        pictures.cover(container)
         do {
             let engine = try Self.shared ?? AetherEngine()
             Self.shared = engine
@@ -105,6 +112,10 @@ public final class AetherBridge: NSObject {
             guard let self, Self.owner === self else { return }
             switch phase {
             case .playing:
+                if !self.started {
+                    self.started = true
+                    if let track = self.earlySubtitle { self.engine?.selectSubtitleTrack(index: track) }
+                }
                 if self.pip == nil || self.engine?.softwarePiPSource == nil { self.preparePip(software: self.engine?.softwarePiPSource) }
                 self.send(["type": "status", "status": "ready"])
                 self.send(["type": "playing", "playing": true])
@@ -177,12 +188,17 @@ public final class AetherBridge: NSObject {
         return name.isEmpty ? "Spoor \(track.id)" : name
     }
 
+    /// Blu-ray (pgs), dvd en dvb bewaren ondertitels als plaatje
+    private func isPicture(_ track: TrackInfo) -> Bool {
+        ["pgs", "dvd_sub", "dvb_sub", "xsub"].contains { track.codec.lowercased().contains($0) }
+    }
+
     private func sendTracks() {
         guard Self.owner === self, let engine else { return }
         send([
             "type": "tracks",
             "audio": engine.audioTracks.map { ["id": String($0.id), "label": label($0), "language": $0.language ?? ""] },
-            "subtitles": engine.subtitleTracks.map { ["id": String($0.id), "label": label($0), "language": $0.language ?? ""] },
+            "subtitles": engine.subtitleTracks.map { ["id": String($0.id), "label": label($0), "language": $0.language ?? "", "picture": isPicture($0) ? "1" : ""] },
             "audioID": engine.activeAudioTrackIndex.map(String.init) ?? "",
             "subtitleID": engine.isSubtitleActive ? engine.activeSubtitleTrackIndex.map(String.init) ?? "" : "",
         ])
@@ -191,14 +207,23 @@ public final class AetherBridge: NSObject {
     private func updateCue(at time: Double) {
         guard Self.owner === self, let engine else { return }
         var lines: [String] = []
+        var ids: [Int] = []
+        var images: [SubtitlePictures.Item] = []
         if engine.isSubtitleActive {
             for cue in engine.subtitleCues where cue.startTime <= time && cue.endTime > time {
                 switch cue.body {
                 case .text(let text): lines.append(text)
                 case .richText(let runs): lines.append(runs.map(\.text).joined())
-                default: break
+                case .image(let image):
+                    ids.append(cue.id)
+                    images.append(.init(image: image.cgImage, place: image.position, canvas: image.canvasSize))
                 }
             }
+        }
+        if ids != shownPictures {
+            shownPictures = ids
+            pictures.video = CGSize(width: Double(engine.sourceVideoWidth), height: Double(engine.sourceVideoHeight))
+            pictures.items = images
         }
         let text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         guard text != lastCue else { return }
@@ -216,8 +241,15 @@ public final class AetherBridge: NSObject {
         case "rate": engine.setRate(value.floatValue)
         case "volume": engine.volume = value.floatValue
         case "audio": if engine.activeAudioTrackIndex != value.integerValue { engine.selectAudioTrack(index: value.integerValue) }
-        case "subtitle": if value.length == 0 { engine.clearSubtitle() } else { engine.selectSubtitleTrack(index: value.integerValue) }
-        case "aspect": engine.videoGravity = value == "cover" ? .resizeAspectFill : value == "fill" ? .resize : .resizeAspect
+        case "subtitle":
+            earlySubtitle = value.length == 0 || started ? nil : value.integerValue
+            // De regel die er nog staat, hoort bij de vorige keuze
+            shownPictures = []
+            pictures.items = []
+            if value.length == 0 { engine.clearSubtitle() } else { engine.selectSubtitleTrack(index: value.integerValue) }
+        case "aspect":
+            engine.videoGravity = value == "cover" ? .resizeAspectFill : value == "fill" ? .resize : .resizeAspect
+            pictures.gravity = value == "cover" ? .scaleAspectFill : value == "fill" ? .scaleToFill : .scaleAspectFit
         default: break
         }
     }
@@ -256,6 +288,7 @@ public final class AetherBridge: NSObject {
         }
         engine = nil
         surface.removeFromSuperview()
+        pictures.removeFromSuperview()
     }
 
     private func send(_ event: [String: Any]) {

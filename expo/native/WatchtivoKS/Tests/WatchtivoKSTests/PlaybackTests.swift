@@ -58,6 +58,26 @@ final class PlaybackTests: XCTestCase {
         bridge.stop()
     }
 
+    /// Ondertitels als plaatje, zoals bij grote 4K-bestanden: om de vier seconden een wit blok onderin
+    func testPlaatjes() async throws {
+        let bridge = start("plaatjes.mkv", live: false)
+        try await wait("sporen") { !((last("tracks")?["subtitles"] as? [[String: String]] ?? []).isEmpty) }
+        let track = (last("tracks")?["subtitles"] as? [[String: String]])?.first
+        XCTAssertEqual(track?["picture"], "1")
+        bridge.command("subtitle", value: (track?["id"] ?? "") as NSString)
+        try await wait("plaatje in beeld") { !bridge.pictures.subviews.isEmpty }
+        bridge.pictures.layoutIfNeeded()
+        let frame = bridge.pictures.subviews[0].frame
+        print("INFO plaatje", frame)
+        // Beeld van 390 bij 219: het blok staat op een derde van links, is een derde breed en staat onderin
+        XCTAssertEqual(frame.minX, 130, accuracy: 3)
+        XCTAssertEqual(frame.width, 130, accuracy: 3)
+        XCTAssertGreaterThan(frame.minY, 170)
+        bridge.command("subtitle", value: "")
+        try await wait("uit") { bridge.pictures.subviews.isEmpty }
+        bridge.stop()
+    }
+
     func testZender() async throws {
         let bridge = start("zender.ts", live: true)
         try await wait("zender loopt") { position > 1.5 }
