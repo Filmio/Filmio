@@ -74,9 +74,9 @@ export function JellyfinSync() {
       for (const x of seen) {
         const to = await place(x);
         const now = to && data.progress[to.id];
-        // Kijk je hem hier op dit moment opnieuw, dan geen vinkje
         // Op de server verder en helemaal uitgekeken: dan hoort de film hier niet meer bij Verder kijken
         if (to && !to.seriesID && now && !now.dismissed && !isFinished(now) && x.at > now.updatedAt) latest.current.user.dismiss(to.id);
+        // Kijk je hem hier op dit moment opnieuw, dan geen vinkje
         if (to && !data.watched.has(to.id) && !(now && !isFinished(now) && now.updatedAt > x.at)) done.push(to.id);
       }
       if (!alive) return;

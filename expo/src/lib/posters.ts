@@ -27,7 +27,7 @@ const loadPromise = AsyncStorage.getItem(STORAGE_KEY)
 function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    // "Geen poster" niet bewaren: het kan ook aan de verbinding hebben gelegen, dus de volgende keer opnieuw proberen
+    // "Geen poster" niet bewaren: misschien heeft TMDB er de volgende keer wel een
     const obj = Object.fromEntries([...memory.entries()].filter(([, v]) => v).slice(-6000));
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(obj)).catch(() => {});
   }, 2000);
@@ -55,16 +55,17 @@ async function lookup(item: PosterItem): Promise<string> {
   if (existing) return existing;
   const kind = subjectKind(item.subject);
   const source = item.subject.movie ?? item.subject.series;
+  let answered = true;
   const task = limited(async () => {
-    const tmdb = await TMDB.resolve(source?.tmdbID, source?.title ?? item.title, source?.year, kind);
+    const tmdb = await TMDB.lookUp(source?.tmdbID, source?.title ?? item.title, source?.year, kind);
     if (tmdb?.title) { titles.set(item.id, tmdb.title); scheduleTitleSave(); }
     return tmdbPoster(tmdb) ?? '';
-  }).catch(() => '');
+  }).catch(() => { answered = false; return ''; });
   pending.set(item.id, task);
   const url = await task;
   pending.delete(item.id);
-  memory.set(item.id, url);
-  scheduleSave();
+  // Geen verbinding: niet onthouden, dan komt de poster zodra het weer lukt
+  if (answered) { memory.set(item.id, url); scheduleSave(); }
   return url;
 }
 
