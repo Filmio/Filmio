@@ -22,7 +22,7 @@ export async function readStorage(): Promise<StorageInfo> {
   if (cache) {
     for (const n of await Files.readDirectoryAsync(cache).catch(() => [] as string[])) {
       const s = await size(cache + encodeURI(n));
-      if (/sdimage|hackemist|expo-?image|imagepicker/i.test(n)) out.images += s;
+      if (/watchtivo-catalogue|sdimage|hackemist|expo-?image|imagepicker/i.test(n)) out.images += s;
       else if (/^(\w+-xmltv|library-)/.test(n)) out.library += s;
       else if (/fscacheddata|cache\.db|webkit|http/i.test(n)) out.web += s;
       else out.other += s;
@@ -49,7 +49,7 @@ export async function clearCache() {
   if (!cache) return;
   for (const n of await Files.readDirectoryAsync(cache).catch(() => [] as string[])) {
     // Alleen onze eigen tijdelijke bestanden en afbeeldingen, niets van andere onderdelen
-    if (/sdimage|hackemist|expo-?image|imagepicker/i.test(n)) await Files.deleteAsync(cache + encodeURI(n), { idempotent: true }).catch(() => {});
+    if (/watchtivo-catalogue|sdimage|hackemist|expo-?image|imagepicker/i.test(n)) await Files.deleteAsync(cache + encodeURI(n), { idempotent: true }).catch(() => {});
   }
 }
 export const megabytes = (bytes: number) => (bytes < 1000 ? `${bytes} bytes` : bytes < 1e6 ? `${Math.round(bytes / 1e3)} kB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1).replace('.', ',')} MB` : `${(bytes / 1e9).toFixed(2).replace('.', ',')} GB`);

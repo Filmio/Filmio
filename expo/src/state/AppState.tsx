@@ -148,15 +148,17 @@ const guideURLs = (p: Playlist, s: LibrarySnapshot) => [
 const ANIME = /\banime\b/i;
 const ADULT = /\b(adults?|xxx|porn\w*|eroti\w*|for adults)\b|18\s?\+|\+\s?18|volwassenen/i;
 
-function bestMatch<T extends { year?: number }>(index: Map<string, T[]>, item: TMDBItem): T | undefined {
+function bestMatch<T extends { year?: number; tmdbID?: number }>(index: Map<string, T[]>, item: TMDBItem): T | undefined {
   const wanted = item.releaseDate ? Number(item.releaseDate.slice(0, 4)) : undefined;
   for (const title of [item.title, item.originalTitle]) {
     const candidates = index.get(normalize(title));
     if (!candidates?.length) continue;
-    if (!wanted) return candidates[0];
+    // Zelfde naam maar een ander nummer: dat is een andere film of serie
+    const same = candidates.filter((c) => !c.tmdbID || c.tmdbID === item.id);
+    if (!wanted) { if (same.length) return same[0]; continue; }
     const exact = candidates.find((c) => c.year === wanted);
     if (exact) return exact;
-    const close = candidates.find((c) => c.year === undefined || Math.abs(c.year - wanted) <= 1);
+    const close = same.find((c) => c.year === undefined || Math.abs(c.year - wanted) <= 1);
     if (close) return close;
   }
   return undefined;

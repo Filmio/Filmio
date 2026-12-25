@@ -545,6 +545,12 @@ export async function discoverRaw(kind: 'movie' | 'series', params: Record<strin
   }
 }
 
+/** Eén bladzijde met het aantal bladzijden erbij; geeft een fout als het niet lukt. */
+export async function discoverPage(kind: 'movie' | 'series', params: Record<string, string>): Promise<{ items: TMDBItem[]; pages: number }> {
+  const json = await get(kind === 'movie' ? '/discover/movie' : '/discover/tv', { language: language(), ...params });
+  return { items: results(json, kind), pages: J.int(json.total_pages) ?? 1 };
+}
+
 export async function collectionParts(id: number): Promise<TMDBItem[] | undefined> {
   const key = `collection-${id}`;
   const cached = rawCache.get(key);

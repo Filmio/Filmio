@@ -26,6 +26,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.90.2', date: '2026-12-25', title: "Streaming services show the right titles",
+    intro: "Films and series under a streaming service are now checked against what that service really offers.",
+    fixed: [
+      { title: "Wrong films and series under a service", text: "The app used to trust the folder names in your playlist: everything in a folder called Netflix was shown under Netflix, even when it cannot be watched there. Every title is now compared with the full range of that service in the Netherlands, or in its own country for services from abroad. Titles that do not belong there are left out. The folders of your playlist stay as they are. The first check runs in the background and can take a few minutes; after that it is repeated once a week." },
+      { title: "Two titles with the same name", text: "When two films or series share a name, the app could pick the wrong one. If your playlist says exactly which title it is, the app now uses that." },
+    ],
+  },
+  {
     version: '1.90.1', date: '2026-12-25', title: "Pick a card with Verras me",
     intro: "Verras me shows its choice in a calmer way.",
     improved: [

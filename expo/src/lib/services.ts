@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { getPrefs } from '@/lib/prefs';
 import { useLibrary } from '@/state/AppState';
 import { buildRow, type Matcher, runLimited, toPosters } from './discover';
+import { loadCatalogue, saveCatalogue } from './catalogue';
 import { cachedHome, saveHome } from './homeCache';
 import { sortPosters } from './sortTitles';
-import { discoverRaw, providerIDs } from './tmdb';
-import type { PosterItem } from './types';
+import { discoverRaw, providerIDs, resolve } from './tmdb';
+import type { Movie, PosterItem, Series, TMDBItem } from './types';
 import { posterFromMovie, posterFromSeries, tmdbImage } from './utils';
 
 interface Known {
@@ -72,16 +73,87 @@ const MAX = 3000;
 export interface FoundService { id: string; title: string; images: string[] }
 type Kind = 'all' | 'movie' | 'series';
 
-/** Titels van een dienst in de playlist: uit de mappen die ernaar heten, en uit het aanbod volgens TMDB. Leeg = staat er niet in. */
+/** Zoveel titels zonder nummer worden per dienst hooguit apart opgezocht, de nieuwste eerst */
+const LOOK_UP = 300;
+
+const poster = (kind: 'movie' | 'series', x: Movie | Series, item?: TMDBItem) => (kind === 'movie' ? posterFromMovie(x as Movie, item) : posterFromSeries(x as Series, item));
+
+/** Wat er in de mappen van een dienst staat */
+function inFolders(kind: 'movie' | 'series', s: Known, m: Matcher): (Movie | Series)[] {
+  const folders = new Set(m.categories.filter((c) => s.folder.test(c.raw ?? c.name)).map((c) => c.id));
+  if (!folders.size) return [];
+  return (kind === 'movie' ? m.movies : m.series).filter((x) => !!x.categoryID && folders.has(x.categoryID));
+}
+
+const numbersOf = async (kind: 'movie' | 'series', s: Known) => s.ids ?? (s.name ? providerIDs(kind, s.region ?? 'NL', s.name) : undefined);
+
+const checks = new Map<string, Promise<PosterItem[] | undefined>>();
+let checksKey = '';
+/** Als titlesOf, maar dan met alles uit de mappen dat volgens het hele aanbod ook echt bij de dienst te zien is. */
+function checkedTitles(kind: 'movie' | 'series', s: Known, m: Matcher, libraryKey: string): Promise<PosterItem[] | undefined> {
+  const key = `${libraryKey}|${getPrefs().titleSort}|${getPrefs().metaLang}`;
+  if (checksKey !== key) { checks.clear(); checksKey = key; }
+  const id = `${s.id}-${kind}`;
+  let check = checks.get(id);
+  if (!check) {
+    check = compare(kind, s, m).catch(() => undefined);
+    checks.set(id, check);
+    // Geen verbinding: de volgende keer opnieuw
+    check.then((r) => { if (!r && checks.get(id) === check) checks.delete(id); });
+  }
+  return check;
+}
+
+async function compare(kind: 'movie' | 'series', s: Known, m: Matcher): Promise<PosterItem[] | undefined> {
+  const own = inFolders(kind, s, m);
+  const ids = own.length ? await numbersOf(kind, s) : undefined;
+  if (!ids) return undefined;
+  const name = `${s.id}-${kind}`;
+  const all = await loadCatalogue(name, kind, ids, s.region ?? 'NL');
+  if (!all) return undefined;
+  const items = new Map<string, PosterItem>();
+  const byNumber = new Map(all.items.map((x) => [x.id, x]));
+  // In stukken, zodat de app intussen soepel blijft
+  for (let i = 0; i < all.items.length; i += 400) {
+    for (const p of toPosters(all.items.slice(i, i + 400), m)) if (!items.has(p.id)) items.set(p.id, p);
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  const left: (Movie | Series)[] = [];
+  let confirmed = 0;
+  for (const x of own) {
+    const known = x.tmdbID ? byNumber.get(x.tmdbID) : undefined;
+    const p = poster(kind, x, known);
+    if (known && !items.has(p.id)) items.set(p.id, p);
+    if (items.has(p.id)) confirmed++;
+    else if (!x.tmdbID) left.push(x);
+  }
+  // Anders geschreven titels zonder nummer: opzoeken om welke het gaat
+  const todo = left.sort((a, b) => (b.added ?? 0) - (a.added ?? 0)).slice(0, LOOK_UP);
+  const fresh = todo.filter((x) => all.looked[x.id] === undefined);
+  await runLimited(fresh.map((x) => () => resolve(undefined, x.title, x.year, kind)), 4, (i, item) => {
+    const x = fresh[i];
+    const year = Number(item?.releaseDate?.slice(0, 4)) || undefined;
+    all.looked[x.id] = item && (!x.year || !year || Math.abs(x.year - year) <= 1) ? item.id : 0;
+  });
+  if (fresh.length) saveCatalogue(name, all);
+  for (const x of todo) {
+    const item = byNumber.get(all.looked[x.id]);
+    if (item) { const p = poster(kind, x, item); items.set(p.id, p); confirmed++; }
+  }
+  // Van sommige diensten weet TMDB niets of bijna niets; dan zegt de map meer
+  if (!all.items.length || (!s.here && confirmed < own.length / 5)) for (const x of own) { const p = poster(kind, x); if (!items.has(p.id)) items.set(p.id, p); }
+  return sortPosters([...items.values()], getPrefs().titleSort, m).slice(0, MAX);
+}
+
+/** Titels van een dienst in de playlist volgens TMDB; de mappen tellen alleen mee als TMDB de dienst niet kent. Leeg = staat er niet in. */
 async function titlesOf(kind: 'movie' | 'series', s: Known, m: Matcher, libraryKey: string): Promise<PosterItem[]> {
   const sort = getPrefs().titleSort;
-  const folders = new Set(m.categories.filter((c) => s.folder.test(c.raw ?? c.name)).map((c) => c.id));
-  const inFolder = (x: { categoryID?: string }) => !!x.categoryID && folders.has(x.categoryID);
-  const own = !folders.size ? [] : kind === 'movie' ? m.movies.filter(inFolder).map((x) => posterFromMovie(x)) : m.series.filter(inFolder).map((x) => posterFromSeries(x));
+  const own = inFolders(kind, s, m);
   if (!own.length && !s.here) return [];
-  const region = s.region ?? 'NL';
-  const ids = s.ids ?? (s.name ? await providerIDs(kind, region, s.name) : undefined);
-  const items = ids ? await buildRow(kind, `service-${s.id}`, { with_watch_providers: ids, watch_region: region }, inFolder, m, libraryKey, sort, MAX) : sortPosters(own, sort, m);
+  const ids = await numbersOf(kind, s);
+  const items = ids
+    ? await buildRow(kind, `service-${s.id}`, { with_watch_providers: ids, watch_region: s.region ?? 'NL', with_watch_monetization_types: 'flatrate|free|ads' }, () => false, m, libraryKey, sort, MAX)
+    : sortPosters(own.map((x) => poster(kind, x)), sort, m);
   return own.length || items.length >= ENOUGH ? items : [];
 }
 
@@ -92,7 +164,7 @@ export async function popularOf({ id, kind, items }: ServicePage, m: Pick<Matche
   if (!s) return [];
   const region = s.region ?? 'NL';
   const lists = await Promise.all((kind === 'all' ? ['movie', 'series'] as const : [kind]).map(async (k) => {
-    const ids = s.ids ?? (s.name ? await providerIDs(k, region, s.name) : undefined);
+    const ids = await numbersOf(k, s);
     if (!ids) return [];
     const pages = await Promise.all(['1', '2', '3', '4', '5'].map((page) => discoverRaw(k, { with_watch_providers: ids, watch_region: region, sort_by: 'popularity.desc', page })));
     return toPosters(pages.flat(), m);
@@ -122,21 +194,28 @@ async function search(kind: Kind, m: Matcher, libraryKey: string, key: string, s
     if (save && kind !== 'all' && list.length) saveHome(kind, { services: list });
     changed();
   };
-  await runLimited(SERVICES.map((s) => async () => {
-    if (busy.get(kind) !== key) return [];
-    const lists = await Promise.all((kind === 'all' ? ['movie', 'series'] as const : [kind]).map((k) => titlesOf(k, s, m, libraryKey)));
-    // Op Start films en series om en om
-    return Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.map((l) => l[i])).flat().filter((x) => !!x);
-  }), 2, (i, list) => {
+  const kinds = kind === 'all' ? ['movie', 'series'] as const : [kind];
+  // Op Start films en series om en om
+  const mixed = (lists: PosterItem[][]) => Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.map((l) => l[i])).flat().filter((x) => !!x);
+  const add = (id: string, list: PosterItem[]) => {
     if (!list.length) return;
-    const id = SERVICES[i].id;
     items.set(id, list);
     // Elk beeld hoort bij hooguit één dienst; kent TMDB de titels niet, dan de posters
     const art = list.map((x) => x.subject.tmdb?.backdropPath).filter((x): x is string => !!x && !used.has(x)).slice(0, 6);
     art.forEach((x) => used.add(x));
-    images.set(id, art.length ? art.map((x) => tmdbImage(x, 'w780')!) : list.map((x) => x.posterURL).filter((x): x is string => !!x).slice(0, 4));
+    // De beelden wisselen niet meer als de lijst later langer wordt
+    if (!images.has(id)) images.set(id, art.length ? art.map((x) => tmdbImage(x, 'w780')!) : list.map((x) => x.posterURL).filter((x): x is string => !!x).slice(0, 4));
     show(false);
-  });
+  };
+  // Eerst wat snel te vinden is, daarna de mappen vergelijken met het hele aanbod
+  await runLimited(SERVICES.map((s) => async () => (busy.get(kind) === key ? mixed(await Promise.all(kinds.map((k) => titlesOf(k, s, m, libraryKey)))) : [])), 2, (i, list) => add(SERVICES[i].id, list));
+  const named = SERVICES.filter((s) => kinds.some((k) => inFolders(k, s, m).length));
+  await runLimited(named.map((s) => async () => {
+    if (busy.get(kind) !== key) return [];
+    const lists = await Promise.all(kinds.map((k) => checkedTitles(k, s, m, libraryKey)));
+    if (!lists.some(Boolean)) return [];
+    return mixed(await Promise.all(lists.map((l, i) => l ?? titlesOf(kinds[i], s, m, libraryKey))));
+  }), 1, (i, list) => add(named[i].id, list));
   show(true);
   if (busy.get(kind) === key) busy.delete(kind);
 }
