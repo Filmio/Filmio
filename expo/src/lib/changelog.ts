@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.95.1', date: '2026-12-25', title: "Fewer choices for refreshing",
+    intro: "Your playlist no longer gets out of date without you noticing.",
+    improved: [
+      { title: "Every 24 and 36 hours are gone", text: "When you open an account under Settings, Connections, you choose how often your playlist and TV guide are refreshed. Every 24 hours and every 36 hours are no longer in that list. If you had chosen one of them, it is now every 12 hours." },
+    ],
+  },
+  {
     version: '1.95.0', date: '2026-12-25', title: "More in the player, and always the latest links",
     intro: "The player shows what comes next and where the chapters are, it is ready to find subtitles online, and choosing a source always gives you fresh links.",
     added: [

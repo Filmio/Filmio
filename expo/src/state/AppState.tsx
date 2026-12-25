@@ -497,7 +497,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setHomeReady(true), 120_000);
     (async () => {
       // Een Jellyfin-server levert alleen films en series; daar valt niets aan uit te zetten
-      const list = (await readJSON<Playlist[]>(profileKey(Keys.playlists, settings.activeProfileID), [])).map((p) => (p.kind === 'jellyfin' ? { ...p, showVOD: true } : p));
+      const list = (await readProfilePlaylists(settings.activeProfileID)).map((p) => (p.kind === 'jellyfin' ? { ...p, showVOD: true } : p));
       for (const p of list) if (p.kind === 'jellyfin' && p.enabled !== false) jellyfin(p).open().catch(() => {});
       playlistsRef.current = list;
       setPlaylists(list);
@@ -1133,7 +1133,7 @@ function SettingsProvider({ children }: { children: ReactNode }) {
       setShowWho((await readString(Keys.showWhoOnStart)) !== '0');
       setLayoutProfile(list.some((x) => x.id === active) ? active : list[0].id);
 
-      const policy = await readString(Keys.refreshPolicy);
+      const policy = shorter(await readString(Keys.refreshPolicy));
       const known = PLAYLIST_REFRESH.map((r) => r.value) as string[];
       if (known.includes(policy)) setPolicy(policy as RefreshPolicy);
       else if (policy === 'hourly') setPolicy('4h');
@@ -1256,7 +1256,11 @@ function ProfileLibrary({ children }: { children: ReactNode }) {
 }
 
 /** Playlists van een (ander) profiel lezen, bv. om te dupliceren. */
-export const readProfilePlaylists = (profileID: string) => readJSON<Playlist[]>(profileKey(Keys.playlists, profileID), []);
+/** Elke 24 en 36 uur bestaan niet meer; dat wordt elke 12 uur */
+const DAILY = /^(24|36)h$/;
+const shorter = <T extends string | undefined>(v: T) => (v && DAILY.test(v) ? '12h' as const : v);
+export const readProfilePlaylists = async (profileID: string) =>
+  (await readJSON<Playlist[]>(profileKey(Keys.playlists, profileID), [])).map((p) => ({ ...p, refresh: shorter(p.refresh), epgRefresh: shorter(p.epgRefresh) }));
 /** Waar dit profiel op opent. Op Live staat geen profielknop, en zonder playlist kom je op het welkomscherm. */
 export const profileOpening = async (profileID: string) => {
   const [playlists, page] = await Promise.all([readProfilePlaylists(profileID), readStartPage(profileID)]);
