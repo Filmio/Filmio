@@ -218,16 +218,3 @@ export function StepperRow({ label, text, onMinus, onPlus, last, disabled }: { l
     </>
   );
 }
-
-/** Alleen informatie: naam, uitleg en een waarde rechts. */
-export function InfoRow({ label, subtitle, value, last }: { label: string; subtitle?: string; value: string; last?: boolean }) {
-  return (
-    <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingHorizontal: 18, paddingVertical: 10 }}>
-        <RowLabel label={label} subtitle={subtitle} />
-        <Text style={{ color: Theme.secondaryText, fontSize: 17, fontVariant: ['tabular-nums'] }}>{value}</Text>
-      </View>
-      {last ? null : <Line />}
-    </>
-  );
-}

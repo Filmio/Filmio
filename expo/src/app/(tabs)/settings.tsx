@@ -24,7 +24,6 @@ export default function SettingsTab() {
       </SettingsCard>
 
       <SettingsCard>
-        <SettingsRow icon={{ mci: 'crown' }} label="Premium" subtitle="Extra functies" onPress={() => openSettingsPage('premium')} />
         <SettingsRow icon={{ ion: 'information-circle-outline' }} label="Over" subtitle="Versie en updates" onPress={() => openSettingsPage('over')} last />
       </SettingsCard>
     </SettingsScreen>

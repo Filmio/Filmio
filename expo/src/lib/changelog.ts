@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.99.0', date: '2026-12-26', title: "See what takes up space",
+    intro: "The storage page is new: one bar shows what Watchtivo uses on your iPhone, and what you get back by clearing the cache.",
+    added: [
+      { title: "New storage page", text: "Open Settings, Opslagbeheer. At the top you see how much Watchtivo uses in total and how much is still free on your iPhone. The bar below shows how that is divided over downloads, images, your library, film details and temporary files. Tap Downloads to go straight to your downloads." },
+      { title: "Know what clearing gives back", text: "Next to Cache wissen you now see how much space it frees up. Only images and film details are cleared, and the app fetches those again by itself. Your sources, profiles, favourites, viewing progress and downloads stay." },
+    ],
+    improved: [
+      { title: "No more Premium in Settings", text: "The Premium row at the bottom of Settings only led to a page saying it was coming later, so it is gone for now. Everything you could use before still works." },
+    ],
+  },
+  {
     version: '1.98.0', date: '2026-12-25', title: "Faster everywhere",
     intro: "The app reacts sooner when you tap something, sources open right away, and the page of a film or series shows the best trailers.",
     improved: [
