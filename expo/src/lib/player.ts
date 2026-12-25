@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
+import { currentStream } from './jellyfin';
 import { addRecentChannel } from './live';
 import type { Channel, PlaybackRequest, WatchProgress } from './types';
 import { stash } from './utils';
 
 export function play(request: PlaybackRequest) {
-  router.push({ pathname: '/player', params: { key: stash(request) } });
+  router.push({ pathname: '/player', params: { key: stash({ ...request, url: currentStream(request.url) }) } });
 }
 
 /** Map (of 'favorites') die nu op het scherm staat */

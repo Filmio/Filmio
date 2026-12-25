@@ -41,7 +41,8 @@ export function accountStatusLine(p: Playlist, info: AccountInfo | null | undefi
   if (info === undefined) parts.push('● Controleren…');
   else if (info === null) parts.push('● Offline');
   else parts.push(info.status && !/active/i.test(info.status) ? `● ${info.status}` : '● Online');
-  if (p.showLive === false && p.showVOD !== false) parts.push('Alleen VOD');
+  if (p.kind === 'jellyfin') parts.push(p.showVOD === false ? 'Niets zichtbaar' : 'Jellyfin');
+  else if (p.showLive === false && p.showVOD !== false) parts.push('Alleen VOD');
   else if (p.showVOD === false && p.showLive !== false) parts.push('Alleen live tv');
   else if (p.showVOD === false && p.showLive === false) parts.push('Niets zichtbaar');
   else if (info?.maxConnections !== undefined) parts.push(`${info.activeConnections ?? 0} van ${info.maxConnections} in gebruik`);
@@ -55,7 +56,7 @@ function Connections() {
   useEffect(() => {
     let alive = true;
     for (const p of library.playlists) {
-      if (p.kind !== 'xtream') { setInfos((prev) => ({ ...prev, [p.id]: library.playlistSnapshot(p.id) ? {} : null })); continue; }
+      if (p.kind === 'm3u') { setInfos((prev) => ({ ...prev, [p.id]: library.playlistSnapshot(p.id) ? {} : null })); continue; }
       library.accountInfo(p).then((info) => alive && setInfos((prev) => ({ ...prev, [p.id]: info })))
         .catch(() => alive && setInfos((prev) => ({ ...prev, [p.id]: null })));
     }
@@ -110,7 +111,7 @@ function Profiles() {
       </SettingsCard>
       {settings.showWhoOnStart ? (
         <>
-      <SettingsCard title="Profielen" footer="Elk profiel heeft eigen playlists, instellingen, Verder kijken, Mijn lijst en Favorieten. Tik op een profiel om het te bewerken.">
+      <SettingsCard title="Profielen" footer="Elk profiel heeft eigen playlists, instellingen, Verder kijken en Favorieten. Tik op een profiel om het te bewerken.">
         {settings.profiles.map((p, i) => (
           <Pressable key={p.id} onPress={() => router.push({ pathname: '/new-profile', params: { id: p.id } })} onLongPress={() => manage(p)} style={({ pressed }) => ({ backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent' })}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingHorizontal: 18 }}>

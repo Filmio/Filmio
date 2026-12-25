@@ -169,6 +169,12 @@ export async function resolve(id: number | undefined, title: string, year: numbe
   return year ? resolve(undefined, title, undefined, kind) : undefined;
 }
 
+/** Films en series die zo heten, ook als ze in geen enkele playlist staan. */
+export async function searchTitles(query: string): Promise<TMDBItem[]> {
+  const [movies, series] = await Promise.all((['movie', 'tv'] as const).map((t) => get(`/search/${t}`, { language: language(), query }).then((x) => results(x, t === 'movie' ? 'movie' : 'series'), () => [])));
+  return [...movies, ...series];
+}
+
 const programmeImages = new Map<string, Promise<string | undefined>>();
 /**
  * Beeld bij een programma uit de tv-gids. Gidsen zetten vaak iets extra's bij de titel ("LIVE:", "(R)", een aflevering);

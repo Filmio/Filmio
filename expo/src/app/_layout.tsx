@@ -1,4 +1,5 @@
 import { Stack, usePathname } from 'expo-router';
+import { JellyfinSync } from '@/components/JellyfinSync';
 import { ProfileIntroHost } from '@/components/ProfileIntro';
 import { CastBar, castBarShown } from '@/components/player/CastBar';
 import { MiniPlayer } from '@/components/player/MiniPlayer';
@@ -75,6 +76,7 @@ export default function RootLayout() {
       <GlobalToast />
       <EpisodeAlerts />
       <SearchPrepare />
+      <JellyfinSync />
       <mdbSync.Sync />
       {traktReady ? <traktSync.Sync /> : null}
       {simklReady ? <simklSync.Sync /> : null}

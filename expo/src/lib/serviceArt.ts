@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import AsyncStorage from '@/lib/store';
 
 /**
@@ -8,9 +8,14 @@ import AsyncStorage from '@/lib/store';
  */
 const KEY = 'watchtivo.serviceImages';
 let names: Record<string, string> = {};
+/** Diensten waarvan de naam niet op de tegel staat, bijvoorbeeld omdat er al een logo op je eigen foto staat */
+const TITLES_KEY = 'watchtivo.serviceTitlesOff';
+let untitled: ReadonlySet<string> = new Set();
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((l) => l());
 const ready = AsyncStorage.getItem(KEY).then((raw) => { names = raw ? (JSON.parse(raw) as Record<string, string>) : {}; changed(); }).catch(() => {});
+
+AsyncStorage.getItem(TITLES_KEY).then((raw) => { if (raw) { untitled = new Set(JSON.parse(raw) as string[]); changed(); } }).catch(() => {});
 
 const drop = (name?: string) => {
   if (!name) return;
@@ -32,6 +37,16 @@ export async function setServiceImage(id: string, uri?: string) {
   drop(old);
   changed();
 }
+
+export function setServiceTitle(id: string, shown: boolean) {
+  const next = new Set(untitled);
+  if (shown) next.delete(id); else next.add(id);
+  untitled = next;
+  AsyncStorage.setItem(TITLES_KEY, JSON.stringify([...next])).catch(() => {});
+  changed();
+}
+/** Diensten zonder naam op de tegel. */
+export const useUntitledServices = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => untitled);
 
 /** Adres van de eigen foto per dienst. */
 export function useServiceImages(): Record<string, string> {

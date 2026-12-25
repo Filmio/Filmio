@@ -1,6 +1,7 @@
 import { resolutionName } from './probeParse';
 import AsyncStorage from '@/lib/store';
-import type { AccountInfo, Channel, StreamTech, Episode, LibrarySnapshot, MediaCategory, MediaKind, Movie, PlaylistKind, Programme, Series } from './types';
+import type { AccountInfo, Channel, StreamTech, Episode, LibrarySnapshot, MediaCategory, MediaKind, Movie, Playlist, Programme, Series } from './types';
+import { JellyfinClient } from './jellyfin';
 import { m3uCatchup } from './catchup';
 import { tidy } from './epg';
 import type { FailureCode } from './refreshErrors';
@@ -9,7 +10,7 @@ import { cleanTitle, fetchWithTimeout, J, type Json, normalize } from './utils';
 export class PlaylistError extends Error {
   constructor(message: string, readonly code: FailureCode = 'unknown', readonly status?: number, readonly expiresAt?: number) { super(message); }
 }
-const httpError = (status: number) => new PlaylistError(ERR.http(status), status === 401 ? 'auth' : status >= 500 ? 'server' : 'http', status);
+export const httpError = (status: number) => new PlaylistError(ERR.http(status), status === 401 ? 'auth' : status >= 500 ? 'server' : 'http', status);
 
 const ERR = {
   invalidURL: 'De URL is ongeldig. Controleer het adres en probeer het opnieuw.',
@@ -75,11 +76,11 @@ async function getText(url: string, timeout = 90000): Promise<string> {
 
 // MARK: Xtream Codes
 
-const AUDIO_NAMES: Record<string, string> = {
+export const AUDIO_NAMES: Record<string, string> = {
   eac3: 'Dolby Digital+', ac3: 'Dolby Digital', truehd: 'Dolby TrueHD', dts: 'DTS', aac: 'AAC', mp3: 'MP3', opus: 'Opus', flac: 'FLAC',
 };
-const VIDEO_NAMES: Record<string, string> = { h264: 'H.264', hevc: 'HEVC', h265: 'HEVC', av1: 'AV1', mpeg4: 'MPEG-4', vp9: 'VP9' };
-const LANG2: Record<string, string> = { dut: 'NL', nld: 'NL', nl: 'NL', eng: 'EN', en: 'EN', ger: 'DE', deu: 'DE', de: 'DE', fre: 'FR', fra: 'FR', fr: 'FR', spa: 'ES', es: 'ES', ita: 'IT', it: 'IT', tur: 'TR', tr: 'TR', ara: 'AR', ar: 'AR', pol: 'PL', pl: 'PL', por: 'PT', pt: 'PT' };
+export const VIDEO_NAMES: Record<string, string> = { h264: 'H.264', hevc: 'HEVC', h265: 'HEVC', av1: 'AV1', mpeg4: 'MPEG-4', vp9: 'VP9' };
+export const LANG2: Record<string, string> = { dut: 'NL', nld: 'NL', nl: 'NL', eng: 'EN', en: 'EN', ger: 'DE', deu: 'DE', de: 'DE', fre: 'FR', fra: 'FR', fr: 'FR', spa: 'ES', es: 'ES', ita: 'IT', it: 'IT', tur: 'TR', tr: 'TR', ara: 'AR', ar: 'AR', pol: 'PL', pl: 'PL', por: 'PT', pt: 'PT' };
 
 /** Haalt resolutie, HDR, audio, taal, codec en grootte uit Xtream-"info" (get_vod_info / afleveringen). */
 function techFromInfo(info: Json | undefined): StreamTech | undefined {
@@ -396,7 +397,8 @@ const looseEpisode = (name: string) => EPISODE_LOOSE.map((r) => name.match(r)).f
  * Klopt het adres en de inlog? Snelle controle zonder de inhoud op te halen.
  * Bij M3U is het genoeg dat de server het bestand begint te sturen.
  */
-export async function checkPlaylist(kind: PlaylistKind, server: string, username: string, password: string): Promise<void> {
+export async function checkPlaylist({ kind, server, username, ...rest }: Playlist, password: string): Promise<void> {
+  if (kind === 'jellyfin') { const client = new JellyfinClient({ kind, server, username, ...rest }, password); await client.open(); await client.logout(); return; }
   if (kind === 'xtream') { await new XtreamClient(server, username, password).authenticate(); return; }
   const url = server.trim();
   if (!/^https?:\/\//i.test(url)) throw new PlaylistError(ERR.invalidURL, 'url');

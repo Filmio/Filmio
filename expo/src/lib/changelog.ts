@@ -26,6 +26,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.91.0', date: '2026-12-25', title: "Connect your Jellyfin server",
+    intro: "Watch films and series from your own Jellyfin server next to your playlists, and choose whether you also want to see titles that are in none of your playlists.",
+    added: [
+      { title: "Jellyfin account", text: "Go to Settings, Connections, Add account and choose Jellyfin. Fill in the address of your server, your user name and your password. The films and series of your server then appear between everything else. Tap the account to change the details, switch it off or remove it." },
+      { title: "Versions from your server in Choose source", text: "If a film or episode is on your server, up to five versions of it are listed in Choose source, together with the ones from your playlists. This also works for titles you open from a playlist." },
+      { title: "Favourites and progress with your server", text: "For each Jellyfin account you choose whether favourites come over from the server, whether your favourites are placed on the server, and whether the point where you stopped watching is kept the same in both places." },
+      { title: "Titles outside your playlists", text: "Settings, Content, Films and series has a new switch: only show titles from my playlist. It is on, as before. Switch it off and the slideshow, all rows, streaming services and search show every film and series, including new ones. When you open such a title, Watchtivo looks for it on your Jellyfin server. If it is not there, the button says so." },
+      { title: "Hide the name on a streaming service", text: "Hold a service under Edit, Services, choose Edit and tap Show title to switch the name off or on. Handy when your own photo already contains a logo." },
+    ],
+    improved: [
+      { title: "Smoother opening", text: "When the app opened, the logo sometimes stuttered on its way up, because the app was still loading at that same moment. The logo now waits until everything is ready and moves up in one flowing motion, together with the profiles." },
+    ],
+  },
+  {
     version: '1.90.2', date: '2026-12-25', title: "Streaming services show the right titles",
     intro: "Films and series under a streaming service are now checked against what that service really offers.",
     fixed: [

@@ -7,7 +7,8 @@ import { tmdbPoster } from './utils';
 interface Library {
   matchMovie(t: TMDBItem): Movie | undefined;
   matchSeries(t: TMDBItem): Series | undefined;
-  snapshot: { movies: Movie[]; series: Series[] };
+  movieByID(id: string): Movie | undefined;
+  seriesByID(id: string): Series | undefined;
   episodes(series: Series): Promise<Episode[]>;
 }
 interface Watching { progress: Record<string, WatchProgress>; watched: ReadonlySet<string>; favorites: ReadonlySet<string> }
@@ -26,8 +27,8 @@ export async function loadBecause(kind: 'all' | 'movie' | 'series', library: Lib
     if (tried.has(id)) continue;
     if (tried.size === 6) break;
     tried.add(id);
-    const movie = p.kind === 'movie' ? library.snapshot.movies.find((m) => m.id === id) : undefined;
-    const series = p.seriesID ? library.snapshot.series.find((x) => x.id === id) : undefined;
+    const movie = p.kind === 'movie' ? library.movieByID(id) : undefined;
+    const series = p.seriesID ? library.seriesByID(id) : undefined;
     const own = movie ?? series;
     if (!own) continue;
     const item = await TMDB.resolve(own.tmdbID, own.title, own.year, p.kind);
@@ -40,8 +41,7 @@ export async function loadBecause(kind: 'all' | 'movie' | 'series', library: Lib
 
 /** Nieuwe afleveringen van series die je volgt (Favorieten en wat je keek), als ze in je playlist staan en je ze nog niet zag. */
 export async function loadNewEpisodes(library: Library, { progress, watched, favorites }: Watching): Promise<NewEpisode[]> {
-  const byID = new Map(library.snapshot.series.map((s) => [s.id, s]));
-  const followed = [...new Set([...recent(progress).map((p) => p.seriesID), ...favorites])].map((id) => byID.get(id ?? '')).filter((s): s is Series => !!s).slice(0, 30);
+  const followed = [...new Set([...recent(progress).map((p) => p.seriesID), ...favorites])].map((id) => library.seriesByID(id ?? '')).filter((s): s is Series => !!s).slice(0, 30);
   const found: NewEpisode[] = [];
   await runLimited(followed.map((s) => async () => {
     const item = await TMDB.resolve(s.tmdbID, s.title, s.year, 'series');

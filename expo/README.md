@@ -1,7 +1,6 @@
 # Watchtivo – Expo-versie
 
 Een React Native/Expo-versie van Watchtivo die je zonder Xcode op je iPhone of iPad kunt testen via de **Expo Go**-app.
-Het native Swift-project in de hoofdmap blijft ongewijzigd.
 
 - Expo SDK 58 (werkt met de huidige Expo Go uit de App Store)
 - Alleen modules die in Expo Go zitten (expo-router, expo-video, expo-image, expo-blur, expo-secure-store, …)

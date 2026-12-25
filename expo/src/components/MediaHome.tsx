@@ -13,7 +13,7 @@ import { play, requestFromProgress } from '@/lib/player';
 import { getSourcePrefs } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
 import {
-  type HeroEntry, type Movie, type PosterItem, progressFraction, remainingMinutes, type Series, type TMDBItem, type WatchProgress,
+  type DetailSubject, type HeroEntry, type Movie, type PosterItem, progressFraction, remainingMinutes, type Series, type TMDBItem, type WatchProgress,
 } from '@/lib/types';
 import {
   getAmbientURL, metaLine, posterFromMovie, posterFromSeries, setAmbientURL, stash, subscribeAmbient, tmdbBackdrop, tmdbYear, uniqueBy,
@@ -42,12 +42,14 @@ import { Theme } from './theme';
 import { Card, Glass, openDetail, openList, LeadHeader, PageDots, PosterFace, PosterRow, RatingChips, SectionHeader, TitleLogo } from './ui';
 import { profileArriving } from './ProfileIntro';
 import { ServiceFace, ServiceRow } from './ServiceRow';
+import { useUntitledServices } from '@/lib/serviceArt';
 import { TopActionsBar } from './TopActionsBar';
 
 // De typings van masked-view passen niet bij React 19; runtime werkt het gewoon.
 const MaskedView = MaskedViewBase as unknown as ComponentType<{ style?: StyleProp<ViewStyle>; maskElement: ReactElement; children?: ReactNode }>;
 
 export type HomeKind = 'all' | 'movie' | 'series';
+const outsideSubject = (s: DetailSubject) => !!(s.movie ?? s.series)?.outside;
 const TAB_OF = { all: 'index', movie: 'films', series: 'series' } as const;
 /** Van deze pagina loopt de slide door op de achtergrond van Live en Instellingen */
 let leader: HomeKind = 'movie';
@@ -81,7 +83,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     const page = cachedHome(kind);
     if (!page) return undefined;
     const ids = new Set([...library.snapshot.movies, ...library.snapshot.series].map((x) => x.id));
-    const own = <T extends { id: string }>(list: T[]) => list.filter((x) => ids.has(x.id));
+    const own = <T extends { id: string }>(list: T[]) => list.filter((x) => ids.has(x.id) || (library.showOutside && 'subject' in x && outsideSubject(x.subject as DetailSubject)));
     return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.filter((r) => r.id.startsWith('genre-')).map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length), extras: {
       ...page.extras, topRated: own(page.extras?.topRated ?? []), short: own(page.extras?.short ?? []), newEpisodes: own(page.extras?.newEpisodes ?? []),
       because: page.extras?.because && { ...page.extras.because, items: own(page.extras.because.items) }, collections: page.extras?.collections?.map((c) => ({ ...c, items: own(c.items) })),
@@ -222,37 +224,38 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     if (i !== heroIndex) setHeroIndex(i);
   };
 
-  const known = useMemo(() => ({ movies: new Set(library.snapshot.movies.map((m) => m.id)), series: new Set(library.snapshot.series.map((x) => x.id)) }), [library.snapshot.movies, library.snapshot.series]);
   const continueWatching = useMemo(
     () => {
       // Alleen titels die nog in een actieve playlist staan (anders kun je ze niet afspelen)
-      const { movies: movieIDs, series: seriesIDs } = known;
       return userData.continueWatching.filter((p) => {
         if (kind !== 'all' && (kind === 'movie' ? p.kind !== 'movie' : p.kind !== 'series')) return false;
-        if (p.kind === 'movie') return movieIDs.has(p.id);
+        if (p.kind === 'movie') return !!library.movieByID(p.id);
         if (p.kind === 'live') return library.snapshot.channels.some((c) => c.id === p.id);
-        if (p.seriesID) return seriesIDs.has(p.seriesID);
+        if (p.seriesID) return !!library.seriesByID(p.seriesID);
         return library.snapshot.series.length > 0;
       });
     },
-    [userData.continueWatching, kind, known],
+    [userData.continueWatching, kind, library],
   );
 
   const favorites = useMemo(() => {
     // Volgorde uit Instellingen → Inhoud; standaard zoals in de playlist
     const at = [...userData.favorites];
-    const sorted = <T extends { id: string; title: string; year?: number }>(list: T[]) => {
+    const sorted = <T extends { id: string; title: string; year?: number }>(list: T[], find: (id: string) => T | undefined) => {
       const own = list.filter((x) => userData.favorites.has(x.id));
+      // Favorieten van buiten je playlists komen erachteraan
+      const listed = new Set(own.map((x) => x.id));
+      for (const id of at) if (!listed.has(id)) { const x = find(id); if (x && 'outside' in x && x.outside) own.push(x); }
       if (prefs.titleFavSort === 'az') own.sort((a, b) => a.title.localeCompare(b.title, 'nl', { numeric: true }));
       else if (prefs.titleFavSort === 'added') own.sort((a, b) => at.indexOf(b.id) - at.indexOf(a.id));
       else if (prefs.titleFavSort === 'year') own.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
       return own;
     };
     return {
-      movies: kind === 'series' ? [] : sorted(library.movies).map((m) => posterFromMovie(m)),
-      series: kind === 'movie' ? [] : sorted(library.series).map((x) => posterFromSeries(x)),
+      movies: kind === 'series' ? [] : sorted(library.movies, library.movieByID).map((m) => posterFromMovie(m)),
+      series: kind === 'movie' ? [] : sorted(library.series, library.seriesByID).map((x) => posterFromSeries(x)),
     };
-  }, [kind, library.snapshot.movies, userData.favorites, prefs.titleFavSort]);
+  }, [kind, library, userData.favorites, prefs.titleFavSort]);
   const allFavorites = useMemo(() => [...favorites.movies, ...favorites.series], [favorites]);
   const favoriteRow = useMemo(() => allFavorites.slice(0, 30), [allFavorites]);
   const recentMovies = useMemo(() => library.recentMovies.map((m) => posterFromMovie(m)), [library.recentMovies]);
@@ -333,6 +336,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   // Rijen die je zelf aanzet bij Bewerken → Algemeen; ze laden pas als de rest van de pagina staat
   const [extras, setExtras] = useState<Extras>(saved?.extras ?? {});
   const downloads = useDownloads();
+  const untitled = useUntitledServices();
   const keep = useCallback((patch: Extras) => setExtras((prev) => {
     const next = { ...prev, ...patch };
     if (kind !== 'all' && library.snapshot.loadedAt) saveHome(kind, { extras: next });
@@ -389,8 +393,8 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       openList('Favorieten', allFavorites, true, true);
     } else {
       const items = continueWatching.flatMap((p) => {
-        if (kind === 'movie') { const m = library.snapshot.movies.find((x) => x.id === p.id); return m ? [posterFromMovie(m)] : []; }
-        const x = library.snapshot.series.find((s) => s.id === p.seriesID);
+        if (kind === 'movie') { const m = library.movieByID(p.id); return m ? [posterFromMovie(m)] : []; }
+        const x = library.seriesByID(p.seriesID ?? '');
         return x ? [posterFromSeries(x)] : [];
       });
       openList('Verder Kijken', items, false, true);
@@ -426,7 +430,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     services: () => {
       const list = inOrder(services.list, (s) => s.id, layout?.order?.providers).filter((s) => layout?.providers[s.id] !== false);
       if (!list.length) return;
-      inShort.push(() => ({ title: 'Streamingdiensten', services: true, items: list.slice(0, 3).map((s) => ({ id: s.id, image: s.images[0], name: s.title })) }));
+      inShort.push(() => ({ title: 'Streamingdiensten', services: true, items: list.slice(0, 3).map((s) => ({ id: s.id, image: s.images[0], name: untitled.has(s.id) ? undefined : s.title })) }));
       sections.push({ key: 'services', node: <ServiceRow heading="Streamingdiensten" services={list} live={active && onTop} onOpen={(s) => { services.titles(s.id).then((items) => router.push({ pathname: '/service', params: { key: stash({ id: s.id, title: s.title, kind, items } satisfies ServicePage) } })).catch(() => {}); }} /> });
     },
     trending: () => row('trending', 'Trending', trendingAll, () => trendingAll),
@@ -680,8 +684,8 @@ function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
   const library = useLibrary();
   // Instellingen → Bronnen → "Verder kijken direct afspelen": anders eerst de infopagina
   const find = () => ({
-    movie: progress.kind === 'movie' ? library.snapshot.movies.find((m) => m.id === progress.id) : undefined,
-    series: progress.seriesID ? library.snapshot.series.find((x) => x.id === progress.seriesID) : undefined,
+    movie: progress.kind === 'movie' ? library.movieByID(progress.id) : undefined,
+    series: progress.seriesID ? library.seriesByID(progress.seriesID) : undefined,
   });
   const open = () => {
     if (getSourcePrefs().continueDirect) { play(requestFromProgress(progress)); return; }

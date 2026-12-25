@@ -3,7 +3,7 @@
     "name": "Watchtivo",
     "slug": "lumio",
     "scheme": "watchtivo",
-    "version": "1.90.2",
+    "version": "1.91.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -20,6 +20,7 @@
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
+        "NSLocalNetworkUsageDescription": "Watchtivo gebruikt je thuisnetwerk om films en series van je eigen mediaserver af te spelen.",
         "UIBackgroundModes": [
           "audio"
         ]

@@ -11,7 +11,7 @@ import { posterFromMovie, posterFromSeries, tmdbBackdrop, uniqueBy } from './uti
  */
 interface SearchHome { trending: { title: string; items: PosterItem[] }[]; tiles: Record<string, TileResult> }
 interface Source {
-  contentKey: string; movies: Movie[]; series: Series[]; recentMovies: Movie[]; snapshot: LibrarySnapshot;
+  contentKey: string; showOutside: boolean; movies: Movie[]; series: Series[]; recentMovies: Movie[]; snapshot: LibrarySnapshot;
   matchMovie(t: TMDBItem): Movie | undefined; matchSeries(t: TMDBItem): Series | undefined;
 }
 
@@ -50,7 +50,7 @@ export async function prepareSearch(library: Source) {
   const mine = at;
   const current = () => key === contentKey && at === mine;
   // Geen films of series (bv. uitgezet in de playlist): ook geen trending of tegels tonen
-  if (!movies.length && !series.length) { show(EMPTY); return; }
+  if (!movies.length && !series.length && !library.showOutside) { show(EMPTY); return; }
 
   const [hotMovies, hotSeries] = await Promise.all([TMDB.trendingOrEmpty('movie'), TMDB.trendingOrEmpty('series')]);
   if (!current()) return;

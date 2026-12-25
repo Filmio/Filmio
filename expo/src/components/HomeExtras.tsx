@@ -46,7 +46,7 @@ export const episodeLine = (e: NewEpisode) => `S${e.season} · E${e.number} · $
 
 export function NewEpisodesRow({ list }: { list: NewEpisode[] }) {
   const library = useLibrary();
-  const open = (id: string) => { const series = library.snapshot.series.find((s) => s.id === id); if (series) openDetail({ subject: { series } }); };
+  const open = (id: string) => { const series = library.seriesByID(id); if (series) openDetail({ subject: { series } }); };
   return (
     <Row title="Nieuwe afleveringen">
       {list.map((e) => (

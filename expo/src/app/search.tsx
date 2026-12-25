@@ -87,10 +87,27 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
   // Zenders uit verborgen Live-mappen ook hier niet tonen
   const liveGroups = useLiveGroups(library.snapshot, library.playlists);
   const hiddenChannels = useMemo(() => new Set(liveGroups.flatMap((g) => g.folders.filter((f) => f.hidden).flatMap((f) => f.channels.map((c) => c.id)))), [liveGroups]);
+  // Staat "Alleen titels uit mijn playlist tonen" uit, dan zoekt hij ook daarbuiten
+  const [online, setOnline] = useState<{ q: string; items: TMDBItem[] }>({ q: '', items: [] });
+  const { showOutside } = library;
+  useEffect(() => {
+    if (!showOutside || debounced.length < 2) return;
+    let alive = true;
+    TMDB.searchTitles(debounced).then((items) => { if (alive) setOnline({ q: debounced, items }); }).catch(() => {});
+    return () => { alive = false; };
+  }, [debounced, showOutside]);
   const results = useMemo(() => {
     const found = library.search(debounced);
+    if (showOutside && online.q === debounced) {
+      const more = <T extends Movie | Series>(list: T[], kind: 'movie' | 'series', match: (t: TMDBItem) => T | undefined) => {
+        const ids = new Set(list.map((x) => x.id));
+        return [...list, ...online.items.filter((x) => x.mediaType === kind && x.posterPath).flatMap((x) => { const t = match(x); if (!t || ids.has(t.id)) return []; ids.add(t.id); return [t]; })];
+      };
+      found.movies = more(found.movies, 'movie', library.matchMovie);
+      found.series = more(found.series, 'series', library.matchSeries);
+    }
     return { ...found, channels: found.channels.filter((c) => !hiddenChannels.has(c.id)) };
-  }, [debounced, library, hiddenChannels]);
+  }, [debounced, library, hiddenChannels, online, showOutside]);
   // Komt een zender vaker voor ("RTL 4", "Canal+ | RTL 4"), dan staat de map erbij om ze uit elkaar te houden
   const folderOf = useMemo(() => {
     const names = (c: Channel) => [`n:${normalize(c.name.split(/[|:]/).pop() ?? c.name)}`, ...(c.epgID ? [`e:${c.epgID.toLowerCase()}`] : [])];
@@ -215,7 +232,7 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
           </ScrollView>
 
           {counts.all === 0 ? (
-            <Text style={{ color: Theme.secondaryText, textAlign: 'center', marginTop: 50, fontSize: 16 }}>Niets gevonden in je playlist voor "{debounced}"</Text>
+            <Text style={{ color: Theme.secondaryText, textAlign: 'center', marginTop: 50, fontSize: 16 }}>Niets gevonden{showOutside ? '' : ' in je playlist'} voor "{debounced}"</Text>
           ) : null}
 
           {best && (filter === 'all' || (filter === 'movies' && best.item.subject.movie) || (filter === 'series' && best.item.subject.series)) ? (
@@ -281,7 +298,7 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
             </View>
           ) : null}
 
-          {!library.movies.length && !library.series.length ? (
+          {!library.movies.length && !library.series.length && !showOutside ? (
             <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 16, textAlign: 'center', paddingHorizontal: PAD, marginTop: 30 }}>
               Er staan geen films of series aan in je playlists.
             </Text>

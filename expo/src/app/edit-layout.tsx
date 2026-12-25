@@ -21,7 +21,7 @@ import { GENRE_ROWS } from '@/lib/discover';
 import { defaultLayout, FIXED_ROWS, inOrder, layoutIntroSeen, type LayoutGroup, needsLayoutIntro, rowOn, saveLayout, usePageLayout } from '@/lib/layout';
 import { useDownloads } from '@/lib/downloads';
 import { type FoundService, useServices } from '@/lib/services';
-import { setServiceImage, useServiceImages } from '@/lib/serviceArt';
+import { setServiceImage, setServiceTitle, useServiceImages, useUntitledServices } from '@/lib/serviceArt';
 import { discoverRaw, trendingOrEmpty } from '@/lib/tmdb';
 import { tmdbImage } from '@/lib/utils';
 import type { TMDBItem } from '@/lib/types';
@@ -190,6 +190,7 @@ function EditLayout({ kind }: { kind: Kind }) {
   };
 
   const own = useServiceImages();
+  const untitled = useUntitledServices();
   const [menu, setMenu] = useState<{ id: string; anchor: MenuAnchor }>();
   // Eerst het menu weg: iOS opent niets boven een venster dat nog sluit
   const change = (id: string, photo: boolean) => {
@@ -212,6 +213,8 @@ function EditLayout({ kind }: { kind: Kind }) {
   const tile = (t: Tile) => {
     const on = !!values[t.key];
     const url = (tab === 'providers' ? own[t.key] ?? t.image : undefined) ?? images[`${CACHE_VERSION}-${kind}-${tab}-${t.key}`];
+    // Zonder beeld blijft de naam staan, anders weet je niet welke dienst het is
+    const named = tab !== 'providers' || !untitled.has(t.key) || !url;
     if (tab === 'fixed') {
       const info = fixedInfo[t.key];
       return (
@@ -244,12 +247,12 @@ function EditLayout({ kind }: { kind: Kind }) {
             <Ionicons name={t.icon} size={28} color="rgba(255,255,255,0.35)" />
           </View>
         )}
-        <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.8)']} style={StyleSheet.absoluteFill} />
+        {named ? <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.8)']} style={StyleSheet.absoluteFill} /> : null}
         <View style={{ position: 'absolute', top: 8, right: 8 }}>
           <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? '#fff' : 'rgba(255,255,255,0.7)'} />
         </View>
         {on ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ring]} /> : null}
-        <Text numberOfLines={1} style={{ position: 'absolute', left: 10, right: 10, bottom: 8, color: on ? '#fff' : 'rgba(255,255,255,0.6)', fontSize: 16, fontWeight: '700' }}>{t.label}</Text>
+        {named ? <Text numberOfLines={1} style={{ position: 'absolute', left: 10, right: 10, bottom: 8, color: on ? '#fff' : 'rgba(255,255,255,0.6)', fontSize: 16, fontWeight: '700' }}>{t.label}</Text> : null}
       </View>
     );
   };
@@ -300,6 +303,7 @@ function EditLayout({ kind }: { kind: Kind }) {
           edit: { title: 'Bewerken', icon: <Ionicons name="create-outline" size={21} color="#fff" />, options: [
             { id: 'photo', label: own[menu.id] ? 'Andere foto kiezen' : 'Eigen foto kiezen', icon: <Ionicons name="image-outline" size={21} color="#fff" />, checked: !!own[menu.id], onPress: () => change(menu.id, true) },
             { id: 'auto', label: 'Wisselende beelden', icon: <Ionicons name="film-outline" size={21} color="#fff" />, checked: !own[menu.id], onPress: () => change(menu.id, false) },
+            { id: 'title', label: 'Titel tonen', icon: <Text style={{ color: '#fff', fontSize: 17, fontWeight: '500' }}>Aa</Text>, checked: !untitled.has(menu.id), onPress: () => { Haptics.selectionAsync().catch(() => {}); setServiceTitle(menu.id, untitled.has(menu.id)); } },
           ] },
         }} />
       ) : null}

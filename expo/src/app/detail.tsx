@@ -21,6 +21,7 @@ import { fullParam, Glass, GlassMenu, type MenuAnchor, PosterCard, RatingChips, 
 import { episodeKey, toggleEpisodeReminder, useReminders } from '@/lib/reminders';
 import { artKey, useCustomBackdrop } from '@/lib/customArt';
 import { chooseAndPlay, type SourceOption } from '@/lib/sources';
+import type { ServerTitle } from '@/lib/jellyfin';
 import { play } from '@/lib/player';
 import { usePref } from '@/lib/prefs';
 import * as TMDB from '@/lib/tmdb';
@@ -37,6 +38,8 @@ import { useLibrary, useUserData } from '@/state/AppState';
 
 const MaskedView = MaskedViewBase as unknown as ComponentType<{ style?: StyleProp<ViewStyle>; maskElement: ReactElement; children?: ReactNode }>;
 const PAD = 20;
+/** Niet langer wachten dan dit; daarna gaat het verder met wat er wel is */
+const inTime = <T,>(work: Promise<T>, ms: number, otherwise: T) => Promise.race([work, new Promise<T>((done) => setTimeout(() => done(otherwise), ms))]);
 
 /** Aflevering die nog moet uitkomen: het logo van de serie, gedimd. Ingedrukt houden voor een herinnering. */
 function SoonCard({ logoURL, title, label, date, reminded, onHold }: { logoURL?: string; title: string; label: string; date?: string; reminded: boolean; onHold(anchor: MenuAnchor): void }) {
@@ -78,6 +81,10 @@ export default function DetailScreen() {
   const [episodesLoading, setEpisodesLoading] = useState(false);
   const [episodesError, setEpisodesError] = useState<string>();
   const [expanded, setExpanded] = useState(false);
+  /** Dezelfde titel op je Jellyfin-servers; undefined = nog aan het zoeken */
+  const [servers, setServers] = useState<ServerTitle[]>();
+  const locating = useRef<Promise<ServerTitle[]>>(Promise.resolve([]));
+  const [preparing, setPreparing] = useState(false);
   const [seasonMeta, setSeasonMeta] = useState<Record<string, TMDB.SeasonEpisode[]>>({});
 
   const kind = subjectKind(subject);
@@ -90,6 +97,9 @@ export default function DetailScreen() {
   const backdrop = customBackdrop ?? autoBackdrop;
   const [metaOpen, setMetaOpen] = useState(false);
   const overview = subject.tmdb?.overview || details?.overview || subject.series?.plot || '';
+  /** De pagina is al gesloten: dan niet alsnog iets openen */
+  const left = useRef(false);
+  useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
   const heroHeight = Math.max(560, height * 0.72);
   const scrollY = useRef(new Animated.Value(0)).current;
   const stretch = {
@@ -129,7 +139,21 @@ export default function DetailScreen() {
       }
       if (cancelled) return;
       setSubject(next);
-      loadEpisodes(next);
+      const found = next.tmdb && library.hasServer ? library.locate(next.tmdb).catch(() => []) : Promise.resolve([]);
+      locating.current = found;
+      found.then((list) => {
+        if (cancelled) return;
+        setServers(list);
+        // Staat hij alleen op de server, dan komt het afspelen daarvandaan
+        const from = list.find((x) => (next.series ? x.series : x.movie));
+        if (!from || !(next.movie ?? next.series)?.outside) return;
+        const own = (o: { id: string; title: string; posterURL?: string }) => ({ id: o.id, title: o.title, posterURL: o.posterURL, tmdbID: next.tmdb!.id, categoryID: undefined, outside: true });
+        const known: DetailSubject = { tmdb: next.tmdb, ...(next.series ? { series: { ...from.series!, ...own(next.series) } } : { movie: { ...from.movie!, ...own(next.movie!) } }) };
+        library.remember(known);
+        setSubject(known);
+        if (known.series) loadEpisodes(known);
+      });
+      if (!next.series?.outside || next.series.sourceID) loadEpisodes(next);
       if (next.tmdb) {
         const [d, extra, f] = await Promise.all([
           TMDB.detailsOrUndefined(next.tmdb), TMDB.extraRatings(next.tmdb.id, next.tmdb.mediaType), TMDB.fullDetails(next.tmdb),
@@ -220,7 +244,13 @@ export default function DetailScreen() {
   })();
 
   const isWatched = userData.watched.has(itemID);
+  /** Van buiten je playlists: eerst kijken of je server hem heeft */
+  const outside = !!(subject.movie ?? subject.series)?.outside;
+  const searching = outside && library.hasServer && !servers;
+  const canPlay = subject.movie ? !!subject.movie.streamURL : subject.series ? episodes.length > 0 : false;
   const primaryTitle = (() => {
+    if (preparing) return 'Bronnen zoeken…';
+    if (outside && !canPlay && !episodesLoading) return searching ? 'Zoeken op je server…' : library.hasServer ? 'Niet op je server' : 'Niet in je playlist';
     if (isWatched && !(kind === 'series' ? resume?.resuming : movieResumable)) return 'Opnieuw kijken';
     if (kind === 'series') {
       if (resume) return `${resume.resuming ? 'Hervat' : 'Afspelen'} S${resume.episode.season}: E${resume.episode.number}`;
@@ -239,7 +269,6 @@ export default function DetailScreen() {
     return movieResumable && movieProgress ? progressFraction(movieProgress) : 0;
   })();
 
-  const canPlay = subject.movie ? !!subject.movie.streamURL : subject.series ? episodes.length > 0 : false;
 
   const episodeRequest = (episode: Episode): PlaybackRequest => ({
     itemID: episode.id, kind: 'series', url: episode.streamURL ?? '', title, subtitle: `S${episode.season} · E${episode.number}`,
@@ -276,9 +305,9 @@ export default function DetailScreen() {
   };
 
   /** Bronnen van een film (alle versies uit je playlists). */
-  const movieOptions = (): SourceOption[] => {
+  const movieOptions = async (): Promise<SourceOption[]> => {
     const list = movieVariants.length ? movieVariants : subject.movie ? [subject.movie] : [];
-    return list.filter((v) => v.streamURL).map((v) => ({
+    const own = list.filter((v) => v.streamURL && !library.onServer(v.playlistID)).map((v): SourceOption => ({
       id: v.id,
       url: v.streamURL,
       playlistName: library.playlistName(v.playlistID),
@@ -287,15 +316,32 @@ export default function DetailScreen() {
       loadTech: () => library.movieTech(v),
       play: () => playMovieSource(v),
     }));
+    const located = await inTime(locating.current, own.length ? 6000 : 25_000, []);
+    const ids = new Map([...list.filter((v) => library.onServer(v.playlistID) && v.streamID).map((v) => [`${v.playlistID}|${v.streamID}`, v] as const), ...located.flatMap((x) => (x.movie ? [[`${x.playlistID}|${x.serverID}`, x.movie] as const] : []))]);
+    const theirs = await Promise.all([...ids.values()].map((v) => serverOptions(v.playlistID, v.streamID!, v.streamURL, own.length > 0, (url) => playMovieSource({ ...v, streamURL: url }))));
+    return [...own, ...theirs.flat()];
   };
+  /** De versies van een film of aflevering op een Jellyfin-server */
+  const serverOptions = async (playlistID: string | undefined, serverID: string, standard: string | undefined, others: boolean, start: (url: string) => void, episode?: string): Promise<SourceOption[]> => {
+    const name = library.playlistName(playlistID);
+    // Reageert de server niet, dan gewoon proberen wat hij zelf als eerste geeft
+    const list = await inTime(library.versions(playlistID, serverID).catch(() => undefined), others ? 15_000 : 40_000, undefined);
+    if (!list) return standard ? [{ id: serverID, playlistName: name, rawName: title, episode, play: () => start(standard) }] : [];
+    return list.map((x) => ({ id: x.id, playlistName: name, rawName: x.name, episode, detail: name, tech: x.tech, play: () => start(x.url) }));
+  };
+  const nothing = () => Alert.alert('Geen bron gevonden', 'Er is op dit moment niets om af te spelen voor deze titel.');
 
   /** Bronnen van een aflevering: dezelfde aflevering in alle versies van de serie. */
   const playEpisodeWithSources = async (ep: Episode) => {
     if (!subject.series) return;
-    const variants = seriesVariants.length ? seriesVariants : [subject.series];
+    setPreparing(true);
+    const located = await inTime(locating.current, 6000, []);
+    const variants = [...(seriesVariants.length ? seriesVariants : [subject.series])];
+    for (const x of located) if (x.series && !variants.some((v) => v.playlistID === x.playlistID && v.sourceID === x.serverID)) variants.push(x.series);
     const lists = await Promise.all(variants.map(async (v) => ({ v, eps: await library.episodes(v).catch(() => [] as Episode[]) })));
-    const options: SourceOption[] = lists.flatMap(({ v, eps }) => {
+    const options: SourceOption[] = (await Promise.all(lists.map(async ({ v, eps }): Promise<SourceOption[]> => {
       const e = eps.find((x) => x.season === ep.season && x.number === ep.number);
+      if (e && library.onServer(v.playlistID)) return serverOptions(v.playlistID, e.id.replace(/^ep-/, ''), e.streamURL, lists.length > 1, (url) => playEpisode({ ...ep, streamURL: url }), `S${e.season}: E${e.number}`);
       return e?.streamURL ? [{
         id: `${v.id}|${e.id}`,
         url: e.streamURL,
@@ -307,9 +353,11 @@ export default function DetailScreen() {
         // Voortgang en vinkjes horen bij de aflevering, welke versie je ook kiest
         play: () => playEpisode({ ...ep, streamURL: e.streamURL }),
       }] : [];
-    });
+    }))).flat();
+    setPreparing(false);
+    if (left.current) return;
     const p = userData.progress[ep.id];
-    if (!options.length) { playEpisode(ep); return; }
+    if (!options.length) { if (library.onServer(subject.series.playlistID)) nothing(); else playEpisode(ep); return; }
     const tvID = subject.tmdb?.mediaType === 'series' ? subject.tmdb.id : undefined;
     chooseAndPlay({
       key: subject.series.id, title, logoURL: details?.logoURL, wide: true, imageURL: metaFor(ep)?.stillURL ?? ep.imageURL ?? customBackdrop ?? details?.cleanBackdrop ?? backdrop,
@@ -319,13 +367,19 @@ export default function DetailScreen() {
     });
   };
 
-  const playPrimary = () => {
+  const playPrimary = async () => {
+    if (preparing) return;
     const movie = subject.movie;
     if (movie?.streamURL) {
       // Met een logo hoort er een beeld zonder tekst bij, anders staat de titel er dubbel
       const scene = customBackdrop ?? details?.cleanBackdrop ?? tmdbBackdrop(subject.tmdb);
       const clean = details?.logoURL ? details.cleanPoster ?? scene : undefined;
-      chooseAndPlay({ key: movie.id, title, year, logoURL: clean ? details?.logoURL : undefined, wide: !!clean && !details?.cleanPoster, imageURL: clean ?? poster ?? backdrop, options: movieOptions(), resuming: !!movieResumable });
+      setPreparing(true);
+      const options = await movieOptions();
+      setPreparing(false);
+      if (left.current) return;
+      if (!options.length) { nothing(); return; }
+      chooseAndPlay({ key: movie.id, title, year, logoURL: clean ? details?.logoURL : undefined, wide: !!clean && !details?.cleanPoster, imageURL: clean ?? poster ?? backdrop, options, resuming: !!movieResumable });
     } else if (subject.series) {
       // Hele serie gezien: weer bij de eerste aflevering beginnen, zonder vinkjes
       const again = isWatched && !resume?.resuming;
@@ -402,10 +456,10 @@ export default function DetailScreen() {
               <Pressable onPress={playPrimary} disabled={!canPlay}
                 style={{ flex: 1, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: primaryProgress > 0 ? '#D6D6D6' : '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: canPlay ? 1 : 0.45 }}>
                 {primaryProgress > 0 ? <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(8, primaryProgress * 100)}%`, backgroundColor: '#fff' }} /> : null}
-                <Ionicons name="play" size={20} color="#000" />
+                {preparing || searching ? <Loader size={20} color="#000" /> : <Ionicons name="play" size={20} color="#000" />}
                 <Text numberOfLines={1} style={{ color: '#000', fontSize: 19, fontWeight: '700' }}>{primaryTitle}</Text>
               </Pressable>
-              <CircleButton icon={isFavorite ? 'heart' : 'heart-outline'} color={isFavorite ? '#F0524C' : '#fff'} label={isFavorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten'} onPress={() => userData.toggleFavorite(itemID)} />
+              <CircleButton icon={isFavorite ? 'heart' : 'heart-outline'} color={isFavorite ? '#F0524C' : '#fff'} label={isFavorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten'} onPress={() => { if (outside) library.remember(subject); userData.toggleFavorite(itemID); }} />
               {canPlay ? <DownloadButton id={movieDownload?.itemID} seriesID={subject.series?.id} onPress={download} /> : null}
             </View>
           </View>
@@ -446,7 +500,7 @@ export default function DetailScreen() {
                   const line = [date, minutes].filter(Boolean).join(' · ');
                   return (
                     <EpisodeCard key={ep.id} label={`S${ep.season}: E${ep.number} · ${name}`} plot={plot} line={line || undefined} image={image} done={!!done} progress={p && p.position > 20 ? progressFraction(p) : undefined}
-                      seriesID={subject.series?.id} request={episodeRequest(ep)} onPress={() => playEpisodeWithSources(ep)} />
+                      seriesID={subject.series?.id} request={episodeRequest(ep)} onPress={() => { if (!preparing) playEpisodeWithSources(ep).catch(() => setPreparing(false)); }} />
                   );
                 })}
                 {upcoming.map((ep) => (

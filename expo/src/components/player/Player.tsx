@@ -26,7 +26,8 @@ import { SubtitleText } from '@/components/SubtitleText';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { AppleSurface } from './AppleSurface';
 import { useFreeRotation } from '@/lib/orientation';
-import { useScrobble } from '@/lib/scrobble';
+import { withoutVersion } from '@/lib/jellyfin';
+import { useScrobble, useServerReport } from '@/lib/scrobble';
 import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
@@ -349,7 +350,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   // MARK: Afleveringen
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   useEffect(() => {
-    const series = request.seriesID ? library.snapshot.series.find((s) => s.id === request.seriesID) : undefined;
+    const series = request.seriesID ? library.seriesByID(request.seriesID) : undefined;
     if (!series) return;
     let alive = true;
     library.episodes(series).then((list) => { if (alive) setEpisodes(list); }).catch(() => {});
@@ -376,13 +377,19 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   /** Dezelfde aflevering in alle versies van de serie */
   const versions = async (e: Episode) => (await Promise.all(library.seriesVariants(request.seriesID ?? '').map(async (v) => ({ v, eps: await library.episodes(v).catch(() => [] as Episode[]) }))))
     .flatMap(({ v, eps }) => { const x = eps.find((y) => y.season === e.season && y.number === e.number); return x?.streamURL ? [{ v, e: x, url: x.streamURL }] : []; });
+  /** Van een Jellyfin-server alle versies, zodat ook daar de beste wordt gekozen */
+  const allVersions = async (e: Episode) => (await Promise.all((await versions(e)).map(async (x) => {
+    if (!library.onServer(x.v.playlistID)) return [x];
+    const list = await library.versions(x.v.playlistID, x.e.id.replace(/^ep-/, '')).catch(() => []);
+    return list.length ? list.map((y) => ({ v: { ...x.v, name: y.name }, e: { ...x.e, tech: y.tech }, url: y.url })) : [x];
+  }))).flat();
   const picking = useRef<string>(undefined);
   /** Aflevering meteen afspelen, in de versie die bovenaan staat volgens Instellingen → Speler → Bronnen sorteren */
   const pickEpisode = async (e: Episode) => {
     setPanel(undefined);
     if (!e.streamURL || e.id === episode?.id) return;
     picking.current = e.id;
-    const list = await versions(e).catch(() => []);
+    const list = await allVersions(e).catch(() => []);
     // Ondertussen iets anders gekozen
     if (picking.current !== e.id) return;
     const [best] = sortSources(list.map(({ v, e: x, url }) => ({ id: v.id, url, playlistName: '', rawName: v.name, tech: x.tech, play: () => {} })), getSourcePrefs().sort);
@@ -396,7 +403,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const segments = useMemo(() => merge(request.seriesID ? chapterSegments(chapters, time.duration) : [], online), [chapters, online, time.duration, request.seriesID]);
   const skipped = useRef<Segment>(undefined);
   /** TMDB-nummer van deze film of serie, voor introtijden en online ondertitels */
-  const findOwn = () => (request.seriesID ? library.snapshot.series.find((s) => s.id === request.seriesID) : library.snapshot.movies.find((m) => m.id === request.itemID));
+  const findOwn = () => (request.seriesID ? library.seriesByID(request.seriesID) : library.movieByID(request.itemID));
   const findTMDB = async (): Promise<number | undefined> => {
     const own = findOwn();
     if (own?.tmdbID) return own.tmdbID;
@@ -473,6 +480,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const logo = title ? request.logoURL ?? (foundLogo?.title === title ? foundLogo.url : undefined) : undefined;
 
   // MARK: Trakt en Simkl: doorgeven wat je kijkt, terwijl je kijkt
+  useServerReport({ url: request.url, active: vod && known, playing, position: time.position });
   useScrobble({
     item: `${request.itemID}|${episode?.id ?? ''}`, active: vod && known && (!request.seriesID || !!episode), playing,
     percent: time.duration > 0 ? (time.position / time.duration) * 100 : 0, finished: (percent) => percent > 93,
@@ -567,6 +575,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       if (engineIndex + 1 < engines.length) { restart(engineIndex + 1); return; }
       // Vaak is de vorige zender op de server nog niet afgesloten: één keer opnieuw
       if (!known && !revivals.current.length && (engine !== 'apple' || appleCanOpen(request.url)) && revive()) return;
+      // De gekozen versie bestaat op de server niet meer: dan de eerste die er wel is
+      const other = withoutVersion(request.url);
+      if (other) { switchTo({ ...request, url: other, startAt: time.position || request.startAt }); return; }
       setErrorText(engine === 'apple' && !appleCanOpen(request.url)
         ? `Dit is een .${fileType(request.url)}-bestand. Dat speelt pas in de eigen Watchtivo-app, niet in Expo Go.`
         : message ?? 'Deze stream kan niet worden afgespeeld.');

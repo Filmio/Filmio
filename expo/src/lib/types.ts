@@ -48,6 +48,8 @@ export interface Movie {
   streamID?: string;
   /** Uit welke playlist deze film komt */
   playlistID?: string;
+  /** Staat in geen enkele playlist */
+  outside?: boolean;
 }
 
 export interface Episode {
@@ -82,6 +84,8 @@ export interface Series {
   /** Uit welke playlist deze serie komt (nodig om afleveringen op te halen). */
   playlistID?: string;
   episodes: Episode[]; // alleen gevuld bij M3U
+  /** Staat in geen enkele playlist */
+  outside?: boolean;
 }
 
 export interface Channel {
@@ -128,7 +132,7 @@ export interface Programme {
 
 export const emptySnapshot = (): LibrarySnapshot => ({ movies: [], series: [], channels: [], categories: [], loadedAt: 0 });
 
-export type PlaylistKind = 'xtream' | 'm3u';
+export type PlaylistKind = 'xtream' | 'm3u' | 'jellyfin';
 
 /** Hoe vaak een playlist automatisch wordt vernieuwd. */
 export type PlaylistRefresh = 'general' | 'manual' | 'startup' | '4h' | '6h' | '8h' | '12h' | '24h' | '36h';
@@ -166,6 +170,10 @@ export interface Playlist {
   epgProvider?: boolean;
   /** Extra (aangepaste) EPG-bronnen. */
   epgSources?: EPGSource[];
+  /** Jellyfin: favorieten van de server overnemen (standaard aan), jouw favorieten op de server zetten (standaard uit) en kijkvoortgang gelijk houden (standaard aan) */
+  favoritesIn?: boolean;
+  favoritesOut?: boolean;
+  syncProgress?: boolean;
 }
 
 export interface EPGSource {
@@ -179,7 +187,7 @@ export interface EPGSource {
 export const customEPGSources = (p: Playlist): EPGSource[] =>
   p.epgSources ?? (p.epgURL ? [{ id: 'legacy', name: 'Eigen EPG', url: p.epgURL, enabled: true }] : []);
 
-/** Gegevens van een Xtream-account (player_api.php zonder actie). */
+/** Gegevens van een account bij de aanbieder of op de server. */
 export interface AccountInfo {
   status?: string;
   createdAt?: number;
@@ -187,6 +195,9 @@ export interface AccountInfo {
   activeConnections?: number;
   maxConnections?: number;
   formats?: string[];
+  /** Jellyfin: naam en versie van de server */
+  server?: string;
+  version?: string;
 }
 
 export interface WatchProgress {

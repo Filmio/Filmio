@@ -34,6 +34,8 @@ export interface Prefs {
   channelFolderSort: 'default' | 'manual' | 'az' | 'za';
   titleSort: 'recent' | 'az' | 'year' | 'rating' | 'playlist';
   titleFavSort: 'default' | 'az' | 'added' | 'year';
+  /** Uit = ook films en series tonen die in geen enkele playlist staan */
+  onlyPlaylist: boolean;
   hideAnime: boolean;
   hideAdult: boolean;
   // Speler
@@ -83,7 +85,7 @@ export interface Prefs {
 
 const DEFAULTS: Prefs = {
   channelSort: 'manual', channelFavSort: 'default', channelFolderSort: 'default', titleSort: 'recent', titleFavSort: 'default',
-  hideAnime: false, hideAdult: false,
+  onlyPlaylist: true, hideAnime: false, hideAdult: false,
   engineLive: 'auto', engineVOD: 'auto', audioLang: '', subtitles: 'vod', subtitleLang: '', forced: false, asyncDecode: true,
   tools: TOOLS_DEFAULT, autoNext: true, nextButton: true, nextBefore: 0, skipIntro: true, autoSkipIntro: false, back: 10, forward: 10,
   liveRewind: true, liveWindow: 60, liveStep: 15, subtitleStyle: SUBTITLE_DEFAULT, subtitleNormal30: true,
