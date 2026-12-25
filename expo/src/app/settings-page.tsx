@@ -41,7 +41,7 @@ export function accountStatusLine(p: Playlist, info: AccountInfo | null | undefi
   if (info === undefined) parts.push('● Controleren…');
   else if (info === null) parts.push('● Offline');
   else parts.push(info.status && !/active/i.test(info.status) ? `● ${info.status}` : '● Online');
-  if (p.kind === 'jellyfin') parts.push(p.showVOD === false ? 'Niets zichtbaar' : 'Jellyfin');
+  if (p.kind === 'jellyfin') parts.push('Jellyfin');
   else if (p.showLive === false && p.showVOD !== false) parts.push('Alleen VOD');
   else if (p.showVOD === false && p.showLive !== false) parts.push('Alleen live tv');
   else if (p.showVOD === false && p.showLive === false) parts.push('Niets zichtbaar');

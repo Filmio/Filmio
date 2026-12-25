@@ -103,9 +103,9 @@ export default function AccountScreen() {
       </SettingsCard>}
 
       <SettingsCard title="Zichtbaarheid">
-        <ToggleRow label="Account ingeschakeld" value={enabled} onChange={(v) => set({ enabled: v })} />
+        <ToggleRow label="Account ingeschakeld" value={enabled} onChange={(v) => set({ enabled: v })} last={server} />
         {server ? null : <ToggleRow label="Live TV" value={draft.showLive !== false} disabled={!enabled} onChange={(v) => set({ showLive: v })} />}
-        <ToggleRow label="Films en series" value={draft.showVOD !== false} disabled={!enabled} onChange={(v) => set({ showVOD: v })} last />
+        {server ? null : <ToggleRow label="Films en series" value={draft.showVOD !== false} disabled={!enabled} onChange={(v) => set({ showVOD: v })} last />}
       </SettingsCard>
 
       {server ? <ServerOptions value={draft} onChange={set} /> : null}

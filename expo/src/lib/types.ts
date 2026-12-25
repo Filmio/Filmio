@@ -170,9 +170,7 @@ export interface Playlist {
   epgProvider?: boolean;
   /** Extra (aangepaste) EPG-bronnen. */
   epgSources?: EPGSource[];
-  /** Jellyfin: favorieten van de server overnemen (standaard aan), jouw favorieten op de server zetten (standaard uit) en kijkvoortgang gelijk houden (standaard aan) */
-  favoritesIn?: boolean;
-  favoritesOut?: boolean;
+  /** Jellyfin: kijkvoortgang gelijk houden (standaard aan) */
   syncProgress?: boolean;
 }
 
