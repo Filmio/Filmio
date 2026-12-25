@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.89.1', date: '2026-12-25', title: "White heart on Live",
+    intro: "Favourite channels now have the same heart as films and series.",
+    improved: [
+      { title: "White heart", text: "On Live, the heart next to a favourite channel is now filled and white instead of red, just like on the posters of films and series." },
+    ],
+  },
+  {
     version: '1.89.0', date: '2026-12-25', title: "Only the streaming services you really have",
     intro: "Watchtivo now looks in your playlist to see which streaming services are in it, and shows them together in one row.",
     added: [
