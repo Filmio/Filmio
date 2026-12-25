@@ -250,7 +250,7 @@ export default function DetailScreen() {
   const canPlay = subject.movie ? !!subject.movie.streamURL : subject.series ? episodes.length > 0 : false;
   const primaryTitle = (() => {
     if (preparing) return 'Bronnen zoeken…';
-    if (outside && !canPlay && !episodesLoading) return searching ? 'Zoeken op je server…' : library.hasServer ? 'Niet op je server' : 'Niet in je playlist';
+    if (outside && !canPlay && !episodesLoading) return searching ? 'Zoeken op je server…' : 'Niet beschikbaar';
     if (isWatched && !(kind === 'series' ? resume?.resuming : movieResumable)) return 'Opnieuw kijken';
     if (kind === 'series') {
       if (resume) return `${resume.resuming ? 'Hervat' : 'Afspelen'} S${resume.episode.season}: E${resume.episode.number}`;

@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.91.1', date: '2026-12-25', title: "Clearer text for titles you cannot play",
+    intro: "A small change to the page of a film or series.",
+    improved: [
+      { title: "Not available", text: "If you open a film or series that is not in your playlists and not on your Jellyfin server either, the button now simply says “Niet beschikbaar” (not available)." },
+    ],
+  },
+  {
     version: '1.91.0', date: '2026-12-25', title: "Connect your Jellyfin server",
     intro: "Watch films and series from your own Jellyfin server next to your playlists, and choose whether you also want to see titles that are in none of your playlists.",
     added: [
