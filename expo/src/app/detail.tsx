@@ -12,7 +12,7 @@ import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurredBackdrop } from '@/components/MediaHome';
-import { Bouncy, Pop } from '@/components/motion';
+import { Bouncy, Pop, reduceMotion } from '@/components/motion';
 import { DownloadButton, tapDownload } from '@/components/DownloadButton';
 import { EpisodeCard } from '@/components/EpisodeCard';
 import { MENU_ROW, MorphBar, MorphRow } from '@/components/MorphBar';
@@ -248,7 +248,7 @@ export default function DetailScreen() {
   const outside = !!(subject.movie ?? subject.series)?.outside;
   const searching = outside && library.hasServer && !servers;
   const canPlay = subject.movie ? !!subject.movie.streamURL : subject.series ? episodes.length > 0 : false;
-  /** Nog aan het zoeken: de knop loopt vol met wit tot het zover is */
+  /** Nog aan het zoeken: de knop is dan een draaiend rondje */
   const seeking = preparing || searching || (episodesLoading && !episodes.length);
   const primaryTitle = (() => {
     if (outside && !canPlay && !episodesLoading && !searching) return 'Niet beschikbaar';
@@ -454,13 +454,7 @@ export default function DetailScreen() {
           {/* Knoppen */}
           <View style={{ paddingHorizontal: PAD, gap: 12 }}>
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-              <Pressable onPress={playPrimary} disabled={!canPlay || preparing} accessibilityRole="button" accessibilityState={{ busy: seeking, disabled: !canPlay }}
-                style={{ flex: 1, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: primaryProgress > 0 ? '#D6D6D6' : '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: canPlay || seeking ? 1 : 0.45 }}>
-                {primaryProgress > 0 ? <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(8, primaryProgress * 100)}%`, backgroundColor: '#fff' }} /> : null}
-                <Filling busy={seeking} />
-                <Ionicons name="play" size={20} color="#000" />
-                <Text numberOfLines={1} style={{ color: '#000', fontSize: 19, fontWeight: '700' }}>{primaryTitle}</Text>
-              </Pressable>
+              <PlayButton title={primaryTitle} progress={primaryProgress} busy={seeking} tapped={preparing} disabled={!canPlay} onPress={playPrimary} />
               <CircleButton icon={isFavorite ? 'heart' : 'heart-outline'} color={isFavorite ? '#F0524C' : '#fff'} label={isFavorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten'} onPress={() => { if (outside) library.remember(subject); userData.toggleFavorite(itemID); }} />
               {canPlay ? <DownloadButton id={movieDownload?.itemID} seriesID={subject.series?.id} onPress={download} /> : null}
             </View>
@@ -644,38 +638,47 @@ export default function DetailScreen() {
   );
 }
 
-/** Zo breed is de zachte rand van het wit */
-const EDGE = 44;
-/** De knop loopt van links naar rechts vol met wit: eerst vlot, dan steeds rustiger, en in één keer helemaal zodra het klaar is. */
-function Filling({ busy }: { busy: boolean }) {
+const TALL = 52;
+/** Afspeelknop. Tijdens het zoeken krimpt hij tot een rondje dat draait; is het klaar, dan groeit hij weer terug. */
+function PlayButton({ title, progress, busy, tapped, disabled, onPress }: { title: string; /** Hoe ver je was, 0 tot 1 */ progress: number; /** Nog aan het zoeken */ busy: boolean; /** Omdat je op de knop drukte */ tapped: boolean; disabled: boolean; onPress(): void }) {
   const [width, setWidth] = useState(0);
-  const [shown, setShown] = useState(false);
-  const v = useRef(new Animated.Value(0)).current;
+  const [round, setRound] = useState(false);
+  const v = useRef(new Animated.Value(0)).current; // 0 = hele knop, 1 = rondje
   useEffect(() => {
     if (busy) {
-      // Is het er zo, dan hoeft de knop niet even op te lichten
+      // Is het er zo, dan blijft de knop gewoon staan. Bij het openen van de pagina wachten we wat langer
       const timer = setTimeout(() => {
-        v.setValue(0);
-        setShown(true);
-        Animated.sequence([
-          Animated.timing(v, { toValue: 0.62, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-          Animated.timing(v, { toValue: 0.93, duration: 16_000, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        ]).start();
-      }, 150);
+        setRound(true);
+        Animated.timing(v, { toValue: 1, duration: reduceMotion() ? 0 : 340, easing: Easing.bezier(0.4, 0, 0.1, 1), useNativeDriver: true }).start();
+      }, tapped ? 150 : 600);
       return () => clearTimeout(timer);
     }
     v.stopAnimation();
-    Animated.timing(v, { toValue: 1, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(({ finished }) => { if (finished) setShown(false); });
-  }, [busy, v]);
+    Animated.timing(v, { toValue: 0, duration: reduceMotion() ? 0 : 300, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start(({ finished }) => { if (finished) setRound(false); });
+  }, [busy, tapped, v]);
+  // De knop bestaat uit twee ronde uiteinden met een vlak ertussen: zo blijft hij bij het krimpen mooi rond
+  const inward = Math.max(0, (width - TALL) / 2);
+  const cap = { position: 'absolute', top: 0, width: TALL, height: TALL, borderRadius: TALL / 2, backgroundColor: '#fff' } as const;
+  const idle = disabled && !busy;
   return (
-    <View pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: 26 }, shown ? { backgroundColor: '#C4C4C4' } : null]}>
-      {shown && width ? (
-        <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: width + EDGE, flexDirection: 'row', transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-width - EDGE, 0] }) }] }}>
-          <View style={{ width, backgroundColor: '#fff' }} />
-          <LinearGradient colors={['#fff', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: EDGE + 1, marginLeft: -1 }} />
-        </Animated.View>
-      ) : null}
-    </View>
+    <Pressable onPress={onPress} disabled={disabled || busy} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ busy, disabled }} style={{ flex: 1, height: TALL, opacity: idle ? 0.45 : 1 }}>
+      {round && width ? (
+        <>
+          <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, left: TALL / 2, right: TALL / 2, backgroundColor: '#fff', transform: [{ scaleX: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.001] }) }] }} />
+          <Animated.View style={[cap, { left: 0, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, inward] }) }] }]} />
+          <Animated.View style={[cap, { right: 0, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, -inward] }) }] }]} />
+          <Animated.View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', opacity: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0, 1] }) }]}><Loader size={30} color="#000" /></Animated.View>
+        </>
+      ) : (
+        <View style={[StyleSheet.absoluteFill, { borderRadius: TALL / 2, overflow: 'hidden', backgroundColor: progress > 0 ? '#D6D6D6' : '#fff' }]}>
+          {progress > 0 ? <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(8, progress * 100)}%`, backgroundColor: '#fff' }} /> : null}
+        </View>
+      )}
+      <Animated.View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 0, 0] }) }}>
+        <Ionicons name="play" size={20} color="#000" />
+        <Text numberOfLines={1} style={{ color: '#000', fontSize: 19, fontWeight: '700' }}>{title}</Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 

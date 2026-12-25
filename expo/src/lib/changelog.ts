@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.91.7', date: '2026-12-25', title: "The play button turns into a circle",
+    intro: "A new animation while Watchtivo looks for sources.",
+    improved: [
+      { title: "From button to circle", text: "Tap Play on the page of a film or series and the button shrinks into a white circle that spins while Watchtivo looks for sources in your playlists and on your Jellyfin server. As soon as they are found it grows back, and Choose source or the player opens. If the sources are there right away, the button stays as it is." },
+    ],
+  },
+  {
     version: '1.91.6', date: '2026-12-25', title: "A calmer play button",
     intro: "Looking for sources no longer changes the text on the button.",
     improved: [
