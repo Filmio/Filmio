@@ -39,8 +39,8 @@ function Arrive({ row, until, children }: { row: number; until: { current: numbe
   return <Animated.View style={{ opacity: v, transform: [{ translateY }, { scale }] }}>{children}</Animated.View>;
 }
 
-export function PosterGrid({ items, header, footer, dimsUnavailable, hideHeart }: {
-  items: PosterItem[]; header?: React.ReactElement; footer?: React.ReactElement; dimsUnavailable?: boolean; hideHeart?: boolean;
+export function PosterGrid({ items, header, footer, dimsUnavailable }: {
+  items: PosterItem[]; header?: React.ReactElement; footer?: React.ReactElement; dimsUnavailable?: boolean;
 }) {
   const { columns, itemWidth } = useGridColumns();
   // Telt vanaf het moment dat de eerste posters er zijn
@@ -62,7 +62,7 @@ export function PosterGrid({ items, header, footer, dimsUnavailable, hideHeart }
       renderItem={({ item, index }) => (
         <View style={{ width: itemWidth, gap: 6 }}>
           <Arrive row={Math.floor(index / columns)} until={until}>
-            <PosterCard item={item} width={itemWidth} dimsUnavailable={dimsUnavailable} hideHeart={hideHeart} />
+            <PosterCard item={item} width={itemWidth} dimsUnavailable={dimsUnavailable} />
           </Arrive>
         </View>
       )}
@@ -137,7 +137,7 @@ export function LibraryBrowser({ kind, initialCategory, embedded, folder }: { ki
   return (
     <View style={{ flex: 1 }}>
       <AmbientBackground url={items[0]?.posterURL} />
-      <PosterGrid items={items} header={header} footer={empty} hideHeart={category === FAVORITES_ID} />
+      <PosterGrid items={items} header={header} footer={empty} />
     </View>
   );
 }

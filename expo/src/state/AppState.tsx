@@ -1049,15 +1049,13 @@ function UserDataProvider({ children }: { children: ReactNode }) {
     },
   };
 
-  // Posters kijken alleen hiernaar: tijdens het kijken verandert de kijkpositie steeds, maar dit niet
-  const marks = useMemo(() => ({ favorites, watched }), [favorites, watched]);
-  return <UserDataContext.Provider value={value}><MarksContext.Provider value={marks}>{children}</MarksContext.Provider></UserDataContext.Provider>;
+  // Posters kijken alleen naar de vinkjes: tijdens het kijken verandert de kijkpositie steeds, maar dit niet
+  return <UserDataContext.Provider value={value}><WatchedContext.Provider value={watched}>{children}</WatchedContext.Provider></UserDataContext.Provider>;
 }
 
-const NO_MARKS = { favorites: new Set<string>(), watched: new Set<string>() };
-const MarksContext = createContext<{ favorites: Set<string>; watched: Set<string> }>(NO_MARKS);
-/** Alleen hartjes en vinkjes; lichter dan useUserData */
-export const useMarks = () => useContext(MarksContext);
+const WatchedContext = createContext<Set<string>>(new Set());
+/** Alleen de vinkjes; lichter dan useUserData */
+export const useWatched = () => useContext(WatchedContext);
 
 export function useUserData() {
   const ctx = useContext(UserDataContext);

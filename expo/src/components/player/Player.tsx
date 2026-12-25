@@ -33,7 +33,7 @@ import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
 import { ChannelGuide } from './ChannelGuide';
-import { ArchiveBottom, CenterButtons, EPISODE_LINE, LiveBottom, type ToolProps, TopBar, VodBottom } from './Controls';
+import { ArchiveBottom, CenterButtons, LiveBottom, type ToolProps, TopBar, VodBottom } from './Controls';
 import { appleCanOpen, engineAvailable, engineOrder, fileType, preferredEngine } from './engines';
 import { EpisodePanel } from './EpisodePanel';
 import { type MenuItem, PlayerMenu } from './Menu';
@@ -485,22 +485,6 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     };
   };
 
-  /** Logo van de film of serie, onder in beeld */
-  const [foundLogo, setFoundLogo] = useState<{ title: string; url?: string }>();
-  const title = vod ? request.seriesID ?? request.itemID : undefined;
-  useEffect(() => {
-    if (!title || request.logoURL || !library.snapshot.loadedAt) return;
-    let alive = true;
-    (async () => {
-      const own = findOwn();
-      const item = await TMDB.resolve(own?.tmdbID, own?.title ?? request.title, own?.year, request.seriesID ? 'series' : 'movie');
-      const url = item && (await TMDB.detailsOrUndefined(item))?.logoURL;
-      if (alive) setFoundLogo({ title, url });
-    })().catch(() => {});
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, request.logoURL, library.snapshot.loadedAt]);
-  const logo = title ? request.logoURL ?? (foundLogo?.title === title ? foundLogo.url : undefined) : undefined;
 
   // MARK: Trakt en Simkl: doorgeven wat je kijkt, terwijl je kijkt
   useServerReport({ url: request.url, active: vod && known, playing, position: time.position });
@@ -898,9 +882,8 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     : undefined;
   // Ondertitels schuiven rustig mee als de bediening verschijnt of verdwijnt
   const controls = visible && !locked && panel !== 'episodes';
-  const lifted = vod && subtitle && !landscape ? EPISODE_LINE : 0;
   const cueShift = useRef(new Animated.Value(0)).current;
-  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 + lifted : 0) + (card ? CARD_HEIGHT + 12 : skipButton ? 52 : 0));
+  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 : 0) + (card ? CARD_HEIGHT + 12 : skipButton ? 52 : 0));
   useEffect(() => { Animated.timing(cueShift, { toValue: cueTo, duration: reduceMotion() ? 0 : 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [cueTo, cueShift]);
   const shownCue = mine ? onlineCue : cue;
   const cueStyle = choices.subtitleStyle.system ? { position: 'bottom' as const, margin: 0 } : choices.subtitleStyle;
@@ -948,12 +931,12 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
             {live
               ? <LiveBottom name={request.title} logo={request.imageURL} now={now} behind={livePaused || behind > 5 ? behind : undefined} paused={livePaused} programmes={programmes} {...tools} />
               : aired ? <ArchiveBottom name={aired.name} logo={aired.logoURL} programme={aired.programme} programmes={airedGuide} position={time.position} onSeek={seek} onScrub={setScrubbing} {...tools} />
-              : <VodBottom title={request.title} logo={logo} subtitle={subtitle} position={time.position} duration={time.duration} marks={marks} onSeek={seek} onScrub={setScrubbing} {...tools} />}
+              : <VodBottom title={request.title} subtitle={subtitle} position={time.position} duration={time.duration} marks={marks} onSeek={seek} onScrub={setScrubbing} {...tools} />}
           </>
         )}
       </Animated.View>
 
-      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 + lifted : 14)} />
+      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 : 14)} />
 
       <NextCard next={card} left={time.duration - time.position} total={time.duration - nextFrom} auto={choices.autoNext} right={insets.right + 24} bottom={Math.max(insets.bottom, 14) + 10} width={Math.min(356, width - insets.left - insets.right - 48)}
         onPlay={() => { if (following) pickEpisode(following).catch(() => {}); }} onDismiss={() => setNoCard(request.itemID)} />

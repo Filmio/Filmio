@@ -71,13 +71,20 @@ export function JellyfinSync() {
         entries.push({ id: to.id, kind: x.kind, title: show?.title ?? x.title.movie?.title ?? x.tmdb.title, ...(x.episode ? { subtitle: `S${x.episode.season} · E${x.episode.number}`, seriesID: to.seriesID } : {}), imageURL: x.image, streamURL: url, position: x.position, duration: x.duration, updatedAt: x.at });
       }
       const done: string[] = [];
+      const shows = new Set<string>();
       for (const x of seen) {
         const to = await place(x);
         const now = to && data.progress[to.id];
         // Op de server verder en helemaal uitgekeken: dan hoort de film hier niet meer bij Verder kijken
         if (to && !to.seriesID && now && !now.dismissed && !isFinished(now) && x.at > now.updatedAt) latest.current.user.dismiss(to.id);
         // Kijk je hem hier op dit moment opnieuw, dan geen vinkje
-        if (to && !data.watched.has(to.id) && !(now && !isFinished(now) && now.updatedAt > x.at)) done.push(to.id);
+        if (to && !data.watched.has(to.id) && !(now && !isFinished(now) && now.updatedAt > x.at)) { done.push(to.id); if (to.seriesID) shows.add(to.seriesID); }
+      }
+      // Series die nu helemaal gezien zijn, krijgen zelf ook een vinkje
+      for (const id of shows) {
+        const show = lib.seriesByID(id);
+        const list = show && !data.watched.has(id) ? await lib.episodes(show).catch(() => []) : [];
+        if (list.length && list.every((e) => data.watched.has(e.id) || done.includes(e.id))) done.push(id);
       }
       if (!alive) return;
       if (entries.length) latest.current.user.mergeProgress(entries);

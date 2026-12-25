@@ -244,6 +244,10 @@ export default function DetailScreen() {
   })();
 
   const isWatched = userData.watched.has(itemID);
+  // Alle afleveringen gezien, ook als je ze los hebt aangevinkt of als ze van Trakt of je server komen: dan krijgt de serie zelf ook een vinkje
+  const allSeen = kind === 'series' && episodes.length > 0 && episodes.every((e) => userData.watched.has(e.id));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (allSeen && !isWatched) userData.markWatched(itemID); }, [allSeen, isWatched, itemID]);
   /** Van buiten je playlists: eerst kijken of je server hem heeft */
   const outside = !!(subject.movie ?? subject.series)?.outside;
   const searching = outside && library.hasServer && !servers;

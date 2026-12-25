@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.97.0', date: '2026-12-25', title: "See at a glance what you have watched",
+    intro: "Films and series you have finished now carry the same check mark on their poster as watched episodes, and the player shows the plain title again.",
+    improved: [
+      { title: "Check mark in the top right corner", text: "The mark on a poster used to be tiny and sat at the bottom. It is now the same check mark as on an episode, in the top right corner." },
+      { title: "No more heart on posters", text: "Films and series you added to your favourites no longer show a heart on their poster. You find them in your favourites, and the heart on the page of a title still tells you whether it is one of them." },
+      { title: "Scores in the bottom left corner", text: "If you show scores on posters, they are now at the bottom left instead of the top right. That leaves the top right corner free for the check mark. You turn scores on in Settings, Display." },
+      { title: "A series gets its check mark by itself", text: "Once every episode is watched, the series is marked too. This also works when you marked the last episodes by hand, or when they come from Trakt, Simkl, MDBList or your media server. Mark one episode as not watched and the mark on the series disappears again." },
+      { title: "The title in plain letters in the player", text: "Films and series show their name at the bottom of the player again, instead of a logo. With a series, the season and episode are above it. The pause screen still shows the logo." },
+    ],
+  },
+  {
     version: '1.96.3', date: '2026-12-25', title: "Tracking and About are back",
     intro: "Two names in Settings are short and familiar again.",
     improved: [

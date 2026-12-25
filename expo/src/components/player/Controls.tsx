@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 import { VideoAirPlayButton } from 'expo-video';
@@ -236,29 +235,17 @@ function Bottom({ children }: { children: ReactNode }) {
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: insets.left + SIDE, right: insets.right + SIDE, bottom: Math.max(insets.bottom - 13, 10) }}>{children}</View>;
 }
 
-/** Zo veel hoger staan de knoppen als je rechtop een aflevering kijkt */
-export const EPISODE_LINE = 27;
-
-/** Onderkant voor films en series: logo, knoppen en tijdbalk. Bij een serie staat de aflevering onder het logo. */
-export function VodBottom({ title, logo, subtitle, position, duration, marks, onSeek, onScrub, ...tools }: ToolProps & {
-  title: string; /** Logo van de film of serie; zolang dat er niet is, staat de naam er */ logo?: string; subtitle?: string; position: number; duration: number; marks: Mark[]; onSeek(seconds: number): void; onScrub(active: boolean): void;
+/** Onderkant voor films en series: titel, knoppen en tijdbalk. Bij een serie staat de aflevering boven de titel. */
+export function VodBottom({ title, subtitle, position, duration, marks, onSeek, onScrub, ...tools }: ToolProps & {
+  title: string; subtitle?: string; position: number; duration: number; marks: Mark[]; onSeek(seconds: number): void; onScrub(active: boolean): void;
 }) {
-  const [broken, setBroken] = useState<string>();
-  const { landscape } = tools;
-  const line = subtitle ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.85)', fontSize: 15, lineHeight: 19, fontWeight: '600' }}>{subtitle}</Text> : null;
   return (
     <Bottom>
-      <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
-        <View pointerEvents="none" style={{ flex: 1, minHeight: 47, justifyContent: 'center', gap: landscape ? 6 : 0 }}>
-          {logo && logo !== broken ? <Image source={logo} onError={() => setBroken(logo)} accessibilityLabel={title} transition={200} style={{ width: '100%', maxWidth: 210, height: landscape ? 54 : 47 }} contentFit="contain" contentPosition="left bottom" />
-            : <Text numberOfLines={1} style={{ color: '#fff', fontSize: 20, fontWeight: '700' }}>{title}</Text>}
-          {landscape ? line : null}
-        </View>
+      {subtitle ? <Text pointerEvents="none" numberOfLines={1} style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 18, fontWeight: '500' }}>{subtitle}</Text> : null}
+      <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 7, marginBottom: 14 }}>
+        <Text pointerEvents="none" numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 20, fontWeight: '700' }}>{title}</Text>
         <Tools {...tools} />
       </View>
-      {/* Rechtop is er naast de knoppen te weinig plek: dan over de hele breedte */}
-      {line && !landscape ? <View pointerEvents="none" style={{ marginTop: EPISODE_LINE - 19 }}>{line}</View> : null}
-      <View style={{ height: 14 }} pointerEvents="none" />
       <Scrubber position={position} duration={duration} marks={marks} onSeek={onSeek} onScrub={onScrub} />
     </Bottom>
   );

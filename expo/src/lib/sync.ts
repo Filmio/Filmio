@@ -285,6 +285,7 @@ export function createSync(service: SyncService, useLink: () => string) {
             const seen = new Set([...before, ...mine]);
             const mark: string[] = [];
             const shows = new Set<number>();
+            const touched = new Map<string, Series>();
             for (const k of plan.pull.sort((a, b) => remote.get(b)!.at - remote.get(a)!.at)) {
               const { item } = remote.get(k)!;
               if (item.mediaType === 'movie') { const m = movieOf(item); if (m) { mark.push(m.id); seen.add(k); } continue; }
@@ -293,8 +294,10 @@ export function createSync(service: SyncService, useLink: () => string) {
               shows.add(item.id);
               const part = episodeBody(k);
               const e = (await episodesOf(x)).find((v) => v.season === part.season && v.number === part.number);
-              if (e) { mark.push(e.id); seen.add(k); }
+              if (e) { mark.push(e.id); seen.add(k); touched.set(x.id, x); }
             }
+            // Series die nu helemaal gezien zijn, krijgen zelf ook een vinkje
+            for (const x of touched.values()) { const list = await episodesOf(x); if (list.length && list.every((e) => data.watched.has(e.id) || mark.includes(e.id))) mark.push(x.id); }
             if (!same()) return;
             if (mark.length) latest.current.user.markWatchedAll(mark);
             next.seen = [...seen];

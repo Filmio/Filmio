@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { tapDownload, useDownload } from '@/components/DownloadButton';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
-import { ProgressBar } from '@/components/ui';
+import { ProgressBar, SeenBadge } from '@/components/ui';
 import type { PlaybackRequest } from '@/lib/types';
 import { useUserData } from '@/state/AppState';
 import { HoldMenu, useHoldMenu } from './HoldMenu';
@@ -27,11 +27,7 @@ export function EpisodeCard({ label, plot, line, image, progress, done, seriesID
     <View style={{ width: 274, height: 154, borderRadius: 18, overflow: 'hidden', backgroundColor: Theme.card }}>
       {image ? <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       {progress !== undefined ? <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8 }}><ProgressBar value={progress} height={5} /></View> : null}
-      {done ? (
-        <View style={{ position: 'absolute', right: 8, top: 8, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="checkmark" size={16} color="#fff" />
-        </View>
-      ) : null}
+      {done ? <SeenBadge /> : null}
     </View>
   );
   const then = (action: () => void) => () => { menu.close(); action(); };
