@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.91.6', date: '2026-12-25', title: "A calmer play button",
+    intro: "Looking for sources no longer changes the text on the button.",
+    improved: [
+      { title: "The button fills up", text: "When you tap Play on the page of a film or series, the button keeps its text and slowly fills with white while Watchtivo looks for sources in your playlists and on your Jellyfin server. As soon as they are found it is full, and Choose source or the player opens. If the sources are there right away, you will not see it at all." },
+    ],
+  },
+  {
     version: '1.91.5', date: '2026-12-25', title: "Simpler Jellyfin settings",
     intro: "The page of a Jellyfin account only shows what you need.",
     improved: [

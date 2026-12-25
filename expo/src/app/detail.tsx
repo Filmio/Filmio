@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentType, type ReactElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated, Alert, Linking, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
+  Animated, Alert, Easing, Linking, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
@@ -248,14 +248,15 @@ export default function DetailScreen() {
   const outside = !!(subject.movie ?? subject.series)?.outside;
   const searching = outside && library.hasServer && !servers;
   const canPlay = subject.movie ? !!subject.movie.streamURL : subject.series ? episodes.length > 0 : false;
+  /** Nog aan het zoeken: de knop loopt vol met wit tot het zover is */
+  const seeking = preparing || searching || (episodesLoading && !episodes.length);
   const primaryTitle = (() => {
-    if (preparing) return 'Bronnen zoeken…';
-    if (outside && !canPlay && !episodesLoading) return searching ? 'Zoeken op je server…' : 'Niet beschikbaar';
+    if (outside && !canPlay && !episodesLoading && !searching) return 'Niet beschikbaar';
     if (isWatched && !(kind === 'series' ? resume?.resuming : movieResumable)) return 'Opnieuw kijken';
     if (kind === 'series') {
       if (resume) return `${resume.resuming ? 'Hervat' : 'Afspelen'} S${resume.episode.season}: E${resume.episode.number}`;
       if (episodes[0]) return 'Afspelen';
-      return episodesLoading ? 'Laden…' : 'Afspelen';
+      return 'Afspelen';
     }
     return movieResumable ? 'Hervat' : 'Afspelen';
   })();
@@ -453,10 +454,11 @@ export default function DetailScreen() {
           {/* Knoppen */}
           <View style={{ paddingHorizontal: PAD, gap: 12 }}>
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-              <Pressable onPress={playPrimary} disabled={!canPlay}
-                style={{ flex: 1, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: primaryProgress > 0 ? '#D6D6D6' : '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: canPlay ? 1 : 0.45 }}>
+              <Pressable onPress={playPrimary} disabled={!canPlay || preparing} accessibilityRole="button" accessibilityState={{ busy: seeking, disabled: !canPlay }}
+                style={{ flex: 1, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: primaryProgress > 0 ? '#D6D6D6' : '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: canPlay || seeking ? 1 : 0.45 }}>
                 {primaryProgress > 0 ? <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(8, primaryProgress * 100)}%`, backgroundColor: '#fff' }} /> : null}
-                {preparing || searching ? <Loader size={20} color="#000" /> : <Ionicons name="play" size={20} color="#000" />}
+                <Filling busy={seeking} />
+                <Ionicons name="play" size={20} color="#000" />
                 <Text numberOfLines={1} style={{ color: '#000', fontSize: 19, fontWeight: '700' }}>{primaryTitle}</Text>
               </Pressable>
               <CircleButton icon={isFavorite ? 'heart' : 'heart-outline'} color={isFavorite ? '#F0524C' : '#fff'} label={isFavorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten'} onPress={() => { if (outside) library.remember(subject); userData.toggleFavorite(itemID); }} />
@@ -638,6 +640,41 @@ export default function DetailScreen() {
           )}
         </MorphBar>
       </View>
+    </View>
+  );
+}
+
+/** Zo breed is de zachte rand van het wit */
+const EDGE = 44;
+/** De knop loopt van links naar rechts vol met wit: eerst vlot, dan steeds rustiger, en in één keer helemaal zodra het klaar is. */
+function Filling({ busy }: { busy: boolean }) {
+  const [width, setWidth] = useState(0);
+  const [shown, setShown] = useState(false);
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (busy) {
+      // Is het er zo, dan hoeft de knop niet even op te lichten
+      const timer = setTimeout(() => {
+        v.setValue(0);
+        setShown(true);
+        Animated.sequence([
+          Animated.timing(v, { toValue: 0.62, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+          Animated.timing(v, { toValue: 0.93, duration: 16_000, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        ]).start();
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+    v.stopAnimation();
+    Animated.timing(v, { toValue: 1, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(({ finished }) => { if (finished) setShown(false); });
+  }, [busy, v]);
+  return (
+    <View pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: 26 }, shown ? { backgroundColor: '#C4C4C4' } : null]}>
+      {shown && width ? (
+        <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: width + EDGE, flexDirection: 'row', transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-width - EDGE, 0] }) }] }}>
+          <View style={{ width, backgroundColor: '#fff' }} />
+          <LinearGradient colors={['#fff', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: EDGE + 1, marginLeft: -1 }} />
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
