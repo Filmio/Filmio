@@ -247,6 +247,11 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
             sendTracks()
         case "subtitle":
             subtitles.selectedSubtitleInfo = value.length == 0 ? nil : subtitles.subtitleInfos.first { $0.subtitleID == value as String }
+            // Plaatjes die al voor deze keuze waren ingelezen, heeft KSPlayer weggegooid: vanaf hier opnieuw inlezen
+            if !isLive, (subtitles.selectedSubtitleInfo as? any MediaPlayerTrack)?.isImageSubtitle == true {
+                let now = layer.player.currentPlaybackTime
+                layer.seek(time: now < 1 && startAt > 5 ? startAt : now, autoPlay: layer.state != .paused) { _ in }
+            }
             pictures.items = []
             if value.length == 0 { lastCue = ""; send(["type": "cue", "text": ""]) }
             sendTracks()
