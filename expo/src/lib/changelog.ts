@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.91.8', date: '2026-12-25', title: "The play button stays in place",
+    intro: "Looking for sources is now shown inside the button.",
+    improved: [
+      { title: "A small ring instead of the arrow", text: "Tap Play on the page of a film or series and only the arrow changes into a small spinning ring while Watchtivo looks for sources. The button itself no longer shrinks and keeps its text, so nothing moves on the page." },
+    ],
+  },
+  {
     version: '1.91.7', date: '2026-12-25', title: "The play button turns into a circle",
     intro: "A new animation while Watchtivo looks for sources.",
     improved: [
