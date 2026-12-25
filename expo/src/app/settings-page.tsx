@@ -19,7 +19,7 @@ import { ProfileAvatar } from '@/components/ui';
 import { type Profile, useSettings } from '@/state/AppState';
 
 const PAGES: Record<string, [title: string, page: ComponentType]> = {
-  verbindingen: ['Accounts', AccountsPage], inhoud: ['Inhoud', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
+  verbindingen: ['Verbindingen', AccountsPage], inhoud: ['Inhoud', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
   downloads: ['Downloads', DownloadsPage], opslag: ['Opslag', StoragePage],
   speler: ['Speler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], ondertitels: ['Ondertitels', SubtitlesPage],
   kijkstatus: ['Kijkstatus', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', TraktPage], simkl: ['Simkl', SimklPage], profielen: ['Profielen', Profiles],

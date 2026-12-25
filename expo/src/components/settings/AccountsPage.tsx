@@ -23,7 +23,7 @@ function state(p: Playlist, info: Info): { color: string; spoken: string; /** Ve
   return { color: '#34C759', spoken: 'online' };
 }
 
-/** Accounts: IPTV en mediaservers onder elkaar, met een stipje dat laat zien of ze werken. */
+/** Verbindingen: IPTV en mediaservers onder elkaar, met een stipje dat laat zien of ze werken. */
 export function AccountsPage() {
   const library = useLibrary();
   const [infos, setInfos] = useState<Record<string, AccountInfo | null>>({});
