@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.98.0', date: '2026-12-25', title: "Faster everywhere",
+    intro: "The app reacts sooner when you tap something, sources open right away, and the page of a film or series shows the best trailers.",
+    improved: [
+      { title: "Taps respond right away", text: "With a large playlist the app could be busy for a moment while loading or refreshing, and a tap in that moment only came through later. That work is now done in small pieces, so your tap always goes first." },
+      { title: "Quicker start", text: "The app opens faster with content from last time. If a playlist turns out to be unchanged after refreshing, nothing is rebuilt anymore." },
+      { title: "Choose source opens immediately", text: "When you tap Play, the sources that are already known appear at once. If your media server is still looking for more, you see a small spinner next to Other sources and new ones are added by themselves. Before, you had to wait until every server had answered." },
+      { title: "Films and series start sooner in the Watchtivo app", text: "The Watchtivo app from FlareStore now starts playing as soon as the first bit has arrived and builds up its reserve while you watch. If the picture does stall, it saves up a little more each time. This applies when the network buffer in the player is set to automatic." },
+      { title: "Trailers instead of videos", text: "On the page of a film or series, Videos is now called Trailers. You see two at most, official ones first, and an official trailer says so underneath. Clips and behind the scenes videos are no longer shown." },
+      { title: "Search opens faster", text: "The search page now shows the top part first and fills in the rest a moment later." },
+    ],
+  },
+  {
     version: '1.97.0', date: '2026-12-25', title: "See at a glance what you have watched",
     intro: "Films and series you have finished now carry the same check mark on their poster as watched episodes, and the player shows the plain title again.",
     improved: [

@@ -99,6 +99,8 @@ export interface SourceOption {
   /** De gegevens zijn al bekend: meteen tonen, en intussen aanvullen uit het bestand */
   known?: boolean;
   loadTech?: () => Promise<StreamTech | undefined>;
+  /** Van welke server of versie hij komt; een nieuwe lijst daarvan vervangt de oude */
+  from?: string;
   play(): void;
 }
 
@@ -117,6 +119,8 @@ export interface SourceRequest {
   /** Beter beeld dat nog opgezocht moet worden */
   loadImage?(): Promise<string | undefined>;
   options: SourceOption[];
+  /** Bronnen die nog worden opgezocht: put zet of vervangt wat er van één server of versie komt */
+  later?(put: (from: string, options: SourceOption[]) => void): Promise<unknown>;
   /** Hervatten (dan mag de laatst gekozen bron direct spelen) */
   resuming?: boolean;
 }
@@ -217,7 +221,7 @@ const KNOW_WITHIN = 2500;
 let choosing = false;
 
 /** Aanbieders zetten dezelfde film vaak in meer mappen. Dat is één bron: hetzelfde bestand, of precies even groot en lang. */
-function distinct(options: SourceOption[]): SourceOption[] {
+export function distinct(options: SourceOption[]): SourceOption[] {
   const seen = new Set<string>();
   return options.filter((o) => {
     const file = o.tech?.sizeBytes && o.tech.duration ? `${o.tech.sizeBytes}|${o.tech.duration}` : undefined;
@@ -230,16 +234,17 @@ function distinct(options: SourceOption[]): SourceOption[] {
   });
 }
 
+/** De bron van de vorige keer, als die er nog bij staat en je verder kijkt. */
+export const lastSource = (key: string, options: SourceOption[]) => (prefs.resumeLast ? options.find((o) => o.id === last[key]) : undefined);
+
 /** Afspelen volgens Instellingen → Speler → Bronnen: direct, of eerst het scherm "Kies bron". Is er maar één bron, dan altijd direct. */
 export function chooseAndPlay(req: SourceRequest) {
   if (!req.options.length) return;
   const options = distinct(req.options);
   const playOption = (o: SourceOption) => { rememberSource(req.key, o.id); o.play(); };
-  if (options.length === 1) { playOption(options[0]); return; }
-  if (prefs.resumeLast && req.resuming) {
-    const prev = req.options.find((o) => o.id === last[req.key]);
-    if (prev) { playOption(prev); return; }
-  }
+  if (options.length === 1 && !req.later) { playOption(options[0]); return; }
+  const prev = req.resuming ? lastSource(req.key, req.options) : undefined;
+  if (prev) { playOption(prev); return; }
   if (prefs.mode === 'auto') {
     if (!sortKeys(prefs).length) { playOption(options[0]); return; }
     if (choosing) return; // al bezig na een eerdere tik

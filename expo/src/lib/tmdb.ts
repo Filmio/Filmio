@@ -359,7 +359,7 @@ export function mergeRatings(base: Ratings, extra?: Ratings): Ratings {
 // MARK: - Volledige details voor de infopagina
 
 interface CastMember { id: number; name: string; character?: string; photoURL?: string }
-interface VideoItem { key: string; name: string; type: string; thumbnailURL: string; url: string }
+interface Trailer { key: string; name: string; /** Van de maker zelf */ official: boolean; label: string; thumbnailURL: string; url: string }
 /** Minstens dit cijfer (van de 10), en genoeg tekst om iets te vertellen */
 const GOOD = 7;
 const LONG_ENOUGH = 120;
@@ -379,18 +379,19 @@ function bestReviews(list: ReviewItem[]): ReviewItem[] {
   }).slice(0, 10);
 }
 
-/** Een kleine keuze: hooguit 3 trailers, 2 teasers en 2 bonusvideo's (fragmenten, achter de schermen). Officiële gaan voor. */
-function fewVideos(list: (VideoItem & { official: boolean })[]): VideoItem[] {
-  const sorted = [...list.filter((v) => v.official), ...list.filter((v) => !v.official)];
-  const pick = (test: (type: string) => boolean, most: number) => sorted.filter((v) => test(v.type)).slice(0, most);
-  return [...pick((t) => t === 'Trailer', 3), ...pick((t) => t === 'Teaser', 2), ...pick((t) => t !== 'Trailer' && t !== 'Teaser', 2)];
+/** Hooguit twee trailers, officiële eerst. Is er geen enkele trailer, dan een teaser. */
+function bestTrailers(list: (Trailer & { type: string })[]): Trailer[] {
+  const rank = (t: Trailer) => (t.official ? 0 : 2) + (/offici[ae]l|offici[eë]le/i.test(t.name) ? 0 : 1);
+  const of = (type: string) => list.filter((v) => v.type === type).sort((a, b) => rank(a) - rank(b)).slice(0, 2);
+  const trailers = of('Trailer');
+  return trailers.length ? trailers : of('Teaser').slice(0, 1);
 }
 
 interface ReviewItem { id: string; author: string; date?: string; rating?: number; content: string }
 interface InfoRow { label: string; value: string; column: 0 | 1 }
 
 export interface FullDetails {
-  videos: VideoItem[];
+  trailers: Trailer[];
   cast: CastMember[];
   collection?: { name: string; parts: TMDBItem[] };
   related: TMDBItem[];
@@ -442,15 +443,15 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
 
     const videoList = [...J.arr(J.obj(json.videos)?.results), ...J.arr(videosEn.results)];
     const seenVideo = new Set<string>();
-    const found: (VideoItem & { official: boolean })[] = [];
+    const found: (Trailer & { type: string })[] = [];
     for (const v of videoList) {
       const o = J.obj(v);
       const vkey = J.str(o?.key);
       if (!o || !vkey || J.str(o.site) !== 'YouTube' || seenVideo.has(vkey)) continue;
       seenVideo.add(vkey);
       found.push({
-        official: o.official === true,
-        key: vkey, name: J.str(o.name) ?? 'Video', type: J.str(o.type) ?? '',
+        official: o.official === true, label: o.type === 'Teaser' ? 'Teaser' : o.official === true ? 'Officiële trailer' : 'Trailer',
+        key: vkey, name: J.str(o.name) ?? 'Trailer', type: J.str(o.type) ?? '',
         thumbnailURL: `https://i.ytimg.com/vi/${vkey}/hqdefault.jpg`, url: `https://www.youtube.com/watch?v=${vkey}`,
       });
     }
@@ -529,7 +530,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
     }
 
     const full: FullDetails = {
-      videos: fewVideos(found), cast, collection, related, reviews, info,
+      trailers: bestTrailers(found), cast, collection, related, reviews, info,
       tmdbURL: `https://www.themoviedb.org/${type}/${item.id}`,
     };
     fullCache.set(key, full);

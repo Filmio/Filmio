@@ -84,8 +84,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   const [saved] = useState(() => {
     const page = cachedHome(kind);
     if (!page) return undefined;
-    const ids = new Set([...library.snapshot.movies, ...library.snapshot.series].map((x) => x.id));
-    const own = <T extends { id: string }>(list: T[]) => list.filter((x) => ids.has(x.id) || (library.showOutside && 'subject' in x && outsideSubject(x.subject as DetailSubject)));
+    const own = <T extends { id: string }>(list: T[]) => list.filter((x) => { const mine = library.movieByID(x.id) ?? library.seriesByID(x.id); return (mine && !mine.outside) || (library.showOutside && 'subject' in x && outsideSubject(x.subject as DetailSubject)); });
     return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.filter((r) => r.id.startsWith('genre-')).map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length), extras: {
       ...page.extras, topRated: own(page.extras?.topRated ?? []), short: own(page.extras?.short ?? []), newEpisodes: own(page.extras?.newEpisodes ?? []),
       because: page.extras?.because && { ...page.extras.because, items: own(page.extras.because.items) }, collections: page.extras?.collections?.map((c) => ({ ...c, items: own(c.items) })),
@@ -263,7 +262,9 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       movies: kind === 'series' ? [] : sorted(library.movies, library.movieByID).map((m) => posterFromMovie(m)),
       series: kind === 'movie' ? [] : sorted(library.series, library.seriesByID).map((x) => posterFromSeries(x)),
     };
-  }, [kind, library, userData.favorites, prefs.titleFavSort]);
+    // Niet bij elke kleine verandering in de bibliotheek opnieuw: dit loopt je hele playlist door
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, library.movies, library.series, library.playlists, library.showOutside, userData.favorites, prefs.titleFavSort]);
   const allFavorites = useMemo(() => [...favorites.movies, ...favorites.series], [favorites]);
   const favoriteRow = useMemo(() => allFavorites.slice(0, 30), [allFavorites]);
   const recentMovies = useMemo(() => library.recentMovies.map((m) => posterFromMovie(m)), [library.recentMovies]);

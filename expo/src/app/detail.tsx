@@ -20,14 +20,14 @@ import { Theme } from '@/components/theme';
 import { fullParam, Glass, GlassMenu, type MenuAnchor, PosterCard, RatingChips, TitleLogo } from '@/components/ui';
 import { episodeKey, toggleEpisodeReminder, useReminders } from '@/lib/reminders';
 import { artKey, useCustomBackdrop } from '@/lib/customArt';
-import { chooseAndPlay, type SourceOption, useSourcePrefs } from '@/lib/sources';
+import { chooseAndPlay, lastSource, type SourceOption, type SourceRequest, useSourcePrefs } from '@/lib/sources';
 import type { ServerTitle } from '@/lib/jellyfin';
 import { play } from '@/lib/player';
 import { usePref } from '@/lib/prefs';
 import * as TMDB from '@/lib/tmdb';
 import { tvdbReady } from '@/lib/tvdb';
 import {
-  type DetailSubject, type Episode, isFinished, type PlaybackRequest, type PosterItem, progressFraction, type Ratings, remainingMinutes, type TMDBDetails, type TMDBItem,
+  type DetailSubject, type Episode, isFinished, type PlaybackRequest, type PosterItem, progressFraction, type Ratings, remainingMinutes, type Series, type TMDBDetails, type TMDBItem,
 } from '@/lib/types';
 import {
   episodeDisplayTitle, metaLine, posterFromMovie, posterFromSeries, subjectID, subjectKind, subjectTitle, tmdbBackdrop, tmdbPoster, tmdbYear,
@@ -312,8 +312,61 @@ export default function DetailScreen() {
   const sourcePrefs = useSourcePrefs();
   /** Kies je zelf een bron, dan haalt de app elke keer de nieuwste links op. Verder kijken met de vorige bron gaat meteen */
   const fresh = (resuming: boolean) => sourcePrefs.mode === 'manual' && !(sourcePrefs.resumeLast && resuming);
-  /** Bronnen van een film (alle versies uit je playlists). */
-  const movieOptions = async (): Promise<SourceOption[]> => {
+  /** Bronnen van één server of versie. again: laat de server opnieuw naar links zoeken */
+  interface Finder { from: string; find(again: boolean): Promise<SourceOption[]> }
+  /** De versies van een film of aflevering op een Jellyfin-server */
+  const onServer = (playlistID: string | undefined, serverID: string, standard: string | undefined, start: (url: string) => void, episode?: string): Finder => ({
+    from: `${playlistID}|${serverID}`,
+    async find(again) {
+      const name = library.playlistName(playlistID);
+      // Reageert de server niet, dan gewoon proberen wat hij zelf als eerste geeft
+      const list = await library.versions(playlistID, serverID, again).catch(() => undefined);
+      if (!list) return standard && !again ? [{ id: serverID, playlistName: name, rawName: title, episode, play: () => start(standard) }] : [];
+      return list.map((x) => ({ id: x.id, playlistName: name, rawName: x.name, episode, detail: name, tech: x.tech, known: !!x.tech?.resolution, url: x.tech?.sure?.audio && x.tech.sure.subtitles ? undefined : x.url, play: () => start(x.url) }));
+    },
+  });
+  const nothing = () => Alert.alert('Geen bron gevonden', 'Er is op dit moment niets om af te spelen voor deze titel.');
+
+  /**
+   * Opent zo snel mogelijk: wat er al bekend is staat er meteen, en wat een server nog moet opzoeken komt erbij terwijl je kijkt.
+   * Start de film zonder keuze (automatisch, of verder met de vorige bron), dan wacht hij op genoeg om goed te kiezen.
+   */
+  const open = async (request: Omit<SourceRequest, 'options' | 'later'>, own: SourceOption[], finders: Promise<Finder[]>, otherwise: () => void) => {
+    const go = (options: SourceOption[], later?: SourceRequest['later']) => { if (!left.current) chooseAndPlay({ ...request, options, later }); };
+    if (request.resuming && lastSource(request.key, own)) { go(own); return; }
+    // De pagina zocht je servers al af bij het openen; meestal is dit er dus meteen
+    const known = await inTime(finders, own.length ? 1200 : 25_000, undefined);
+    if (known && !known.length) { if (own.length) go(own); else if (!left.current) otherwise(); return; }
+    const manual = sourcePrefs.mode === 'manual';
+    const all = async (list: Finder[], ms: number) => (await Promise.all(list.map((f) => inTime(f.find(false), ms, [])))).flat();
+    if (!manual) {
+      const theirs = await all(known ?? [], own.length ? 5000 : 60_000);
+      if (own.length || theirs.length) go([...own, ...theirs]); else if (!left.current) otherwise();
+      return;
+    }
+    const again = fresh(!!request.resuming);
+    const search = async (list: Finder[], put: (from: string, options: SourceOption[]) => void, had?: string) => {
+      await Promise.all(list.map(async (f) => {
+        if (f.from !== had) { const first = await f.find(false); if (first.length) put(f.from, first); }
+        // Daarna nog eens opnieuw laten zoeken: er kunnen nieuwe links bij zijn gekomen
+        const newest = again ? await f.find(true) : [];
+        if (newest.length) put(f.from, newest);
+      }));
+    };
+    // Verder met een bron van je server: dan is die lijst nodig om hem terug te vinden
+    if (own.length && !(request.resuming && sourcePrefs.resumeLast)) { go(own, async (put) => search(known ?? await finders, put)); return; }
+    const list = known ?? [];
+    let first: { from: string; options: SourceOption[] } | undefined;
+    const answers = list.map((f) => f.find(false).then((options) => { if (options.length) first ??= { from: f.from, options }; return options; }));
+    await inTime(Promise.race([Promise.all(answers), ...answers.map((a) => a.then((x) => (x.length ? x : new Promise<never>(() => {}))))]), own.length ? 6000 : 60_000, undefined);
+    if (first) { const got = first; const tagged = got.options.map((o) => ({ ...o, from: got.from })); go([...own, ...tagged], list.length > 1 || again ? (put) => search(list, put, got.from) : undefined); return; }
+    // De server wist nog niets: dan alsnog laten zoeken
+    const late = again ? (await Promise.all(list.map((f) => f.find(true)))).flat() : [];
+    if (own.length || late.length) go([...own, ...late]); else if (!left.current) otherwise();
+  };
+
+  /** Bronnen van een film (alle versies uit je playlists), en die van je servers. */
+  const movieSources = () => {
     const list = movieVariants.length ? movieVariants : subject.movie ? [subject.movie] : [];
     const own = list.filter((v) => v.streamURL && !library.onServer(v.playlistID)).map((v): SourceOption => ({
       id: v.id,
@@ -324,57 +377,51 @@ export default function DetailScreen() {
       loadTech: () => library.movieTech(v),
       play: () => playMovieSource(v),
     }));
-    const located = await inTime(locating.current, own.length ? 6000 : 25_000, []);
-    const ids = new Map([...list.filter((v) => library.onServer(v.playlistID) && v.streamID).map((v) => [`${v.playlistID}|${v.streamID}`, v] as const), ...located.flatMap((x) => (x.movie ? [[`${x.playlistID}|${x.serverID}`, x.movie] as const] : []))]);
-    const theirs = await Promise.all([...ids.values()].map((v) => serverOptions(v.playlistID, v.streamID!, v.streamURL, own.length > 0, fresh(!!movieResumable), (url) => playMovieSource({ ...v, streamURL: url }))));
-    return [...own, ...theirs.flat()];
+    const finders = locating.current.then((located) => {
+      const ids = new Map([...list.filter((v) => library.onServer(v.playlistID) && v.streamID).map((v) => [`${v.playlistID}|${v.streamID}`, v] as const), ...located.flatMap((x) => (x.movie ? [[`${x.playlistID}|${x.serverID}`, x.movie] as const] : []))]);
+      return [...ids.values()].map((v) => onServer(v.playlistID, v.streamID!, v.streamURL, (url) => playMovieSource({ ...v, streamURL: url })));
+    });
+    return { own, finders };
   };
-  /** De versies van een film of aflevering op een Jellyfin-server */
-  const serverOptions = async (playlistID: string | undefined, serverID: string, standard: string | undefined, others: boolean, again: boolean, start: (url: string) => void, episode?: string): Promise<SourceOption[]> => {
-    const name = library.playlistName(playlistID);
-    // Reageert de server niet, dan gewoon proberen wat hij zelf als eerste geeft
-    const list = await inTime(library.versions(playlistID, serverID, again).catch(() => undefined), others ? (again ? 25_000 : 15_000) : 60_000, undefined);
-    if (!list) return standard ? [{ id: serverID, playlistName: name, rawName: title, episode, play: () => start(standard) }] : [];
-    return list.map((x) => ({ id: x.id, playlistName: name, rawName: x.name, episode, detail: name, tech: x.tech, known: !!x.tech?.resolution, url: x.tech?.sure?.audio && x.tech.sure.subtitles ? undefined : x.url, play: () => start(x.url) }));
-  };
-  const nothing = () => Alert.alert('Geen bron gevonden', 'Er is op dit moment niets om af te spelen voor deze titel.');
 
   /** Bronnen van een aflevering: dezelfde aflevering in alle versies van de serie. */
   const playEpisodeWithSources = async (ep: Episode) => {
-    if (!subject.series) return;
+    const series = subject.series;
+    if (!series) return;
     setPreparing(true);
-    const before = userData.progress[ep.id];
-    const again = fresh(!!before && !isFinished(before) && before.position > 20);
-    const located = await inTime(locating.current, 6000, []);
-    const variants = [...(seriesVariants.length ? seriesVariants : [subject.series])];
-    for (const x of located) if (x.series && !variants.some((v) => v.playlistID === x.playlistID && v.sourceID === x.serverID)) variants.push(x.series);
-    const lists = await Promise.all(variants.map(async (v) => ({ v, eps: await inTime(library.episodes(v, again).catch(() => [] as Episode[]), 6000, [] as Episode[]).then((list) => (list.length ? list : library.episodes(v).catch(() => [] as Episode[]))) })));
-    const options: SourceOption[] = (await Promise.all(lists.map(async ({ v, eps }): Promise<SourceOption[]> => {
-      const e = eps.find((x) => x.season === ep.season && x.number === ep.number);
-      if (e && library.onServer(v.playlistID)) return serverOptions(v.playlistID, e.id.replace(/^ep-/, ''), e.streamURL, lists.length > 1, again, (url) => playEpisode({ ...ep, streamURL: url }), `S${e.season}: E${e.number}`);
-      return e?.streamURL ? [{
-        id: `${v.id}|${e.id}`,
-        url: e.streamURL,
-        playlistName: library.playlistName(v.playlistID),
-        rawName: v.name,
-        episode: `S${e.season}: E${e.number}`,
-        detail: library.categoryName(v.categoryID) ?? e.container?.toUpperCase(),
-        tech: e.tech,
-        // Voortgang en vinkjes horen bij de aflevering, welke versie je ook kiest
-        play: () => playEpisode({ ...ep, streamURL: e.streamURL }),
-      }] : [];
-    }))).flat();
-    setPreparing(false);
-    if (left.current) return;
+    const number = `S${ep.season}: E${ep.number}`;
+    const same = (list: Episode[]) => list.find((x) => x.season === ep.season && x.number === ep.number);
+    const fromPlaylist = (v: Series, e?: Episode): SourceOption[] => (e?.streamURL ? [{
+      id: `${v.id}|${e.id}`,
+      url: e.streamURL,
+      playlistName: library.playlistName(v.playlistID),
+      rawName: v.name,
+      episode: number,
+      detail: library.categoryName(v.categoryID) ?? e.container?.toUpperCase(),
+      tech: e.tech,
+      // Voortgang en vinkjes horen bij de aflevering, welke versie je ook kiest
+      play: () => playEpisode({ ...ep, streamURL: e.streamURL }),
+    }] : []);
+    const listOf = (v: Series) => library.episodes(v).catch(() => [] as Episode[]);
+    const variants = seriesVariants.length ? seriesVariants : [series];
+    const playlists = variants.filter((v) => !library.onServer(v.playlistID));
+    // Afleveringen van andere versies zijn de eerste keer nog niet opgehaald; dat mag het openen niet ophouden
+    const quick = await Promise.all(playlists.map(async (v) => ({ v, list: await inTime(listOf(v), playlists.length > 1 ? 700 : 6000, undefined) })));
+    const own = quick.flatMap(({ v, list }) => fromPlaylist(v, list && same(list)));
+    const finders = locating.current.then(async (located) => {
+      const theirs = variants.filter((v) => library.onServer(v.playlistID));
+      for (const x of located) if (x.series && !variants.some((v) => v.playlistID === x.playlistID && v.sourceID === x.serverID)) theirs.push(x.series);
+      const found = await Promise.all(theirs.map(async (v) => { const e = same(await listOf(v)); return e ? [onServer(v.playlistID, e.id.replace(/^ep-/, ''), e.streamURL, (url) => playEpisode({ ...ep, streamURL: url }), number)] : []; }));
+      return [...found.flat(), ...quick.filter((q) => !q.list).map(({ v }): Finder => ({ from: v.id, find: async (again) => (again ? [] : fromPlaylist(v, same(await listOf(v)))) }))];
+    });
     const p = userData.progress[ep.id];
-    if (!options.length) { if (library.onServer(subject.series.playlistID)) nothing(); else playEpisode(ep); return; }
     const tvID = subject.tmdb?.mediaType === 'series' ? subject.tmdb.id : undefined;
-    chooseAndPlay({
-      key: subject.series.id, title, logoURL: details?.logoURL, wide: true, imageURL: metaFor(ep)?.stillURL ?? ep.imageURL ?? customBackdrop ?? details?.cleanBackdrop ?? backdrop,
+    await open({
+      key: series.id, title, logoURL: details?.logoURL, wide: true, imageURL: metaFor(ep)?.stillURL ?? ep.imageURL ?? customBackdrop ?? details?.cleanBackdrop ?? backdrop,
       // Dit seizoen nog niet bekeken op de pagina: het beeld van de aflevering dan alsnog opzoeken
       loadImage: tvID && !metaFor(ep)?.stillURL ? async () => (await TMDB.seasonEpisodes(tvID, ep.season)).find((m) => m.number === ep.number)?.stillURL : undefined,
-      options, resuming: !!p && !isFinished(p) && p.position > 20,
-    });
+      resuming: !!p && !isFinished(p) && p.position > 20,
+    }, own, finders, () => { if (library.onServer(series.playlistID)) nothing(); else playEpisode(ep); }).finally(() => setPreparing(false));
   };
 
   const playPrimary = async () => {
@@ -385,10 +432,8 @@ export default function DetailScreen() {
       const scene = customBackdrop ?? details?.cleanBackdrop ?? tmdbBackdrop(subject.tmdb);
       const clean = details?.logoURL ? details.cleanPoster ?? scene : undefined;
       setPreparing(true);
-      const options = await movieOptions().catch(() => [] as SourceOption[]).finally(() => setPreparing(false));
-      if (left.current) return;
-      if (!options.length) { nothing(); return; }
-      chooseAndPlay({ key: movie.id, title, year, logoURL: clean ? details?.logoURL : undefined, wide: !!clean && !details?.cleanPoster, imageURL: clean ?? poster ?? backdrop, options, resuming: !!movieResumable });
+      const { own, finders } = movieSources();
+      await open({ key: movie.id, title, year, logoURL: clean ? details?.logoURL : undefined, wide: !!clean && !details?.cleanPoster, imageURL: clean ?? poster ?? backdrop, resuming: !!movieResumable }, own, finders, nothing).catch(nothing).finally(() => setPreparing(false));
     } else if (subject.series) {
       // Hele serie gezien: weer bij de eerste aflevering beginnen, zonder vinkjes
       const again = isWatched && !resume?.resuming;
@@ -515,18 +560,18 @@ export default function DetailScreen() {
             </View>
           ) : null}
 
-          {/* Video's */}
-          {full?.videos.length ? (
+          {/* Trailers */}
+          {full?.trailers.length ? (
             <View style={{ gap: 14 }}>
-              <Text style={styles.sectionTitle}>Video's</Text>
+              <Text style={styles.sectionTitle}>Trailers</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: PAD }}>
-                {full.videos.map((v) => (
-                  <Pressable key={v.key} onPress={() => Linking.openURL(v.url)} style={{ width: 274, gap: 8 }}>
+                {full.trailers.map((v) => (
+                  <Pressable key={v.key} onPress={() => { Linking.openURL(v.url).catch(() => {}); }} accessibilityRole="link" accessibilityLabel={`${v.label}, ${v.name}`} style={{ width: 274, gap: 8 }}>
                     <View style={{ width: 274, height: 154, borderRadius: 18, overflow: 'hidden', backgroundColor: Theme.card, alignItems: 'center', justifyContent: 'center' }}>
                       <Image source={v.thumbnailURL} style={StyleSheet.absoluteFill} contentFit="cover" />
                       <PlayBadge />
                     </View>
-                    <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.55)', fontSize: 16 }}>{v.type || v.name}</Text>
+                    <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.55)', fontSize: 16 }}>{v.label}</Text>
                   </Pressable>
                 ))}
               </ScrollView>

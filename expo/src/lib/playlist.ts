@@ -5,6 +5,7 @@ import { JellyfinClient } from './jellyfin';
 import { m3uCatchup } from './catchup';
 import { tidy } from './epg';
 import type { FailureCode } from './refreshErrors';
+import { inSlices, mapped } from './slices';
 import { cleanTitle, fetchWithTimeout, J, type Json, normalize } from './utils';
 
 export class PlaylistError extends Error {
@@ -247,9 +248,9 @@ export class XtreamClient {
     ]);
     const snapshot: LibrarySnapshot = {
       categories: [...categories(vc, 'movie'), ...categories(sc, 'series'), ...categories(lc, 'live')],
-      movies: vs.map((o) => this.parseMovie(o)).filter((x): x is Movie => !!x),
-      series: sl.map((o) => this.parseSeries(o)).filter((x): x is Series => !!x),
-      channels: ls.map((o) => this.parseChannel(o)).filter((x): x is Channel => !!x),
+      movies: (await inSlices(mapped(vs, (o) => this.parseMovie(o))))!,
+      series: (await inSlices(mapped(sl, (o) => this.parseSeries(o))))!,
+      channels: (await inSlices(mapped(ls, (o) => this.parseChannel(o))))!,
       loadedAt: Date.now(),
       epgURL: this.epgURL,
     };
@@ -427,14 +428,14 @@ export async function loadM3U(url: string, onProgress?: (fraction: number) => vo
   const trimmed = url.trim();
   if (!/^https?:\/\//i.test(trimmed)) throw new PlaylistError(ERR.invalidURL, 'url');
   const text = await downloadText(trimmed, (f) => onProgress?.(f * 0.9), 240000);
-  const snapshot = parseM3U(text);
+  const snapshot = (await inSlices(parseM3U(text)))!;
   if (!snapshot.movies.length && !snapshot.series.length && !snapshot.channels.length) throw new PlaylistError(ERR.empty, 'empty');
   return snapshot;
 }
 
 interface M3UEntry { line: string; name: string; logo?: string; group?: string; attrs: Record<string, string>; sort: 'movie' | 'series' | 'live' | 'video'; ep?: RegExpMatchArray }
 
-function parseM3U(text: string): LibrarySnapshot {
+function* parseM3U(text: string): Generator<void, LibrarySnapshot> {
   const snapshot: LibrarySnapshot = { movies: [], series: [], channels: [], categories: [], loadedAt: Date.now() };
   const cats = new Map<string, MediaCategory>();
   const buckets = new Map<string, { name: string; poster?: string; category?: string; episodes: Episode[] }>();
@@ -451,8 +452,12 @@ function parseM3U(text: string): LibrarySnapshot {
     return id;
   };
 
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim();
+  let n = 0;
+  for (let from = 0; from < text.length;) {
+    const at = text.indexOf('\n', from);
+    const line = text.slice(from, at < 0 ? text.length : at).trim();
+    from = at < 0 ? text.length : at + 1;
+    if (++n % 60 === 0) yield;
     if (!line) continue;
     if (line.startsWith('#EXTM3U')) {
       for (const m of line.matchAll(ATTR)) head[m[1].toLowerCase()] = m[2];
@@ -496,6 +501,7 @@ function parseM3U(text: string): LibrarySnapshot {
     votes.set(e.group, (votes.get(e.group) ?? 0) + vote);
   }
   for (const { line, name, logo, group, attrs, sort, ep } of entries) {
+    if (++n % 40 === 0) yield;
     if (sort === 'live') {
       channelNumber += 1;
       snapshot.channels.push({
@@ -526,6 +532,7 @@ function parseM3U(text: string): LibrarySnapshot {
   }
 
   for (const [key, b] of buckets) {
+    if (++n % 40 === 0) yield;
     const c = cleanTitle(b.name);
     snapshot.series.push({
       id: `series-m3u-${key}`,

@@ -1,6 +1,7 @@
 import AsyncStorage, { APP_NAME, OLD_NAME } from '@/lib/store';
 import { File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
+import { inSlices } from '@/lib/slices';
 import type { LibrarySnapshot } from '@/lib/types';
 
 export const Keys = {
@@ -70,11 +71,27 @@ export async function readSnapshot(playlistID: string): Promise<LibrarySnapshot 
   }
 }
 
-export async function writeSnapshot(playlistID: string, snapshot: LibrarySnapshot) {
+/** Als JSON.stringify, maar in stukjes: een grote bibliotheek is tientallen MB. */
+function* asText(snapshot: LibrarySnapshot): Generator<void, string> {
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(snapshot)) {
+    if (value === undefined) continue;
+    if (!Array.isArray(value)) { parts.push(`${JSON.stringify(key)}:${JSON.stringify(value)}`); continue; }
+    const pieces: string[] = [];
+    for (let i = 0; i < value.length; i += 150) { pieces.push(JSON.stringify(value.slice(i, i + 150)).slice(1, -1)); yield; }
+    parts.push(`${JSON.stringify(key)}:[${pieces.join(',')}]`);
+  }
+  return `{${parts.join(',')}}`;
+}
+
+/** needed: false = de playlist is intussen verwijderd. */
+export async function writeSnapshot(playlistID: string, snapshot: LibrarySnapshot, needed: () => boolean = () => true) {
   try {
+    const text = await inSlices(asText(snapshot), needed);
+    if (!text) return;
     const file = cacheFile(playlistID);
     if (!file.exists) file.create();
-    await file.write(JSON.stringify(snapshot));
+    await file.write(text);
     const old = oldCacheFile(playlistID);
     if (old.exists) old.delete();
   } catch {
