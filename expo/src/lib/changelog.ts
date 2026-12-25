@@ -26,6 +26,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.96.3', date: '2026-12-25', title: "Tracking and About are back",
+    intro: "Two names in Settings are short and familiar again.",
+    improved: [
+      { title: "Watch progress is called Tracking again", text: "Below it you now read what it is for: your watch history and progress. This is still the place to connect Trakt, Simkl or MDBList." },
+      { title: "App information is called About again", text: "You find it at the bottom of Settings, with the version, updates and what is new." },
+    ],
+  },
+  {
     version: '1.96.2', date: '2026-12-25', title: "Sources, short and simple",
     intro: "The place where you add and manage your playlists and media servers has a shorter name.",
     improved: [

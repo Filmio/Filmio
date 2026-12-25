@@ -15,7 +15,7 @@ export default function SettingsTab() {
       <SettingsCard title="Afspelen">
         <SettingsRow icon={{ ion: 'tv-outline' }} label="Videospeler" subtitle="Talen, versies en intro's" onPress={() => openSettingsPage('speler')} />
         <SettingsRow icon={{ ion: 'chatbox-ellipses-outline' }} label="Ondertiteling" subtitle="Lettertype, kleur en positie" onPress={() => openSettingsPage('ondertitels')} />
-        <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Kijkvoortgang" subtitle="Trakt, Simkl en MDBList" onPress={() => openSettingsPage('kijkstatus')} last />
+        <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Tracking" subtitle="Kijkgeschiedenis en voortgang" onPress={() => openSettingsPage('kijkstatus')} last />
       </SettingsCard>
 
       <SettingsCard title="Persoonlijk">
@@ -25,7 +25,7 @@ export default function SettingsTab() {
 
       <SettingsCard>
         <SettingsRow icon={{ mci: 'crown' }} label="Premium" subtitle="Extra functies" onPress={() => openSettingsPage('premium')} />
-        <SettingsRow icon={{ ion: 'information-circle-outline' }} label="App-informatie" subtitle="Versie en updates" onPress={() => openSettingsPage('over')} last />
+        <SettingsRow icon={{ ion: 'information-circle-outline' }} label="Over" subtitle="Versie en updates" onPress={() => openSettingsPage('over')} last />
       </SettingsCard>
     </SettingsScreen>
     </TabEnter>
