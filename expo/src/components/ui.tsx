@@ -185,6 +185,22 @@ export function SectionHeader({ title, onPress, arrow = !!onPress }: { title: st
   return onPress ? <Pressable onPress={onPress}>{content}</Pressable> : content;
 }
 
+/** Kop van Omdat je keek: de titel waar het om gaat, met zijn poster. */
+export function LeadHeader({ title, poster, onPress }: { title: string; poster: string; onPress?: () => void }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole="button" accessibilityLabel={`Omdat je ${title} keek`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: Theme.pad }}>
+      <Image source={poster} style={{ width: 40, height: 60, borderRadius: 7, backgroundColor: Theme.card }} contentFit="cover" />
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: Theme.secondaryText, fontSize: 15 }}>Omdat je keek</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text numberOfLines={1} style={{ flexShrink: 1, color: '#fff', fontSize: 21, fontWeight: '600' }}>{title}</Text>
+          <Ionicons name="chevron-forward" size={20} color="#fff" />
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 export function ProgressBar({ value, height = 5 }: { value: number; height?: number }) {
   return (
     <View style={{ height, borderRadius: height / 2, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' }}>
@@ -291,26 +307,26 @@ export const PosterCard = memo(function PosterCard({ item, width = Theme.posterW
   );
 });
 
-interface RowProps { title: string; items: PosterItem[]; onSeeAll?: () => void; dimsUnavailable?: boolean; hideHeart?: boolean; /** De pagina laat de rij zelf al binnenkomen */ still?: boolean }
+interface RowProps { title: string; /** Omdat je keek: poster van die titel in de kop */ lead?: string; items: PosterItem[]; onSeeAll?: () => void; dimsUnavailable?: boolean; hideHeart?: boolean; /** De pagina laat de rij zelf al binnenkomen */ still?: boolean }
 const ROW_GAP = 12;
 const ROW_STEP = Theme.posterWidth + ROW_GAP;
 const rowLayout = (_: unknown, index: number) => ({ length: ROW_STEP, offset: Theme.pad + ROW_STEP * index, index });
 const rowStyle = { paddingHorizontal: Theme.pad, gap: ROW_GAP };
 const posterID = (i: PosterItem) => i.id;
 /** Rij posters. Alleen wat (bijna) in beeld is wordt opgebouwd, en alleen opnieuw als de titels zelf veranderen. */
-export const PosterRow = memo(function PosterRow({ title, items, onSeeAll, dimsUnavailable, hideHeart, still }: RowProps) {
+export const PosterRow = memo(function PosterRow({ title, lead, items, onSeeAll, dimsUnavailable, hideHeart, still }: RowProps) {
   const renderItem = useCallback(({ item }: { item: PosterItem }) => <PosterCard item={item} dimsUnavailable={dimsUnavailable} hideHeart={hideHeart} />, [dimsUnavailable, hideHeart]);
   if (!items.length) return null;
   const Frame = still ? View : FadeIn;
   return (
     <Frame style={{ gap: 12 }}>
-      <SectionHeader title={title} onPress={onSeeAll} />
+      {lead ? <LeadHeader title={title} poster={lead} onPress={onSeeAll} /> : <SectionHeader title={title} onPress={onSeeAll} />}
       <FlatList horizontal data={items} renderItem={renderItem} keyExtractor={posterID} getItemLayout={rowLayout} showsHorizontalScrollIndicator={false}
         contentContainerStyle={rowStyle} initialNumToRender={5} maxToRenderPerBatch={6} windowSize={5} />
     </Frame>
   );
   // De knop "alles" hoort bij de titels: verandert alleen die functie, dan hoeft de rij niet opnieuw
-}, (a, b) => a.title === b.title && a.items === b.items && a.dimsUnavailable === b.dimsUnavailable && a.hideHeart === b.hideHeart && a.still === b.still && !a.onSeeAll === !b.onSeeAll);
+}, (a, b) => a.title === b.title && a.lead === b.lead && a.items === b.items && a.dimsUnavailable === b.dimsUnavailable && a.hideHeart === b.hideHeart && a.still === b.still && !a.onSeeAll === !b.onSeeAll);
 
 // MARK: Categorieën
 

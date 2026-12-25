@@ -13,10 +13,20 @@ export interface HomePage {
   rows: { id: string; title: string; items: PosterItem[] }[];
   /** Beelden bij Streamingdiensten */
   services?: { id: string; images: string[] }[];
+  /** Rijen die je zelf aanzet: Omdat je keek, Hoogst gewaardeerd enzovoort */
+  extras?: Extras;
   /** De eerste rijen precies zoals ze in beeld stonden: die staan er meteen als je een profiel kiest */
   top?: TopRow[];
 }
-export interface TopRow { title: string; wide?: boolean; /** Streamingdiensten */ services?: boolean; items: { id: string; image?: string; rank?: number; /** Alleen bij Verder kijken */ name?: string; logo?: string; line?: string; done?: number }[] }
+export interface NewEpisode { id: string; title: string; season: number; number: number; airDate: string; imageURL?: string; logoURL?: string }
+export interface Extras {
+  because?: { title: string; poster?: string; items: PosterItem[] };
+  topRated?: PosterItem[];
+  short?: PosterItem[];
+  collections?: { id: string; title: string; images: string[]; items: PosterItem[] }[];
+  newEpisodes?: NewEpisode[];
+}
+export interface TopRow { title: string; wide?: boolean; /** Tegels, zoals Streamingdiensten */ services?: boolean; /** Omdat je keek: poster van de titel in de kop */ lead?: string; items: { id: string; image?: string; rank?: number; /** Alleen bij Verder kijken */ name?: string; logo?: string; line?: string; done?: number }[] }
 
 const pages = new Map<string, HomePage>();
 let profile = 'default';

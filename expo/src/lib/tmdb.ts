@@ -639,6 +639,26 @@ export function clearMetadata() {
   detailCache.clear(); trendingCache.clear(); fullCache.clear(); seasonCache.clear();
 }
 
+/** Titels die lijken op deze film of serie. */
+export async function similar(item: TMDBItem): Promise<TMDBItem[]> {
+  const key = `lijkt-op-${item.mediaType}-${item.id}`;
+  const cached = rawCache.get(key);
+  if (cached) return cached;
+  const type = item.mediaType === 'movie' ? 'movie' : 'tv';
+  const pages = await Promise.all(['1', '2'].map((page) => get(`/${type}/${item.id}/recommendations`, { language: language(), page }).then((json) => results(json, item.mediaType)).catch(() => [] as TMDBItem[])));
+  const items = pages.flat();
+  if (items.length) rawCache.set(key, items);
+  return items;
+}
+
+/** Laatste aflevering die al is uitgezonden. */
+export async function latestEpisode(tvID: number): Promise<{ season: number; number: number; airDate: string; imageURL?: string } | undefined> {
+  const json = await get(`/tv/${tvID}`, { language: language() });
+  const last = J.obj(json.last_episode_to_air);
+  const airDate = J.str(last?.air_date);
+  return airDate ? { season: J.int(last?.season_number) ?? 0, number: J.int(last?.episode_number) ?? 0, airDate, imageURL: tmdbImage(J.str(last?.still_path) ?? J.str(json.backdrop_path), 'w780') } : undefined;
+}
+
 /** Eerstvolgende aflevering die nog moet verschijnen. */
 export async function nextEpisode(s: { title: string; tmdbID?: number; year?: number }): Promise<{ season: number; number: number; airDate: string } | undefined> {
   const item = s.tmdbID ? { id: s.tmdbID } : await resolve(undefined, s.title, s.year, 'series');

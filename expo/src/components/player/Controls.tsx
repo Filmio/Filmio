@@ -113,7 +113,7 @@ const icon = (name: MCI, size = 24) => <MaterialCommunityIcons name={name} size=
 const SIDE = 24;
 
 /** Rond pijltje met het aantal seconden erin. */
-export function SkipIcon({ step, back, size }: { step: number; back: boolean; size: number }) {
+function SkipIcon({ step, back, size }: { step: number; back: boolean; size: number }) {
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <View style={[StyleSheet.absoluteFill, { transform: [{ scaleX: back ? -1 : 1 }, { rotate: '-90deg' }] }]}><MaterialCommunityIcons name="reload" size={size} color="#fff" /></View>

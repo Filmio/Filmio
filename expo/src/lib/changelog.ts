@@ -26,6 +26,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.88.0', date: '2026-12-25', title: "Eight new rows, and a quick start for your page",
+    intro: "There is much more to put on Films and Series, and the first time you tap Bewerken you can start with a ready-made layout.",
+    added: [
+      { title: "Nieuwe afleveringen", text: "On Series: new episodes of series you follow, meaning your favourites and what you have been watching. You only see an episode if it is in your playlist, came out in the last weeks and you have not watched it yet." },
+      { title: "Omdat je keek", text: "Titles that are like the last film or series you watched, with its poster next to the heading. What you have already seen is left out." },
+      { title: "Nu op tv", text: "What is on right now on your favourite channels, with a picture and how far the programme is. No favourite channels? Then you see the channels you watched last." },
+      { title: "Verras me", text: "Do not know what to watch? Choose how much time you have and what kind of evening it is, and a wheel with posters picks something from your own playlist. Play it right away or spin again." },
+      { title: "Hoogst gewaardeerd, Korte films and Filmreeksen", text: "The titles with the best scores, films of at most an hour and a half, and series of films such as Harry Potter with all parts together. Korte films and Filmreeksen are only on Films." },
+      { title: "Downloads", text: "Everything you have downloaded, straight on your page. It also plays without internet." },
+      { title: "Choose a layout to start with", text: "The first time you tap Bewerken on Films or Series, you can choose a ready-made layout: Rustig, Per genre, Per dienst or Gezin. It applies to Films and Series at once and replaces the layout you had. With Zelf samenstellen everything stays as it is. You see this once for each profile." },
+    ],
+    improved: [
+      { title: "Skipping by tapping twice", text: "When you tap twice on the left or right side of the player, you now see a small glass label with the seconds and three arrows, instead of the round button. Keep tapping and the seconds add up." },
+      { title: "Where to find the new rows", text: "All new rows are off until you turn them on: go to the bottom of Films or Series, tap Bewerken and choose Algemeen. There you can also drag them into the order you like." },
+    ],
+  },
+  {
     version: '1.87.1', date: '2026-12-25', title: "Programme information back in the player",
     intro: "While watching live TV you see again which programme is on, also when the app has been open for a long time.",
     fixed: [

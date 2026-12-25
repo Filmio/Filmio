@@ -23,8 +23,8 @@ export const ServiceFace = memo(function ServiceFace({ title, image }: { title: 
   );
 });
 
-/** Streamingdiensten naast elkaar; elke tegel wisselt rustig tussen titels van die dienst, of toont je eigen foto. */
-export function ServiceRow({ services, live, onOpen }: { services: Service[]; /** Alleen wisselen zolang je de pagina ziet */ live: boolean; onOpen(s: Service): void }) {
+/** Diensten of filmreeksen naast elkaar; elke tegel wisselt rustig tussen de titels ervan, of toont je eigen foto. */
+export function ServiceRow({ heading, services, live, onOpen }: { heading: string; services: Service[]; /** Alleen wisselen zolang je de pagina ziet */ live: boolean; onOpen(s: Service): void }) {
   const own = useServiceImages();
   const [turn, setTurn] = useState(0);
   const moving = live && services.some((s) => !own[s.id] && s.images.length > 1);
@@ -36,7 +36,7 @@ export function ServiceRow({ services, live, onOpen }: { services: Service[]; /*
   const n = services.length;
   return (
     <View style={{ gap: 12 }}>
-      <SectionHeader title="Streamingdiensten" arrow={false} />
+      <SectionHeader title={heading} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Theme.pad, gap: 12 }}>
         {services.map((s, i) => (
           <Bouncy key={s.id} to={0.96} onPress={() => onOpen(s)} accessibilityRole="button" accessibilityLabel={s.title}>

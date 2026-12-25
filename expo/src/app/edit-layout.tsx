@@ -12,11 +12,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DragGrid } from '@/components/DragGrid';
 import { makeScroller } from '@/components/live/ReorderFolders';
 import { BlurredBackdrop } from '@/components/MediaHome';
+import { LayoutIntro } from '@/components/LayoutIntro';
 import { HoldMenu } from '@/components/HoldMenu';
 import { useAmbientURL } from '@/components/settingsUI';
 import type { MenuAnchor } from '@/components/ui';
 import { GENRE_ROWS, PROVIDER_ROWS } from '@/lib/discover';
-import { defaultLayout, FIXED_ROWS, inOrder, type LayoutGroup, saveLayout, usePageLayout } from '@/lib/layout';
+import { defaultLayout, FIXED_ROWS, inOrder, layoutIntroSeen, type LayoutGroup, needsLayoutIntro, saveLayout, usePageLayout } from '@/lib/layout';
+import { useDownloads } from '@/lib/downloads';
 import { setServiceImage, useServiceImages } from '@/lib/serviceArt';
 import { discoverRaw, trendingOrEmpty } from '@/lib/tmdb';
 import { tmdbImage } from '@/lib/utils';
@@ -67,6 +69,7 @@ interface LiveInfo { text: string; progress?: number }
 function useFixedInfo(kind: Kind): Record<string, LiveInfo> {
   const library = useLibrary();
   const userData = useUserData();
+  const ready = useDownloads().filter((d) => d.state === 'done' && !d.request.archive && (kind === 'all' || d.request.kind === kind)).length;
   const [trendingCount, setTrendingCount] = useState<{ movies: number; series: number } | undefined>();
   const wantMovies = kind !== 'series';
   const wantSeries = kind !== 'movie';
@@ -106,14 +109,30 @@ function useFixedInfo(kind: Kind): Record<string, LiveInfo> {
       trending: { text: trendingCount === undefined ? 'Laden…' : `${trendingCount.movies + trendingCount.series} in je playlist` },
       recentMovies: recentInfo(library.movies, library.recentMovies.length),
       recentSeries: recentInfo(library.series, library.recentSeries.length),
+      newEpisodes: { text: 'Van series die je volgt' },
+      because: { text: 'Wat hierop lijkt' },
+      nowOnTV: { text: 'Je favoriete zenders' },
+      surprise: { text: 'Laat het rad kiezen' },
+      topRated: { text: 'De beste scores' },
+      short: { text: 'Tot 1,5 uur' },
+      collections: { text: 'Alle delen bij elkaar' },
+      downloads: { text: ready ? `${ready} klaar` : 'Nog leeg' },
       favorites: { text: favs ? plural(favs, 'titel', 'titels') : 'Nog leeg' },
     };
-  }, [kind, library, userData.continueWatching, userData.favorites, trendingCount, wantMovies, wantSeries]);
+  }, [kind, library, userData.continueWatching, userData.favorites, trendingCount, ready, wantMovies, wantSeries]);
+}
+
+/** De eerste keer (bij Films of Series) eerst een indeling kiezen, daarna altijd meteen Bewerken. */
+export default function EditLayoutScreen() {
+  const { kind = 'movie' } = useLocalSearchParams<{ kind: Kind }>();
+  const [intro, setIntro] = useState<boolean>();
+  useEffect(() => { needsLayoutIntro().then(setIntro).catch(() => setIntro(false)); }, []);
+  if (intro === undefined) return <View style={{ flex: 1, backgroundColor: '#1a1b18' }} />;
+  return intro ? <LayoutIntro kind={kind} onDone={() => { layoutIntroSeen(); setIntro(false); }} /> : <EditLayout kind={kind} />;
 }
 
 /** "Bewerken" (ontwerp C): tabbladen met tegels met een beeld; tik om een rij aan of uit te zetten, houd vast om hem te verschuiven. */
-export default function EditLayoutScreen() {
-  const { kind = 'movie' } = useLocalSearchParams<{ kind: Kind }>();
+function EditLayout({ kind }: { kind: Kind }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const ambient = useAmbientURL();

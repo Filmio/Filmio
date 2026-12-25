@@ -3,17 +3,29 @@ import { useEffect, useState } from 'react';
 import { GENRE_ROWS, PROVIDER_ROWS } from './discover';
 
 /** Welke rijen er op de Films- en Seriespagina staan (via de knop "Bewerken"). */
-export type FixedRowID = 'continue' | 'services' | 'trending' | 'recentMovies' | 'recentSeries' | 'favorites';
+export type FixedRowID = 'continue' | 'services' | 'newEpisodes' | 'trending' | 'because' | 'nowOnTV' | 'recentMovies' | 'recentSeries' | 'favorites' | 'surprise' | 'topRated' | 'short' | 'collections' | 'downloads';
 
 /** only: rij bestaat alleen op pagina's met dat soort titels. */
 export const FIXED_ROWS: { id: FixedRowID; title: string; icon: string; only?: 'movie' | 'series' }[] = [
   { id: 'continue', title: 'Verder kijken', icon: 'play-circle-outline' },
   { id: 'services', title: 'Streamingdiensten', icon: 'apps-outline' },
+  { id: 'newEpisodes', title: 'Nieuwe afleveringen', icon: 'sparkles-outline', only: 'series' },
   { id: 'trending', title: 'Trending', icon: 'flame-outline' },
+  { id: 'because', title: 'Omdat je keek', icon: 'bulb-outline' },
+  { id: 'nowOnTV', title: 'Nu op tv', icon: 'tv-outline' },
   { id: 'recentMovies', title: 'Recente films', icon: 'time-outline', only: 'movie' },
   { id: 'recentSeries', title: 'Recente series', icon: 'albums-outline', only: 'series' },
   { id: 'favorites', title: 'Favorieten', icon: 'heart-outline' },
+  { id: 'surprise', title: 'Verras me', icon: 'dice-outline' },
+  { id: 'topRated', title: 'Hoogst gewaardeerd', icon: 'star-outline' },
+  { id: 'short', title: 'Korte films', icon: 'timer-outline', only: 'movie' },
+  { id: 'collections', title: 'Filmreeksen', icon: 'layers-outline', only: 'movie' },
+  { id: 'downloads', title: 'Downloads', icon: 'arrow-down-circle-outline' },
 ];
+
+/** Deze rijen staan er vanaf het begin; de andere zet je zelf aan bij Bewerken */
+const START_ROWS = ['continue', 'trending', 'recentMovies', 'recentSeries', 'favorites'];
+export const rowOn = (layout: PageLayout | undefined, id: string) => layout?.fixed[id] ?? START_ROWS.includes(id);
 
 export interface PageLayout {
   fixed: Record<string, boolean>;
@@ -36,7 +48,7 @@ const DEFAULT_PROVIDERS = ['netflix', 'prime', 'disney'];
 
 /** Voor profiel dat nooit iets heeft gekozen en van vóór startLayouts is: die houden de rijen die ze al zagen. */
 export const defaultLayout = (kind = 'movie'): PageLayout => ({
-  fixed: Object.fromEntries(FIXED_ROWS.map((r) => [r.id, r.id !== 'services'])),
+  fixed: Object.fromEntries(FIXED_ROWS.map((r) => [r.id, START_ROWS.includes(r.id)])),
   genres: Object.fromEntries(GENRE_ROWS.map((g) => [g.title, kind !== 'all' && DEFAULT_GENRES.includes(g.title)])),
   providers: Object.fromEntries(PROVIDER_ROWS.map((p) => [p.id, kind !== 'all' && DEFAULT_PROVIDERS.includes(p.id)])),
 });
@@ -58,12 +70,37 @@ export function setLayoutProfile(id: string) {
   listeners.forEach((l) => l());
 }
 
+const introKey = (id: string) => `watchtivo.layoutIntro.${id}`;
+/** Uitleg bij Bewerken: één keer per profiel, waar je ook begint (Films of Series). */
+export const needsLayoutIntro = async () => (await AsyncStorage.getItem(introKey(profile))) !== '1';
+export const layoutIntroSeen = () => { AsyncStorage.setItem(introKey(profile), '1').catch(() => {}); };
+
+export interface LayoutPreset { id: string; title: string; text: string; /** TMDB-genres voor de drie posters */ art: { movie: string; series: string }[]; rows: string[]; genres?: string[]; providers?: string[] }
+/** Kant-en-klare indelingen om mee te beginnen. */
+export const LAYOUT_PRESETS: LayoutPreset[] = [
+  { id: 'calm', title: 'Rustig', text: 'Verder kijken, Trending, Recent en Favorieten', art: [{ movie: '', series: '' }, { movie: '18', series: '18' }, { movie: '878', series: '10765' }], rows: START_ROWS },
+  { id: 'genres', title: 'Per genre', text: 'Ook rijen voor Actie, Komedie, Drama en Misdaad', art: [{ movie: '28', series: '10759' }, { movie: '35', series: '35' }, { movie: '80', series: '80' }], rows: START_ROWS, genres: ['Actie', 'Komedie', 'Drama', 'Misdaad'] },
+  { id: 'services', title: 'Per dienst', text: 'Alle streamingdiensten, met rijen van Netflix, Prime Video en Disney+', art: [{ movie: '53', series: '9648' }, { movie: '14', series: '80' }, { movie: '12', series: '18' }], rows: ['services', ...START_ROWS], providers: ['netflix', 'prime', 'disney'] },
+  { id: 'family', title: 'Gezin', text: 'Familie, Animatie, Avontuur en Filmreeksen', art: [{ movie: '16', series: '16' }, { movie: '10751', series: '10751' }, { movie: '16|12', series: '10762' }], rows: ['continue', 'favorites', 'recentMovies', 'recentSeries', 'collections'], genres: ['Familie', 'Animatie', 'Avontuur'] },
+];
+export function applyPreset(p: LayoutPreset, kinds: string[]) {
+  for (const kind of new Set(kinds)) {
+    saveLayout(kind, {
+      fixed: Object.fromEntries(FIXED_ROWS.map((r) => [r.id, p.rows.includes(r.id)])),
+      genres: Object.fromEntries(GENRE_ROWS.map((g) => [g.title, !!p.genres?.includes(g.title)])),
+      providers: Object.fromEntries(PROVIDER_ROWS.map((x) => [x.id, !!p.providers?.includes(x.id)])),
+      ...(p.genres ? { order: { genres: [...p.genres, ...GENRE_ROWS.map((g) => g.title).filter((t) => !p.genres!.includes(t))] } } : {}),
+    });
+  }
+}
+
 /** Indeling van een verwijderd profiel weghalen. */
 export function deleteLayouts(id: string) {
   for (const kind of ['all', 'movie', 'series']) {
     delete cacheStore[`${id}|${kind}`];
     AsyncStorage.removeItem(id === 'default' ? `watchtivo.layout.${kind}` : `watchtivo.layout.${kind}.${id}`).catch(() => {});
   }
+  AsyncStorage.removeItem(introKey(id)).catch(() => {});
 }
 
 /**

@@ -51,6 +51,7 @@ export default function RootLayout() {
         <Stack.Screen name="list" options={({ route }) => ((route.params as { flow?: string } | undefined)?.flow ? FLOW : {})} />
         {/* Geen fullScreenModal: die blijft op iOS soms na het sluiten als leeg scherm over de app hangen */}
         <Stack.Screen name="search" options={{ animation: "slide_from_bottom", gestureEnabled: true, gestureDirection: "vertical" }} />
+        <Stack.Screen name="surprise" options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="add-playlist" />
         <Stack.Screen name="account" />
         <Stack.Screen name="account-info" />
@@ -88,7 +89,7 @@ function GlobalToast() {
   const whoDone = useWhoDone();
   const cast = useCast();
   if (!whoDone) return null; // geen melding tijdens "Wie kijkt er?"
-  if (['/player', '/welcome', '/new-profile', '/setup'].some((p) => path.startsWith(p))) return null;
+  if (['/player', '/welcome', '/new-profile', '/setup', '/edit-layout', '/surprise'].some((p) => path.startsWith(p))) return null;
   // Boven de tabbalk op de tabbladen, anders helemaal onderaan
   const onTab = ['/', '/films', '/series', '/find', '/settings'].includes(path) || path.startsWith('/live');
   return <RefreshToast overTabBar={onTab} lift={castBarShown(cast) ? 76 : 0} />;
