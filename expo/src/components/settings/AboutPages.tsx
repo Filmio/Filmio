@@ -144,8 +144,7 @@ export function SourcesPage() {
         {link('MDBList', 'Scores en kijkgeschiedenis', 'https://mdblist.com')}
         {link('Trakt', 'Kijkgeschiedenis', 'https://trakt.tv')}
         {simklReady ? link('Simkl', 'Kijkgeschiedenis', 'https://simkl.com') : null}
-        {link('IntroDB', "Intro's", 'https://introdb.app')}
-        {link('Jellyfin', 'Icoon, CC BY-SA 4.0', 'https://github.com/jellyfin/jellyfin-ux', true)}
+        {link('IntroDB', "Intro's", 'https://introdb.app', true)}
       </SettingsCard>
     </>
   );

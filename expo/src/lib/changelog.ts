@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.92.1', date: '2026-12-25', title: "A calmer Jellyfin icon",
+    intro: "The icon of Jellyfin now matches the rest of the app.",
+    improved: [
+      { title: "New icon for Jellyfin", text: "The coloured logo stood out between the plain white icons. Jellyfin now has a white icon of a stack with a play sign, in the same style as Xtream and M3U. You see it under Add account and in your list of accounts under Settings, Connections." },
+    ],
+  },
+  {
     version: '1.92.0', date: '2026-12-25', title: "Smoother opening",
     intro: "The app starts more calmly and a few loose ends are solved.",
     improved: [

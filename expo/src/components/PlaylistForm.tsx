@@ -8,8 +8,8 @@ import type { Playlist, PlaylistKind } from '@/lib/types';
 
 export const KIND_NAMES: Record<PlaylistKind, string> = { xtream: 'Xtream', m3u: 'M3U', jellyfin: 'Jellyfin' };
 
-/** Officieel icoon van Jellyfin (CC BY-SA 4.0, zie Bronnen en licenties) */
-export const JELLYFIN_ICON = { image: require('../../assets/services/jellyfin.png') as number };
+/** Icoon van een mediaserver, in dezelfde stijl als de andere accounts */
+export const JELLYFIN_ICON = { mci: 'play-box-multiple-outline' } as const;
 
 /** Kijkvoortgang van een Jellyfin-account: bij toevoegen en bij bewerken. */
 export function ServerOptions({ value, onChange }: { value: Pick<Playlist, 'syncProgress'>; onChange(patch: Partial<Playlist>): void }) {
