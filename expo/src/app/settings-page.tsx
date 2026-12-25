@@ -3,6 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentType } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, View } from 'react-native';
 import { Text } from '@/components/Text';
+import { SortPage } from '@/components/settings/SortPage';
 import { AccountsPage } from '@/components/settings/AccountsPage';
 import { AboutPage, SourcesPage } from '@/components/settings/AboutPages';
 import { ContentPage, LayoutPages } from '@/components/settings/ContentPages';
@@ -21,7 +22,7 @@ import { type Profile, useSettings } from '@/state/AppState';
 const PAGES: Record<string, [title: string, page: ComponentType]> = {
   verbindingen: ['Verbindingen', AccountsPage], inhoud: ['Inhoud', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
   downloads: ['Downloads', DownloadsPage], opslag: ['Opslag', StoragePage],
-  speler: ['Speler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], ondertitels: ['Ondertitels', SubtitlesPage],
+  speler: ['Speler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], sorteren: ['Versies sorteren', SortPage], ondertitels: ['Ondertitels', SubtitlesPage],
   kijkstatus: ['Tracking', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', TraktPage], simkl: ['Simkl', SimklPage], profielen: ['Profielen', Profiles],
   uiterlijk: ['Uiterlijk', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk indelen', TabsPage], labels: ['Zenderlabels en categorieën verbergen', LabelsPage], meldingen: ['Meldingen', NotificationsPage],
   taal: ['Taal', LanguagePage], premium: ['Watchtivo Premium', ComingSoon], over: ['', AboutPage], bronnen: ['Bronnen en licenties', SourcesPage],

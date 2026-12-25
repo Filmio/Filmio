@@ -1,25 +1,27 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, FlatList, type GestureResponderEvent, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, FlatList, type GestureResponderEvent, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { askFolderName, FOLDER_MENU } from '@/components/folderMenu';
-import { reduceMotion } from '@/components/motion';
-import { Text } from '@/components/Text';
+import { Bouncy, reduceMotion } from '@/components/motion';
+import { Text, TextInput } from '@/components/Text';
 import { Theme } from '@/components/theme';
 import { Glass, GlassMenu, type MenuAnchor } from '@/components/ui';
 import { useTabPlace } from '@/lib/activeTab';
 import { type MediaFolder, type MediaGroup, renameFolder, setFolderHidden } from '@/lib/live';
+import { normalize } from '@/lib/utils';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 export interface PanelButton { key: string; name: string; icon: IconName }
 type Item =
-  | ({ type: 'fixed' } & PanelButton)
+  | { type: 'tiles'; key: string; tiles: PanelButton[] }
   | { type: 'folder'; key: string; folder: MediaFolder }
-  | { type: 'line'; key: string }
   | { type: 'title'; key: string; name: string };
+const TILE = 72;
+const GAP = 8;
 /** Vaste hoogtes, zodat de lijst meteen bij de geopende map kan beginnen */
-const HEIGHT = { fixed: 52, folder: 68, line: 17, title: 50 } as const;
+const heightOf = (i: Item) => (i.type === 'tiles' ? Math.ceil(i.tiles.length / 2) * (TILE + GAP) : i.type === 'folder' ? 54 : 38);
 
 /** Doorzichtig glas voor de knop zolang de mappen open zijn */
 const PLATE = { backgroundColor: 'rgba(255,255,255,0.17)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.32)' } as const;
@@ -38,12 +40,16 @@ export function FolderButton({ open, onPress }: { open: boolean; onPress(): void
 }
 
 /** Breedte van de balk; ernaast blijft een strook van de pagina te zien */
-export const panelWidth = (screen: number) => Math.min(250, screen - 90);
+export const panelWidth = (screen: number) => Math.min(300, screen - 84);
 /** Zo lang is je keuze te zien voordat de balk dichtschuift */
 export const PICK_DELAY = 150;
 
+/** Balken die willen weten dat ze dichtgaan: een zoekwoord is dan niet meer nodig */
+const closing = new Set<() => void>();
+
 /** De telefoon beweegt de balk zelf; de app hoeft ondertussen niets uit te rekenen. */
 export function slidePanel(progress: Animated.Value, open: boolean) {
+  if (!open) { Keyboard.dismiss(); closing.forEach((l) => l()); }
   Animated.timing(progress, { toValue: open ? 1 : 0, duration: reduceMotion() ? 0 : open ? 340 : 300, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start();
 }
 
@@ -85,20 +91,29 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
   /** Map die net wordt verborgen */
   const [leaving, setLeaving] = useState<string>();
   const gone = useCallback((key: string) => { setFolderHidden(key, true); }, []);
-  const items = useMemo<Item[]>(() => [
-    ...fixed.map((b) => ({ type: 'fixed' as const, ...b })),
-    { type: 'line', key: 'line' },
-    ...groups.flatMap((g, i) => [
-      ...(i ? [{ type: 'title' as const, key: `title-${g.playlistID}`, name: g.name }] : []),
-      ...g.folders.filter((f) => !f.hidden).map((folder) => ({ type: 'folder' as const, key: folder.key, folder })),
-    ]),
-  ], [groups, fixed]);
-  useEffect(() => { if (leaving && !items.some((i) => i.key === leaving)) setLeaving(undefined); }, [items, leaving]);
-  const offsets = useMemo(() => { let y = 6; return items.map((i) => { const at = y; y += HEIGHT[i.type]; return at; }); }, [items]);
-  const hiddenOnly = !items.some((i) => i.type === 'folder') && groups.some((g) => g.folders.length);
-
-  // Staat er een andere map open dan je hier aantikte (bij het openen van de app), dan die in beeld zetten
+  const [text, setText] = useState('');
+  /** De map die al in beeld staat */
   const shown = useRef('');
+  const query = normalize(text);
+  useEffect(() => {
+    // Pas als de balk weg is, dan zie je de lijst niet verspringen
+    let timer: ReturnType<typeof setTimeout>;
+    const clear = () => { clearTimeout(timer); timer = setTimeout(() => setText((t) => { if (t) shown.current = ''; return ''; }), 360); };
+    closing.add(clear);
+    return () => { closing.delete(clear); clearTimeout(timer); };
+  }, []);
+  const items = useMemo<Item[]>(() => [
+    ...(query ? [] : [{ type: 'tiles' as const, key: 'tiles', tiles: fixed }]),
+    ...groups.flatMap((g) => {
+      const list = g.folders.filter((f) => !f.hidden && (!query || normalize(f.name).includes(query)));
+      return list.length ? [{ type: 'title' as const, key: `title-${g.playlistID}`, name: g.name }, ...list.map((folder) => ({ type: 'folder' as const, key: folder.key, folder }))] : [];
+    }),
+  ], [groups, fixed, query]);
+  useEffect(() => { if (leaving && !items.some((i) => i.key === leaving)) setLeaving(undefined); }, [items, leaving]);
+  const offsets = useMemo(() => { let y = 0; return items.map((i) => { const at = y; y += heightOf(i); return at; }); }, [items]);
+  const hiddenOnly = !query && !items.some((i) => i.type === 'folder') && groups.some((g) => g.folders.length);
+
+  // Staat er een andere map open dan je hier aantikte (bij het openen van de app), dan die in beeld zetten; ook als een zoekwoord weer weg is
   useEffect(() => {
     const at = items.findIndex((i) => i.key === selected);
     if (shown.current === selected || at < 0) return;
@@ -123,28 +138,33 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
   };
 
   return (
-    <View style={{ flex: 1, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: 'rgba(255,255,255,0.16)' }}>
+    <View style={{ flex: 1, overflow: 'hidden', borderTopRightRadius: 34, borderWidth: StyleSheet.hairlineWidth, borderLeftWidth: 0, borderBottomWidth: 0, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.075)', paddingTop: 14 }}>
+      <View style={{ height: 44, marginHorizontal: 14, marginBottom: 12, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.13)', flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 15 }}>
+        <Ionicons name="search" size={18} color="rgba(255,255,255,0.6)" />
+        <TextInput value={text} onChangeText={setText} placeholder="Map zoeken" placeholderTextColor="rgba(255,255,255,0.55)" keyboardAppearance="dark" autoCorrect={false} returnKeyType="done" clearButtonMode="while-editing" accessibilityLabel="Map zoeken" style={{ flex: 1, height: 44, color: '#fff', fontSize: 16 }} />
+      </View>
       <FlatList
         ref={list}
         data={items}
         keyExtractor={(i) => i.key}
         extraData={`${selected}|${leaving}`}
-        getItemLayout={(_, index) => ({ length: HEIGHT[items[index]?.type ?? 'folder'], offset: offsets[index] ?? 0, index })}
+        getItemLayout={(_, index) => ({ length: items[index] ? heightOf(items[index]) : 54, offset: offsets[index] ?? 0, index })}
         initialNumToRender={16}
         windowSize={7}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: 6, paddingBottom: Theme.tabBarSpace }}
+        contentContainerStyle={{ paddingBottom: Theme.tabBarSpace }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         ListFooterComponent={hiddenOnly ? (
           <Pressable onPress={onMove} style={{ padding: 16 }}>
             <Text style={{ color: Theme.secondaryText, fontSize: 15 }}>Alle mappen zijn verborgen.</Text>
             <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600', marginTop: 6 }}>Mappen tonen</Text>
           </Pressable>
-        ) : undefined}
+        ) : query && !items.length ? <Text style={{ color: Theme.secondaryText, fontSize: 15, padding: 18 }}>Geen map gevonden</Text> : undefined}
         renderItem={({ item }) => {
-          if (item.type === 'line') return <View style={{ height: HEIGHT.line, justifyContent: 'center', paddingHorizontal: 16 }}><View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.2)' }} /></View>;
-          if (item.type === 'title') return <Text numberOfLines={1} style={{ height: HEIGHT.title, paddingTop: 20, paddingHorizontal: 16, color: '#fff', fontSize: 17, fontWeight: '700' }}>{item.name}</Text>;
-          if (item.type === 'fixed') return <PanelRow id={item.key} name={item.name} icon={item.icon} height={HEIGHT.fixed} selected={selected === item.key} onSelect={pick} />;
-          return <PanelRow id={item.key} name={item.folder.name} count={`${item.folder.count} ${unit[item.folder.count === 1 ? 0 : 1]}`} height={HEIGHT.folder} selected={selected === item.key} onSelect={pick} folder={item.folder} onHold={hold} leaving={leaving === item.key} onGone={gone} />;
+          if (item.type === 'tiles') return <Tiles tiles={item.tiles} selected={selected} onSelect={pick} />;
+          if (item.type === 'title') return <Text numberOfLines={1} accessibilityRole="header" style={{ height: 38, paddingTop: 14, paddingHorizontal: 24, color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '700' }}>{item.name}</Text>;
+          return <PanelRow id={item.key} name={item.folder.name} count={item.folder.count} unit={unit[item.folder.count === 1 ? 0 : 1]} height={54} selected={selected === item.key} onSelect={pick} folder={item.folder} onHold={hold} leaving={leaving === item.key} onGone={gone} />;
         }}
       />
       <GlassMenu anchor={menu?.anchor} title="Bewerken" onClose={() => setMenu(undefined)} onSelect={choose} options={FOLDER_MENU} />
@@ -152,28 +172,41 @@ export const FolderPanel = memo(function FolderPanel({ groups, fixed, unit, sele
   );
 });
 
-const PanelRow = memo(function PanelRow({ id, name, icon, count, height, selected, onSelect, folder, onHold, leaving, onGone }: {
-  id: string; name: string; icon?: IconName; count?: string; height: number; selected: boolean; onSelect(id: string): void;
-  folder?: MediaFolder; onHold?(folder: MediaFolder, e: GestureResponderEvent): void; /** Wordt net verborgen */ leaving?: boolean; onGone?(key: string): void;
+/** Vaste onderdelen als tegels, twee naast elkaar. */
+const Tiles = memo(function Tiles({ tiles, selected, onSelect }: { tiles: PanelButton[]; selected: string; onSelect(id: string): void }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP, paddingHorizontal: 14 }}>
+      {tiles.map((t) => {
+        const on = selected === t.key;
+        return (
+          <Bouncy key={t.key} onPress={() => onSelect(t.key)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t.name} outerStyle={{ flexGrow: 1, width: '45%' }}
+            style={{ height: TILE, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 11, justifyContent: 'space-between', backgroundColor: on ? '#fff' : 'rgba(255,255,255,0.13)' }}>
+            <Ionicons name={t.icon} size={20} color={on ? '#111' : '#fff'} />
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: on ? '#111' : '#fff', fontSize: 13.5, fontWeight: '600' }}>{t.name}</Text>
+          </Bouncy>
+        );
+      })}
+    </View>
+  );
+});
+
+const PanelRow = memo(function PanelRow({ id, name, count, unit, height, selected, onSelect, folder, onHold, leaving, onGone }: {
+  id: string; name: string; count: number; unit: string; height: number; selected: boolean; onSelect(id: string): void;
+  folder: MediaFolder; onHold(folder: MediaFolder, e: GestureResponderEvent): void; /** Wordt net verborgen */ leaving?: boolean; onGone(key: string): void;
 }) {
   const fold = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!leaving) { fold.setValue(0); return; }
     // De map schuift weg en vervaagt, en de mappen eronder sluiten aan
-    Animated.timing(fold, { toValue: 1, duration: reduceMotion() ? 0 : 420, easing: Easing.bezier(0.4, 0, 0.2, 1), useNativeDriver: false }).start(({ finished }) => { if (finished) onGone?.(id); });
+    Animated.timing(fold, { toValue: 1, duration: reduceMotion() ? 0 : 420, easing: Easing.bezier(0.4, 0, 0.2, 1), useNativeDriver: false }).start(({ finished }) => { if (finished) onGone(id); });
   }, [leaving, fold, id, onGone]);
-  // De geopende map: alleen wit en vet, zonder vlak eromheen
-  const color = selected ? '#fff' : 'rgba(255,255,255,0.7)';
   const row = (
-    <Pressable onPress={() => onSelect(id)} onLongPress={folder && onHold ? (e) => onHold(folder, e) : undefined} delayLongPress={350}
-      accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={count === undefined ? name : `${name}, ${count}`} accessibilityHint={folder ? 'Houd ingedrukt om te bewerken' : undefined}
-      style={({ pressed }) => ({ height, paddingVertical: 3, paddingHorizontal: 7, opacity: pressed && !selected ? 0.55 : 1 })}>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 9 }}>
-        {icon ? <Ionicons name={icon} size={19} color={color} /> : null}
-        <View style={{ flex: 1 }}>
-          <Text numberOfLines={2} style={{ color, fontSize: 17, lineHeight: 20, fontWeight: selected ? '700' : '500' }}>{name}</Text>
-          {count === undefined ? null : <Text numberOfLines={1} style={{ color: selected ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.48)', fontSize: 13.5, lineHeight: 17 }}>{count}</Text>}
-        </View>
+    <Pressable onPress={() => onSelect(id)} onLongPress={(e) => onHold(folder, e)} delayLongPress={350}
+      accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${name}, ${count} ${unit}`} accessibilityHint="Houd ingedrukt om te bewerken"
+      style={({ pressed }) => ({ height, paddingVertical: 2, paddingHorizontal: 8, opacity: pressed && !selected ? 0.55 : 1 })}>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, borderRadius: 18, backgroundColor: selected ? 'rgba(255,255,255,0.18)' : 'transparent' }}>
+        <Text numberOfLines={2} style={{ flex: 1, color: '#fff', fontSize: 16.5, lineHeight: 20, fontWeight: selected ? '700' : '500' }}>{name}</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14, fontVariant: ['tabular-nums'] }}>{count.toLocaleString('nl-NL')}</Text>
       </View>
     </Pressable>
   );

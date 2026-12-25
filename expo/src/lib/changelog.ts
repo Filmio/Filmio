@@ -26,6 +26,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.96.0', date: '2026-12-25', title: 'Find folders faster and sort versions your way',
+    intro: 'The folder panel has a search field and large tiles, and you now decide exactly which version of a film or episode comes first.',
+    added: [
+      { title: "Search your folders", text: "Search your folders: open the folders in Films, Series or Live and type part of a name in the field at the top. Only matching folders stay in the list, handy when a playlist has hundreds of them." },
+      { title: "A page for sorting versions", text: "Sorting versions has its own page: Settings, Player, Sort versions. Choose Best picture, Best sound, Quick start (smallest file first), Balanced (1080p, up to 8 GB) or My language." },
+      { title: "Or decide everything yourself", text: "Prefer to decide yourself? Choose Custom on that page. Tick what matters to you (audio language, picture, HDR, sound, subtitles, file size) and drag the most important one to the top. With nothing ticked, versions stay in the order your playlist or media server gives them." },
+    ],
+    improved: [
+      { title: "A new folder panel", text: "New folder panel in Films, Series and Live: the fixed parts, such as All films, Continue watching, Trending and Favourites, are now tiles at the top. Below them you see each playlist by name, with the number of titles or channels next to every folder and a clear highlight on the open one." },
+      { title: "Your earlier choice is kept", text: "Your earlier sorting choice is kept: Quality is now called Best picture, and Server order and File size are found under Custom." },
+      { title: "Profiles is out of Settings", text: "Profiles is no longer listed in Settings. Tap your profile picture in the top right corner and choose Manage profiles; everything is still there. If you have profiles turned off, a tap on that picture opens the page straight away, so you can turn them on." },
+    ],
+    fixed: [
+      { title: "The logo moves up only once", text: "When opening the app the logo could slide up, jump back to the middle and slide up again. This happened if the app opens on a different page than Start. It now moves up once, straight to the profiles." },
+    ],
+  },
+  {
     version: '1.95.1', date: '2026-12-25', title: "Fewer choices for refreshing",
     intro: "Your playlist no longer gets out of date without you noticing.",
     improved: [

@@ -19,7 +19,6 @@ export default function SettingsTab() {
       </SettingsCard>
 
       <SettingsCard title="Personalisatie">
-        <SettingsRow icon={{ ion: 'people' }} label="Profielen" subtitle="Wie kijkt er?" onPress={() => openSettingsPage('profielen')} />
         <SettingsRow icon={{ ion: 'color-wand-outline' }} label="Uiterlijk" subtitle="Thema, tabbalk en posters" onPress={() => openSettingsPage('uiterlijk')} />
         <SettingsRow icon={{ ion: 'notifications-outline' }} label="Meldingen" subtitle="Herinneringen en nieuwe afleveringen" onPress={() => openSettingsPage('meldingen')} last />
       </SettingsCard>

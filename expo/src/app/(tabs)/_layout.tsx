@@ -73,7 +73,8 @@ export default function TabsLayout() {
   const elsewhere = path === '/' && !tabs.includes('index');
 
   const mayMount = mounted.current || !askWho || logoUp;
-  const page = !ready || !library.playlists.length || !mayMount ? null : elsewhere ? <Redirect href={`/${firstTab(prefs, tabs) as 'films'}`} /> : (
+  // Naar de opstartpagina gaan begint dit hele scherm opnieuw. Daarom meteen, terwijl het logo nog in het midden staat
+  const page = !ready || !library.playlists.length ? null : elsewhere ? <Redirect href={`/${firstTab(prefs, tabs) as 'films'}`} /> : !mayMount ? null : (
     <View style={{ flex: 1 }}>
     <TrackTab path={path} onReady={tabsReady} />
     <NativeTabs
@@ -101,11 +102,12 @@ export default function TabsLayout() {
   if (page) mounted.current = true;
   // Eén en hetzelfde scherm voor laden en kiezen, zodat het logo zonder sprong omhoog kan schuiven
   const who = askWho || !ready;
+  const settled = !patient || (ready && !(elsewhere && library.playlists.length));
   const preparing = patient && !behind && (!ready || library.playlists.length > 0);
   return (
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
       {page}
-      {who ? <Animated.View key="who" accessibilityViewIsModal style={[StyleSheet.absoluteFill, { opacity: shown }]}><WhoIsWatching onUp={() => setLogoUp(true)} loading={!askWho} preparing={preparing} onReveal={behind && library.snapshot.loadedAt > 0 ? reveal : undefined} onChosen={doneWho} /></Animated.View> : null}
+      {who ? <Animated.View key="who" accessibilityViewIsModal style={[StyleSheet.absoluteFill, { opacity: shown }]}><WhoIsWatching onUp={() => setLogoUp(true)} loading={!askWho || !settled} preparing={preparing} onReveal={behind && library.snapshot.loadedAt > 0 ? reveal : undefined} onChosen={doneWho} /></Animated.View> : null}
     </View>
   );
 }

@@ -40,7 +40,7 @@ export function PlayerPage() {
       </SettingsCard>
       <SettingsCard title="Bronnen">
         <PickerRow label="Bronkeuze" value={sources.mode} options={SOURCE_MODES} onChange={(mode) => setSourcePrefs({ mode })} />
-        <PickerRow label="Versies sorteren op" value={sources.sort} options={SOURCE_SORTS} onChange={(sort) => setSourcePrefs({ sort })} />
+        <SettingsRow label="Versies sorteren" value={SOURCE_SORTS.find((x) => x.value === sources.sort)?.label} onPress={() => openSettingsPage('sorteren')} />
         <SwitchRow label="Hervatten met laatste bron" value={sources.resumeLast} onChange={(resumeLast) => setSourcePrefs({ resumeLast })} />
         <SwitchRow label="Verder kijken direct afspelen" value={sources.continueDirect} onChange={(continueDirect) => setSourcePrefs({ continueDirect })} last />
       </SettingsCard>

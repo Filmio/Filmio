@@ -20,7 +20,7 @@ import { localFile, useDownloads } from '@/lib/downloads';
 import { findTrack, languageName, LANGUAGES, trackNames, usePrefs } from '@/lib/prefs';
 import { type Chapter, chapterSegments, episodeSegments, merge, type Segment, segmentAt, timelineMarks } from '@/lib/segments';
 import { type ChosenSubtitle, chosenSubtitle, type Cue, keepSubtitle, type OnlineSubtitle, onlineSubtitlesReady, openSubtitle, searchSubtitles, SubtitleError, type SubtitleTarget, useCue } from '@/lib/openSubtitles';
-import { formatSize, getSourcePrefs, sortSources, techFromName } from '@/lib/sources';
+import { formatSize, sortSources, techFromName } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
 import { episodeDisplayTitle, metaLine, stash, tmdbYear } from '@/lib/utils';
 import { SubtitleText } from '@/components/SubtitleText';
@@ -394,7 +394,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     const list = await allVersions(e).catch(() => []);
     // Ondertussen iets anders gekozen
     if (picking.current !== e.id) return;
-    const [best] = sortSources(list.map(({ v, e: x, url }) => ({ id: v.id, url, playlistName: '', rawName: v.name, tech: x.tech, play: () => {} })), getSourcePrefs().sort);
+    const [best] = sortSources(list.map(({ v, e: x, url }) => ({ id: v.id, url, playlistName: '', rawName: v.name, tech: x.tech, play: () => {} })));
     const p = progress[e.id];
     switchTo({ ...request, itemID: e.id, url: best?.url ?? e.streamURL, subtitle: `S${e.season} · E${e.number}`, imageURL: e.imageURL ?? request.imageURL, startAt: p && !isFinished(p) ? p.position : 0 });
   };

@@ -13,7 +13,7 @@ import { type InfoHandle, InfoWindow } from '@/components/SourceInfo';
 import { Theme } from '@/components/theme';
 import { ButtonGlass, type MenuAnchor } from '@/components/ui';
 import { probeFile } from '@/lib/probe';
-import { formatSize, getSourcePrefs, rememberSource, type SourceOption, type SourceRequest, sortSources, soundLabels, techFromName, useSourcePrefs } from '@/lib/sources';
+import { formatSize, rememberSource, type SourceOption, type SourceRequest, sortSources, soundLabels, techFromName, useSourcePrefs } from '@/lib/sources';
 import type { StreamTech } from '@/lib/types';
 import { unstash } from '@/lib/utils';
 
@@ -59,7 +59,7 @@ export default function SourcePickerScreen() {
       setChecked(Object.fromEntries(list.filter((o) => o.known).map((o) => [o.id, true as const])));
       // De bron die bovenaan staat eerst, want daar kijk je als eerste naar
       const known = new Map<string, StreamTech>(first);
-      for (const o of sortSources(list.map((x) => ({ ...x, tech: known.get(x.id) })), getSourcePrefs().sort)) {
+      for (const o of sortSources(list.map((x) => ({ ...x, tech: known.get(x.id) })))) {
         if (control.signal.aborted) return;
         if (o.url) {
           // Een trage server mag de rest niet ophouden: na een poos tonen we wat er wel bekend is
@@ -80,8 +80,8 @@ export default function SourcePickerScreen() {
 
   // Blijkt later dat een andere bron voor moet, dan schuift die naar boven. De volgorde komt uit Instellingen → Speler
   const sorted = useMemo(
-    () => sortSources((req?.options ?? []).map((o) => ({ ...o, tech: { ...clean(o.tech), ...tech[o.id] } })), prefs.sort),
-    [req, tech, prefs.sort],
+    () => sortSources((req?.options ?? []).map((o) => ({ ...o, tech: { ...clean(o.tech), ...tech[o.id] } })), prefs),
+    [req, tech, prefs],
   );
   const [best, ...others] = sorted;
 

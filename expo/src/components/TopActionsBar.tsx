@@ -37,7 +37,7 @@ export function TopActionsBar() {
       {(open) => (
         <View style={styles.bar}>
           <Pressable onPress={() => router.push('/search')} hitSlop={8} accessibilityLabel="Zoeken" style={styles.icon}>{search}</Pressable>
-          <Pressable onPress={() => (settings.showWhoOnStart ? open() : router.navigate('/settings'))} hitSlop={8} accessibilityLabel={`Profiel: ${settings.activeProfile.name}`}><View ref={spot} collapsable={false}>{avatar}</View></Pressable>
+          <Pressable onPress={() => (settings.showWhoOnStart ? open() : router.push({ pathname: '/settings-page', params: { page: 'profielen' } }))} hitSlop={8} accessibilityLabel={`Profiel: ${settings.activeProfile.name}`}><View ref={spot} collapsable={false}>{avatar}</View></Pressable>
         </View>
       )}
     </MorphBar>

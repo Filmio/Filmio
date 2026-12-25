@@ -28,23 +28,27 @@ const LOGO_HEIGHT = LOGO * 568 / 1200;
 /** Zo lang staat het logo bij het openen minstens in het midden */
 const HOLD = 900;
 const startedAt = Date.now();
+/** Het logo schuift maar één keer omhoog, ook als dit scherm opnieuw begint */
+let risen = false;
 
 /**
  * Openpagina (ontwerp B met D): eerst het logo midden op de posterwand zolang de app laadt; bij "Wie kijkt er?"
  * schuift het daarna omhoog en komen de profielen eronder.
  */
-export function WhoIsWatching({ onChosen, onReveal, onUp, loading, preparing, still }: { onChosen(): void; /** Het logo staat boven: nu mag er weer iets zwaars */ onUp?(): void; /** Het profiel dat al open is staat erachter klaar: laat dit scherm wegvloeien */ onReveal?(): void; /** Nog aan het laden: alleen het logo */ loading?: boolean; /** De app wordt erachter klaargezet: de posterwand blijft nog even stil */ preparing?: boolean; /** Meteen de profielen, zonder opening */ still?: boolean }) {
+export function WhoIsWatching({ onChosen, onReveal, onUp, loading, preparing, still: always }: { onChosen(): void; /** Het logo staat boven: nu mag er weer iets zwaars */ onUp?(): void; /** Het profiel dat al open is staat erachter klaar: laat dit scherm wegvloeien */ onReveal?(): void; /** Nog aan het laden: alleen het logo */ loading?: boolean; /** De app wordt erachter klaargezet: de posterwand blijft nog even stil */ preparing?: boolean; /** Meteen de profielen, zonder opening */ still?: boolean }) {
+  const [still] = useState(always || risen);
   const settings = useSettings();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const up = useRef(new Animated.Value(still ? 1 : 0)).current; // 0 = logo in het midden, 1 = bovenaan
-  const [people, setPeople] = useState(!!still);
+  const [people, setPeople] = useState(still);
   /** De posterwand staat stil tot het logo boven is, en weer zodra je een profiel kiest */
   const [calm, setCalm] = useState(!still);
   const tellUp = useRef(onUp);
   tellUp.current = onUp;
   useEffect(() => {
-    if (loading || still) return;
+    if (still) { tellUp.current?.(); return; }
+    if (loading) return;
     let alive = true;
     let stop = () => {};
     const timer = setTimeout(async () => {
@@ -54,6 +58,7 @@ export function WhoIsWatching({ onChosen, onReveal, onUp, loading, preparing, st
       setPeople(true);
       await new Promise((r) => setTimeout(r, 150));
       if (!alive) return;
+      risen = true;
       Animated.timing(up, { toValue: 1, duration: reduceMotion() ? 0 : 850, easing: Easing.bezier(0.5, 0, 0.2, 1), useNativeDriver: true })
         .start(() => { if (alive) setTimeout(() => { release(); setCalm(false); tellUp.current?.(); }, 60); });
     }, Math.max(0, startedAt + HOLD - Date.now()));
