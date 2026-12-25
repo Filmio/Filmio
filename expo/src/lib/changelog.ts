@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.91.2', date: '2026-12-25', title: "See which playlist a source comes from",
+    intro: "Choose source now tells you where each version comes from.",
+    improved: [
+      { title: "Playlist name in Choose source", text: "When you pick a source yourself, every version shows the name you gave to that playlist or Jellyfin server. For the version at the top it is next to the year or episode, for the others it is below the picture and sound details. If you have several accounts, you can see at a glance which one you are about to use." },
+    ],
+  },
+  {
     version: '1.91.1', date: '2026-12-25', title: "Clearer text for titles you cannot play",
     intro: "A small change to the page of a film or series.",
     improved: [
