@@ -132,7 +132,8 @@ export class JellyfinClient {
   open(): Promise<Session> {
     this.session ??= (async () => {
       const raw = this.password === undefined ? await loadPassword(`${this.playlist.id}.session`).catch(() => '') : '';
-      const saved = raw ? (JSON.parse(raw) as Session) : undefined;
+      let saved: Session | undefined;
+      try { saved = raw ? (JSON.parse(raw) as Session) : undefined; } catch { /* onleesbaar: gewoon opnieuw inloggen */ }
       if (saved && saved.username === this.playlist.username && addresses(this.playlist.server).includes(saved.base)) { this.current = saved; return saved; }
       return (this.current = await this.login());
     })();
@@ -396,7 +397,8 @@ export class JellyfinClient {
   async accountInfo(): Promise<AccountInfo> {
     const info = await this.json('/System/Info/Public', {}, undefined, 15_000);
     // Klopt de sessie nog? Zo niet, dan logt dit opnieuw in
-    await this.either('/UserViews', '/Users/{user}/Views');
+    const res = await this.either('/UserViews', '/Users/{user}/Views');
+    if (!res.ok) throw httpError(res.status);
     return { status: 'Active', server: J.str(info.ServerName), version: J.str(info.Version) };
   }
   async logout() {

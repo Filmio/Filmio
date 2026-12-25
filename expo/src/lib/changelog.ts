@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.94.1', date: '2026-12-25', title: "Small fixes",
+    intro: "We went through the whole app again, also with a failing connection, and fixed what we found.",
+    fixed: [
+      { title: "Posters that stayed away", text: "If your connection dropped for a moment while a poster was being looked up, that title kept its fallback picture until you restarted the app. Watchtivo now tries again as soon as you see the title again." },
+      { title: "Green dot for a server with problems", text: "Under Settings, Connections, a Jellyfin server could show a green dot while it was answering with errors. The dot is now red when the server does not really work." },
+      { title: "Signing in to Jellyfin again", text: "If the saved sign-in of your server had become unreadable, the server stayed out of reach. Watchtivo now simply signs in again by itself." },
+    ],
+  },
+  {
     version: '1.94.0', date: '2026-12-25', title: "Faster and lighter",
     intro: "Watchtivo now fetches far less from the internet every time you open it.",
     improved: [

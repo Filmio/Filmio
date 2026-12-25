@@ -1,7 +1,7 @@
 name: Opnieuw proberen
 
 # GitHub heeft vaak geen Mac vrij en stopt de bouw dan na een kwartier, zonder iets te hebben gedaan.
-# Dan hier opnieuw starten. Ging er echt iets mis, dan niet: dat lost een nieuwe poging niet op.
+# Soms raakt hij ook halverwege een Mac kwijt. Dan hier opnieuw starten. Ging er echt iets mis, dan niet: dat lost een nieuwe poging niet op.
 on:
   workflow_run:
     workflows: [Watchtivo voor FlareStore]
@@ -30,6 +30,8 @@ jobs:
           bad = [j for j in jobs if j["conclusion"] in ("failure", "cancelled", "timed_out")]
           # Nooit begonnen: geen enkele stap uitgevoerd
           waited = [j for j in bad if not j.get("runner_name") and not any(s.get("conclusion") in ("success", "failure") for s in j.get("steps") or [])]
+          # Halverwege de Mac kwijtgeraakt: de taak mislukte, maar geen enkele stap erin
+          waited += [j for j in bad if j not in waited and j["conclusion"] == "failure" and j.get("steps") and not any(s.get("conclusion") in ("failure", "timed_out") for s in j["steps"])]
           broken = [j for j in bad if j not in waited and j["name"] != "Klaarzetten"]
           ready = any(j["name"] == "Klaarzetten" and j["conclusion"] == "success" for j in jobs)
           print("nee" if ready or broken or not waited else "ja")
