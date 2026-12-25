@@ -79,15 +79,15 @@ export function SettingsCard({ title, footer, children }: { title?: string; foot
   );
 }
 
-export function SettingsRow({ icon, label, subtitle, value, onPress, onLongPress, last, destructive, right, chevron = true, dimmed }: {
+export function SettingsRow({ icon, label, subtitle, value, onPress, onLongPress, last, destructive, right, chevron = true, dimmed, tall }: {
   icon?: SettingsIcon; label: string; subtitle?: string; value?: string; onPress?: () => void; onLongPress?: () => void; last?: boolean;
-  destructive?: boolean; right?: ReactNode; chevron?: boolean; /** Nog niet te gebruiken */ dimmed?: boolean;
+  destructive?: boolean; right?: ReactNode; chevron?: boolean; /** Nog niet te gebruiken */ dimmed?: boolean; /** Hogere rij, zonder ondertitel */ tall?: boolean;
 }) {
   const color = destructive ? '#FF6B5E' : '#fff';
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} disabled={!onPress && !onLongPress}
       style={({ pressed }) => ({ backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent' })}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: subtitle ? 72 : 54, paddingHorizontal: 18, paddingVertical: subtitle ? 10 : 0, opacity: dimmed ? 0.4 : 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: subtitle ? 72 : tall ? 66 : 54, paddingHorizontal: 18, paddingVertical: subtitle ? 10 : 0, opacity: dimmed ? 0.4 : 1 }}>
         {icon ? (
           <View style={subtitle
             ? { width: 42, height: 42, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center', marginRight: 14 }

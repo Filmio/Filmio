@@ -27,7 +27,7 @@ export function linkStatus(sync: SyncStatus, busy: boolean, problem = sync.error
   return problem ? { text: problem, dot: RED } : { text: sync.at ? `${ago(sync.at)} bijgewerkt` : 'Gekoppeld', dot: GREEN };
 }
 
-/** Dienst als rij in een glazen kaart: logo, naam en status, net als de accounts bij Verbindingen. */
+/** Dienst als rij in een glazen kaart: logo, naam en status, in dezelfde stijl als de andere rijen. */
 export function ServiceRow({ service, title, status, dot, soon, onPress, last }: {
   service: keyof typeof SERVICES; title?: string; status?: string; dot?: string; /** Komt nog */ soon?: boolean; onPress?(): void; last?: boolean;
 }) {

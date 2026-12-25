@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.93.0', date: '2026-12-25', title: "A new page for your accounts",
+    intro: "Your accounts are now neatly grouped, and you see at a glance whether they work.",
+    improved: [
+      { title: "IPTV and media servers apart", text: "Under Settings, Accounts (this used to be called Connections) your Xtream and M3U playlists are now listed under IPTV, and your Jellyfin server under Media server. Tap an account to change it, just like before." },
+      { title: "A dot that tells you enough", text: "Green means the account works, red means it cannot be reached. A grey dot means the account is switched off or still being checked. If your subscription has expired or is blocked, it says so next to the dot. All other details are still on the page of the account, under Account details." },
+      { title: "Add an account", text: "Adding an account now has its own button below the list." },
+    ],
+  },
+  {
     version: '1.92.2', date: '2026-12-25', title: "The same icons for your accounts",
     intro: "Every kind of account now has the same icon everywhere.",
     improved: [

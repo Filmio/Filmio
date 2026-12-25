@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type ComponentType, useEffect, useState } from 'react';
+import type { ComponentType } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, View } from 'react-native';
 import { Text } from '@/components/Text';
+import { AccountsPage } from '@/components/settings/AccountsPage';
 import { AboutPage, SourcesPage } from '@/components/settings/AboutPages';
 import { ContentPage, LayoutPages } from '@/components/settings/ContentPages';
 import { LabelsPage, LookPage, TabsPage, ThemePage } from '@/components/settings/LookPages';
@@ -12,15 +13,13 @@ import { SimklPage, TraktPage } from '@/components/settings/CodePage';
 import { NotificationsPage } from '@/components/settings/NotificationsPage';
 import { StoragePage, WatchStatePage } from '@/components/settings/OtherPages';
 import { ButtonsPage, LanguagePage, PicturePage, PlayerPage, SubtitlesPage } from '@/components/settings/PlayerPages';
-import type { AccountInfo, Playlist } from '@/lib/types';
-import { KIND_ICONS } from '@/components/PlaylistForm';
 import { SettingsCard, SettingsRow, SettingsScreen, SettingsSwitch } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
 import { ProfileAvatar } from '@/components/ui';
-import { type Profile, useLibrary, useSettings } from '@/state/AppState';
+import { type Profile, useSettings } from '@/state/AppState';
 
 const PAGES: Record<string, [title: string, page: ComponentType]> = {
-  verbindingen: ['Verbindingen', Connections], inhoud: ['Inhoud', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
+  verbindingen: ['Accounts', AccountsPage], inhoud: ['Inhoud', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
   downloads: ['Downloads', DownloadsPage], opslag: ['Opslag', StoragePage],
   speler: ['Speler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], ondertitels: ['Ondertitels', SubtitlesPage],
   kijkstatus: ['Kijkstatus', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', TraktPage], simkl: ['Simkl', SimklPage], profielen: ['Profielen', Profiles],
@@ -33,49 +32,6 @@ export default function SettingsPage() {
   const { page = '', key = '' } = useLocalSearchParams<{ page: string; key?: string }>();
   const [title, Page] = PAGES[page] ?? ['Instellingen', ComingSoon];
   return <SettingsScreen title={LANGUAGE_TITLES[key] ?? title} showBack><Page /></SettingsScreen>;
-}
-
-/** Statusregel per account, bv. "● Online · 0 van 1 in gebruik" of "● Online · Alleen VOD". */
-export function accountStatusLine(p: Playlist, info: AccountInfo | null | undefined) {
-  if (p.enabled === false) return 'Uitgeschakeld';
-  const parts: string[] = [];
-  if (info === undefined) parts.push('● Controleren…');
-  else if (info === null) parts.push('● Offline');
-  else parts.push(info.status && !/active/i.test(info.status) ? `● ${info.status}` : '● Online');
-  if (p.kind === 'jellyfin') parts.push('Jellyfin');
-  else if (p.showLive === false && p.showVOD !== false) parts.push('Alleen VOD');
-  else if (p.showVOD === false && p.showLive !== false) parts.push('Alleen live tv');
-  else if (p.showVOD === false && p.showLive === false) parts.push('Niets zichtbaar');
-  else if (info?.maxConnections !== undefined) parts.push(`${info.activeConnections ?? 0} van ${info.maxConnections} in gebruik`);
-  else if (p.kind === 'm3u') parts.push('M3U');
-  return parts.join(' · ');
-}
-
-function Connections() {
-  const library = useLibrary();
-  const [infos, setInfos] = useState<Record<string, AccountInfo | null>>({});
-  useEffect(() => {
-    let alive = true;
-    for (const p of library.playlists) {
-      if (p.kind === 'm3u') { setInfos((prev) => ({ ...prev, [p.id]: library.playlistSnapshot(p.id) ? {} : null })); continue; }
-      library.accountInfo(p).then((info) => alive && setInfos((prev) => ({ ...prev, [p.id]: info })))
-        .catch(() => alive && setInfos((prev) => ({ ...prev, [p.id]: null })));
-    }
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library.playlists]);
-
-  return (
-    <>
-      <SettingsCard title="Accounts">
-        {library.playlists.map((p) => (
-          <SettingsRow key={p.id} icon={KIND_ICONS[p.kind]} label={p.name} subtitle={accountStatusLine(p, infos[p.id])}
-            onPress={() => router.push({ pathname: '/account', params: { id: p.id } })} />
-        ))}
-        <SettingsRow icon={{ ion: 'add-circle-outline' }} label="Account toevoegen" onPress={() => router.push('/add-account')} last />
-      </SettingsCard>
-    </>
-  );
 }
 
 function Profiles() {
