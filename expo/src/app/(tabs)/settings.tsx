@@ -6,9 +6,9 @@ export default function SettingsTab() {
     <TabEnter tab="settings">
     <SettingsScreen title="Instellingen" enter>
       <SettingsCard title="Bibliotheek">
-        <SettingsRow icon={{ ion: 'link-outline' }} label="Verbonden bronnen" subtitle="Playlists en mediaservers" onPress={() => openSettingsPage('verbindingen')} />
+        <SettingsRow icon={{ ion: 'link-outline' }} label="Bronnen" subtitle="Playlists en mediaservers" onPress={() => openSettingsPage('verbindingen')} />
         <SettingsRow icon={{ ion: 'sync-outline' }} label="Synchroniseren" subtitle="Titels, zenders en tv-gids" onPress={() => openSettingsPage('inhoud')} />
-        <SettingsRow icon={{ ion: 'arrow-down-circle-outline' }} label="Gedownload" subtitle="Films en afleveringen op je iPhone" onPress={() => openSettingsPage('downloads')} />
+        <SettingsRow icon={{ ion: 'arrow-down-circle-outline' }} label="Downloads" subtitle="Films en afleveringen op je iPhone" onPress={() => openSettingsPage('downloads')} />
         <SettingsRow icon={{ mci: 'harddisk' }} label="Opslagbeheer" subtitle="Cache en gebruikte ruimte" onPress={() => openSettingsPage('opslag')} last />
       </SettingsCard>
 

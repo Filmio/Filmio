@@ -20,8 +20,8 @@ import { ProfileAvatar } from '@/components/ui';
 import { type Profile, useSettings } from '@/state/AppState';
 
 const PAGES: Record<string, [title: string, page: ComponentType]> = {
-  verbindingen: ['Verbonden bronnen', AccountsPage], inhoud: ['Synchroniseren', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
-  downloads: ['Gedownload', DownloadsPage], opslag: ['Opslagbeheer', StoragePage],
+  verbindingen: ['Bronnen', AccountsPage], inhoud: ['Synchroniseren', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
+  downloads: ['Downloads', DownloadsPage], opslag: ['Opslagbeheer', StoragePage],
   speler: ['Videospeler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], sorteren: ['Versies sorteren', SortPage], ondertitels: ['Ondertiteling', SubtitlesPage],
   kijkstatus: ['Kijkvoortgang', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', TraktPage], simkl: ['Simkl', SimklPage], profielen: ['Profielen', Profiles],
   uiterlijk: ['Weergave', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk indelen', TabsPage], labels: ['Zenderlabels en categorieën verbergen', LabelsPage], meldingen: ['Herinneringen', NotificationsPage],

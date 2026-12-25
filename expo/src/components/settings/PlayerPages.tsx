@@ -38,7 +38,7 @@ export function PlayerPage() {
         <SettingsRow label="Ondertiteltaal" value={languageName(prefs.subtitleLang) ?? 'Geen'} onPress={() => openLanguage('subtitleLang')} />
         <SwitchRow label="Geforceerde ondertiteling" subtitle="Alleen vertaling bij stukjes in een andere taal." value={prefs.forced} onChange={set('forced')} last />
       </SettingsCard>
-      <SettingsCard title="Bronnen">
+      <SettingsCard title="Versies">
         <PickerRow label="Bronkeuze" value={sources.mode} options={SOURCE_MODES} onChange={(mode) => setSourcePrefs({ mode })} />
         <SettingsRow label="Versies sorteren" value={SOURCE_SORTS.find((x) => x.value === sources.sort)?.label} onPress={() => openSettingsPage('sorteren')} />
         <SwitchRow label="Hervatten met laatste bron" value={sources.resumeLast} onChange={(resumeLast) => setSourcePrefs({ resumeLast })} />

@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.96.2', date: '2026-12-25', title: "Sources, short and simple",
+    intro: "The place where you add and manage your playlists and media servers has a shorter name.",
+    improved: [
+      { title: "Connected sources is now Sources", text: "You find it at the top of Settings. Everything in it works the same, and your playlists and media servers are still there." },
+      { title: "Versions in the video player settings", text: "In Settings, Video player, the part where you choose which version of a film or episode starts was also called Sources. It is now called Versions, so you do not mix up the two." },
+      { title: "Downloaded is called Downloads again", text: "The page with films and episodes you saved on your iPhone has its old, familiar name back." },
+    ],
+  },
+  {
     version: '1.96.1', date: '2026-12-25', title: "A readable folder panel and clearer names in Settings",
     intro: "The folder panel is easy to read above any film, and every part of Settings now has a name that tells you what you find there. All your choices stay as they were.",
     improved: [
