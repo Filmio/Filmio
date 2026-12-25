@@ -12,7 +12,7 @@ import { clearActiveTab, pressTab, setActivePath } from '@/lib/activeTab';
 import { ALL_TABS, firstTab, TAB_ITEMS, visibleTabs } from '@/lib/tabs';
 import { markWhoDone, useLibrary, useSettings, useWhoDone } from '@/state/AppState';
 
-/** Zo lang (ms) blijft het logo hooguit staan terwijl de app erachter wordt klaargezet */
+/** Zo lang (ms) staat de posterwand hooguit stil terwijl de app erachter wordt klaargezet */
 const PATIENCE = 4500;
 let whoShown = false;
 /** Het logo hoort alleen bij het openen van de app, niet bij het wisselen van profiel */
@@ -53,10 +53,10 @@ export default function TabsLayout() {
   // Achter "Wie kijkt er?" staat de app van het vorige profiel al klaar: kies je dat weer, dan is de hele pagina er meteen
   const [behind, setBehind] = useState(false);
   const tabsReady = useCallback(() => setBehind(true), []);
-  // Staan de tabbladen er nog niet als het logo gaat schuiven, dan wachten ze tot het boven is: samen zou het haperen
-  const [moving, setMoving] = useState(false);
+  // Eerst schuift het logo omhoog en pas daarna komen de tabbladen erachter. Andersom moet de iPhone bij elk beeldje
+  // van de beweging ook de hele pagina erachter tekenen, met al het glas en de vervaging, en dan hapert het
+  const [logoUp, setLogoUp] = useState(false);
   const mounted = useRef(false);
-  // Duurt het klaarzetten lang, dan toch alvast de profielen tonen
   const [patient, setPatient] = useState(true);
   useEffect(() => { const t = setTimeout(() => setPatient(false), PATIENCE); return () => clearTimeout(t); }, []);
   const shown = useRef(new Animated.Value(1)).current;
@@ -72,7 +72,7 @@ export default function TabsLayout() {
   // De tabbalk slaat een verborgen Start over en pakt dan altijd het eerste tabblad; daarom hier zelf naar de opstartpagina
   const elsewhere = path === '/' && !tabs.includes('index');
 
-  const mayMount = mounted.current || !moving;
+  const mayMount = mounted.current || !askWho || logoUp;
   const page = !ready || !library.playlists.length || !mayMount ? null : elsewhere ? <Redirect href={`/${firstTab(prefs, tabs) as 'films'}`} /> : (
     <View style={{ flex: 1 }}>
     <TrackTab path={path} onReady={tabsReady} />
@@ -101,11 +101,11 @@ export default function TabsLayout() {
   if (page) mounted.current = true;
   // Eén en hetzelfde scherm voor laden en kiezen, zodat het logo zonder sprong omhoog kan schuiven
   const who = askWho || !ready;
-  const waiting = patient && !behind && (!ready || library.playlists.length > 0);
+  const preparing = patient && !behind && (!ready || library.playlists.length > 0);
   return (
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
       {page}
-      {who ? <Animated.View key="who" accessibilityViewIsModal style={[StyleSheet.absoluteFill, { opacity: shown }]}><WhoIsWatching onMoving={(now) => { if (!mounted.current || !now) setMoving(now); }} loading={!askWho || waiting} onReveal={behind && library.snapshot.loadedAt > 0 ? reveal : undefined} onChosen={doneWho} /></Animated.View> : null}
+      {who ? <Animated.View key="who" accessibilityViewIsModal style={[StyleSheet.absoluteFill, { opacity: shown }]}><WhoIsWatching onUp={() => setLogoUp(true)} loading={!askWho} preparing={preparing} onReveal={behind && library.snapshot.loadedAt > 0 ? reveal : undefined} onChosen={doneWho} /></Animated.View> : null}
     </View>
   );
 }

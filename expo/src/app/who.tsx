@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bouncy, reduceMotion, smooth } from '@/components/motion';
+import { Bouncy, reduceMotion } from '@/components/motion';
 import { prefetchPage } from '@/components/MediaHome';
 import { PosterWall } from '@/components/PosterWall';
 import { playProfileIntro } from '@/components/ProfileIntro';
@@ -33,31 +33,29 @@ const startedAt = Date.now();
  * Openpagina (ontwerp B met D): eerst het logo midden op de posterwand zolang de app laadt; bij "Wie kijkt er?"
  * schuift het daarna omhoog en komen de profielen eronder.
  */
-export function WhoIsWatching({ onChosen, onReveal, onMoving, loading, still }: { onChosen(): void; /** Het logo schuift omhoog: begin nu niet aan iets zwaars */ onMoving?(moving: boolean): void; /** Het profiel dat al open is staat erachter klaar: laat dit scherm wegvloeien */ onReveal?(): void; /** Nog aan het laden: alleen het logo */ loading?: boolean; /** Meteen de profielen, zonder opening */ still?: boolean }) {
+export function WhoIsWatching({ onChosen, onReveal, onUp, loading, preparing, still }: { onChosen(): void; /** Het logo staat boven: nu mag er weer iets zwaars */ onUp?(): void; /** Het profiel dat al open is staat erachter klaar: laat dit scherm wegvloeien */ onReveal?(): void; /** Nog aan het laden: alleen het logo */ loading?: boolean; /** De app wordt erachter klaargezet: de posterwand blijft nog even stil */ preparing?: boolean; /** Meteen de profielen, zonder opening */ still?: boolean }) {
   const settings = useSettings();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const up = useRef(new Animated.Value(still ? 1 : 0)).current; // 0 = logo in het midden, 1 = bovenaan
   const [people, setPeople] = useState(!!still);
-  const [moving, setMoving] = useState(false);
-  const tellMoving = useRef(onMoving);
-  tellMoving.current = onMoving;
+  /** De posterwand staat stil tot het logo boven is, en weer zodra je een profiel kiest */
+  const [calm, setCalm] = useState(!still);
+  const tellUp = useRef(onUp);
+  tellUp.current = onUp;
   useEffect(() => {
     if (loading || still) return;
     let alive = true;
     let stop = () => {};
     const timer = setTimeout(async () => {
-      // Eerst de profielen klaarzetten (nog onzichtbaar), de posterwand stilzetten en wachten tot alles rustig is; pas dan beweegt het logo
+      // Eerst de profielen klaarzetten, nog onzichtbaar; dan pas beweegt het logo
       const release = holdStill();
-      const done = () => { release(); setMoving(false); tellMoving.current?.(false); };
-      stop = done;
-      tellMoving.current?.(true);
+      stop = release;
       setPeople(true);
-      setMoving(true);
-      await new Promise((r) => setTimeout(r, 180));
-      await smooth(2000, 8);
+      await new Promise((r) => setTimeout(r, 150));
       if (!alive) return;
-      Animated.timing(up, { toValue: 1, duration: reduceMotion() ? 0 : 780, easing: Easing.bezier(0.45, 0, 0.15, 1), useNativeDriver: true }).start(() => { if (alive) setTimeout(done, 120); });
+      Animated.timing(up, { toValue: 1, duration: reduceMotion() ? 0 : 850, easing: Easing.bezier(0.5, 0, 0.2, 1), useNativeDriver: true })
+        .start(() => { if (alive) setTimeout(() => { release(); setCalm(false); tellUp.current?.(); }, 60); });
     }, Math.max(0, startedAt + HOLD - Date.now()));
     return () => { alive = false; clearTimeout(timer); stop(); };
   }, [loading, still, up]);
@@ -105,7 +103,7 @@ export function WhoIsWatching({ onChosen, onReveal, onMoving, loading, still }: 
     if (chosen.current) return;
     chosen.current = true;
     // Ook nu de posterwand stil: de foto vliegt eroverheen
-    setMoving(true);
+    setCalm(true);
     const index = settings.profiles.findIndex((x) => x.id === id);
     const p = settings.profiles[index];
     const done = () => { settings.selectProfile(id); onChosen(); };
@@ -120,7 +118,7 @@ export function WhoIsWatching({ onChosen, onReveal, onMoving, loading, still }: 
       {/* Tot de instellingen gelezen zijn alleen het logo, net als het opstartbeeld van de iPhone */}
       {settings.ready ? (
         <Appear>
-          <PosterWall frozen={moving} />
+          <PosterWall frozen={calm || !!preparing} />
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: down }]} pointerEvents="none">
             <LinearGradient colors={['rgba(19,20,18,0.3)', 'rgba(19,20,18,0.82)', 'rgba(19,20,18,0.82)', 'rgba(19,20,18,0.3)']} locations={[0, 0.42, 0.6, 1]} style={StyleSheet.absoluteFill} />
           </Animated.View>

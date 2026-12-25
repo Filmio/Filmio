@@ -26,6 +26,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.94.2', date: '2026-12-25', title: "A calmer opening",
+    intro: "The logo now moves up before anything else happens.",
+    improved: [
+      { title: "The logo moves up sooner", text: "The opening no longer waits until the whole app is ready. The logo slides up right away and Wie kijkt er? appears sooner; your films and series are prepared behind it afterwards." },
+    ],
+    fixed: [
+      { title: "The logo did not move smoothly", text: "While the logo slid up, your iPhone also had to draw the complete page behind it, and the posters in the background stopped at that very moment. Now only the logo and the profiles move. The posters stand still at first and start moving gently once everything is ready." },
+    ],
+  },
+  {
     version: '1.94.1', date: '2026-12-25', title: "Small fixes",
     intro: "We went through the whole app again, also with a failing connection, and fixed what we found.",
     fixed: [
