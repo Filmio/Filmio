@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.92.2', date: '2026-12-25', title: "The same icons for your accounts",
+    intro: "Every kind of account now has the same icon everywhere.",
+    improved: [
+      { title: "Recognise your accounts", text: "In your list of accounts under Settings, Connections, an M3U playlist had the same icon as an Xtream account. Xtream, M3U and Jellyfin now each have the icon you also see under Add account. The same goes for the list of playlists you can choose from when you make a new profile." },
+    ],
+  },
+  {
     version: '1.92.1', date: '2026-12-25', title: "A calmer Jellyfin icon",
     intro: "The icon of Jellyfin now matches the rest of the app.",
     improved: [
