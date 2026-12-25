@@ -38,10 +38,10 @@ export interface PageLayout {
 }
 export type LayoutGroup = 'fixed' | 'genres' | 'providers';
 
-/** Rijen in de volgorde van de gebruiker. Verder kijken staat altijd bovenaan; Streamingdiensten daaronder, tot je hem verschuift. */
+/** Rijen in de volgorde van de gebruiker. Verder kijken staat altijd bovenaan, met Streamingdiensten eronder. */
 export function inOrder<T>(list: T[], keyOf: (x: T) => string, order?: string[]): T[] {
   const at = new Map(order?.map((k, i) => [k, i]));
-  const place = (x: T) => (keyOf(x) === 'continue' ? -1 : at.get(keyOf(x)) ?? (keyOf(x) === 'services' ? -0.5 : Number.MAX_SAFE_INTEGER));
+  const place = (x: T) => (keyOf(x) === 'continue' ? -1 : keyOf(x) === 'services' ? -0.5 : at.get(keyOf(x)) ?? Number.MAX_SAFE_INTEGER);
   return [...list].sort((a, b) => place(a) - place(b) || 0);
 }
 

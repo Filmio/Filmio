@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.89.2', date: '2026-12-25', title: "Choose services in one place",
+    intro: "You now only need Bewerken → Diensten to put streaming services on your page.",
+    improved: [
+      { title: "Streamingdiensten removed from Algemeen", text: "There were two switches for the same row. Now you only choose services in Bewerken → Diensten: select one and it appears in the row, deselect them all and the row is gone. The row is always below Verder kijken. You can still drag the services into the order you like." },
+    ],
+  },
+  {
     version: '1.89.1', date: '2026-12-25', title: "White heart on Live",
     intro: "Favourite channels now have the same heart as films and series.",
     improved: [

@@ -44,7 +44,8 @@ const CACHE_VERSION = 3;
 function tilesFor(kind: Kind, group: Group, services: FoundService[]): Tile[] {
   const media = kind === 'series' ? 'series' : 'movie';
   if (group === 'fixed') {
-    return FIXED_ROWS.filter((r) => !r.only || kind === 'all' || r.only === kind).map((r) => ({
+    // Streamingdiensten niet: die rij staat er zodra je bij Diensten iets kiest
+    return FIXED_ROWS.filter((r) => r.id !== 'services' && (!r.only || kind === 'all' || r.only === kind)).map((r) => ({
       key: r.id, label: r.title, icon: r.icon as keyof typeof Ionicons.glyphMap,
       load: async () => [] as TMDBItem[],
     }));
@@ -61,7 +62,7 @@ function tilesFor(kind: Kind, group: Group, services: FoundService[]): Tile[] {
 interface LiveInfo { text: string; progress?: number }
 
 /** Live inhoud voor de tegels onder Algemeen (ontwerp A3). */
-function useFixedInfo(kind: Kind, services: number): Record<string, LiveInfo> {
+function useFixedInfo(kind: Kind): Record<string, LiveInfo> {
   const library = useLibrary();
   const userData = useUserData();
   const ready = useDownloads().filter((d) => d.state === 'done' && !d.request.archive && (kind === 'all' || d.request.kind === kind)).length;
@@ -100,7 +101,6 @@ function useFixedInfo(kind: Kind, services: number): Record<string, LiveInfo> {
       continue: cw.length
         ? { text: `${cw.length} bezig`, progress: first && first.duration > 0 ? Math.min(1, first.position / first.duration) : undefined }
         : { text: 'Niets bezig' },
-      services: { text: services ? plural(services, 'dienst', 'diensten') : 'Uit je playlist' },
       trending: { text: trendingCount === undefined ? 'Laden…' : `${trendingCount.movies + trendingCount.series} in je playlist` },
       recentMovies: recentInfo(library.movies, library.recentMovies.length),
       recentSeries: recentInfo(library.series, library.recentSeries.length),
@@ -113,7 +113,7 @@ function useFixedInfo(kind: Kind, services: number): Record<string, LiveInfo> {
       downloads: { text: ready ? `${ready} klaar` : 'Nog leeg' },
       favorites: { text: favs ? plural(favs, 'titel', 'titels') : 'Nog leeg' },
     };
-  }, [kind, library, userData.continueWatching, userData.favorites, trendingCount, ready, services, wantMovies, wantSeries]);
+  }, [kind, library, userData.continueWatching, userData.favorites, trendingCount, ready, wantMovies, wantSeries]);
 }
 
 /** De eerste keer (bij Films of Series) eerst een indeling kiezen, daarna altijd meteen Bewerken. */
@@ -137,7 +137,7 @@ function EditLayout({ kind }: { kind: Kind }) {
   const tiles = useMemo(() => inOrder(tilesFor(kind, tab, services.list), (t) => t.key, order), [kind, tab, order, services.list]);
   const byKey = useMemo(() => new Map(tiles.map((t) => [t.key, t])), [tiles]);
   const [images, setImages] = useState<Record<string, string | null>>({});
-  const fixedInfo = useFixedInfo(kind, services.list.filter((s) => layout.providers[s.id] !== false).length);
+  const fixedInfo = useFixedInfo(kind);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const scroll = useRef<any>(null);
   const y = useRef(0);
