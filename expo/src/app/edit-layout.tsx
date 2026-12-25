@@ -16,7 +16,8 @@ import { Loader } from '@/components/Loader';
 import { LayoutIntro } from '@/components/LayoutIntro';
 import { HoldMenu } from '@/components/HoldMenu';
 import { useAmbientURL } from '@/components/settingsUI';
-import type { MenuAnchor } from '@/components/ui';
+import { Segments } from '@/components/SetupStep';
+import { Glass, type MenuAnchor } from '@/components/ui';
 import { GENRE_ROWS } from '@/lib/discover';
 import { defaultLayout, FIXED_ROWS, inOrder, layoutIntroSeen, type LayoutGroup, needsLayoutIntro, rowOn, saveLayout, usePageLayout } from '@/lib/layout';
 import { useDownloads } from '@/lib/downloads';
@@ -266,21 +267,11 @@ function EditLayout({ kind }: { kind: Kind }) {
         {/* Kop: titel, witte vink en tabbladen, één geheel met de pagina (geen balk) */}
         <View style={{ height: 68, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
           <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700' }}>{kind === 'all' ? 'Start' : kind === 'movie' ? 'Films' : 'Series'}</Text>
-          <Pressable onPress={() => router.back()} accessibilityLabel="Gereed"
-            style={{ position: 'absolute', right: 0, top: 8, width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="checkmark" size={30} color="#000" />
+          <Pressable onPress={() => router.back()} accessibilityLabel="Terug" style={{ position: 'absolute', left: 0, top: 12 }}>
+            <Glass style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-back" size={24} color="#fff" style={{ marginLeft: -2 }} /></Glass>
           </Pressable>
         </View>
-        <View style={{ flexDirection: 'row', marginBottom: 18, padding: 3, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.1)' }}>
-          {TABS.map((t) => {
-            const active = t.group === tab;
-            return (
-              <Pressable key={t.group} onPress={() => setTab(t.group)} style={{ flex: 1, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? 'rgba(255,255,255,0.22)' : 'transparent' }}>
-                <Text style={{ color: active ? '#fff' : 'rgba(255,255,255,0.65)', fontSize: 15, fontWeight: active ? '700' : '500' }}>{t.title}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <View style={{ marginBottom: 20 }}><Segments value={tab} options={TABS.map((t) => ({ value: t.group, label: t.title }))} onChange={setTab} /></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
           <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 15, flex: 1 }}>{onCount} van {tiles.length} zichtbaar</Text>
           <Pressable onPress={toggleAll} hitSlop={8}>

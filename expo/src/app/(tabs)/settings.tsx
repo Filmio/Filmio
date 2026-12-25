@@ -23,7 +23,7 @@ export default function SettingsTab() {
         <SettingsRow icon={{ ion: 'notifications-outline' }} label="Herinneringen" subtitle="Programma's en nieuwe afleveringen" onPress={() => openSettingsPage('meldingen')} last />
       </SettingsCard>
 
-      <SettingsCard>
+      <SettingsCard title="App">
         <SettingsRow icon={{ ion: 'information-circle-outline' }} label="Over" subtitle="Versie en updates" onPress={() => openSettingsPage('over')} last />
       </SettingsCard>
     </SettingsScreen>

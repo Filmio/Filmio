@@ -1,18 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
-import { Loader } from '@/components/Loader';
+import { BigButton } from '@/components/settings/LinkedService';
 import { Text } from '@/components/Text';
 import { ServerOptions } from '@/components/PlaylistForm';
-import { PickerRow, SettingsCard, SettingsField, SettingsRow, SettingsScreen, SettingsSwitch } from '@/components/settingsUI';
+import { PickerRow, SettingsCard, SettingsField, type SettingsIcon, SettingsRow, SettingsScreen, SettingsSwitch } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
 import { customEPGSources, PLAYLIST_REFRESH, type Playlist } from '@/lib/types';
 import { loadPassword } from '@/state/storage';
 import { useLibrary, useSettings } from '@/state/AppState';
 
-function ToggleRow({ label, value, onChange, disabled, last }: { label: string; value: boolean; onChange(v: boolean): void; disabled?: boolean; last?: boolean }) {
+function ToggleRow({ icon, label, value, onChange, disabled, last }: { icon: SettingsIcon; label: string; value: boolean; onChange(v: boolean): void; disabled?: boolean; last?: boolean }) {
   return (
-    <SettingsRow label={label} chevron={false} last={last} onPress={disabled ? undefined : () => onChange(!value)}
+    <SettingsRow icon={icon} label={label} chevron={false} last={last} onPress={disabled ? undefined : () => onChange(!value)}
       right={<SettingsSwitch value={value} disabled={disabled} onValueChange={onChange} />} />
   );
 }
@@ -82,7 +82,7 @@ export default function AccountScreen() {
 
   return (
     <SettingsScreen title="Account bewerken" showBack>
-      <SettingsCard>
+      <SettingsCard title="Gegevens">
         <SettingsField value={draft.name} onChangeText={(v) => set({ name: v })} placeholder="Naam" autoCapitalize="words" />
         {draft.kind !== 'm3u' ? (
           <>
@@ -94,32 +94,25 @@ export default function AccountScreen() {
       </SettingsCard>
 
       <SettingsCard>
-        <SettingsRow icon={{ ion: 'id-card-outline' }} label="Accountgegevens" onPress={() => router.push({ pathname: '/account-info', params: { id: original.id } })} last />
+        <SettingsRow icon={{ ion: 'id-card-outline' }} label="Accountgegevens" onPress={() => router.push({ pathname: '/account-info', params: { id: original.id } })} last={server} />
+        {server ? null : <SettingsRow icon={{ ion: 'calendar-outline' }} label="EPG-bronnen" value={String(epgCount)} last onPress={() => router.push({ pathname: '/epg-sources', params: { id: original.id } })} />}
       </SettingsCard>
 
-      {server ? null : <SettingsCard title="EPG">
-        <SettingsRow icon={{ ion: 'calendar-outline' }} label="EPG-bronnen" value={String(epgCount)} last
-          onPress={() => router.push({ pathname: '/epg-sources', params: { id: original.id } })} />
-      </SettingsCard>}
-
       <SettingsCard title="Zichtbaarheid">
-        <ToggleRow label="Account ingeschakeld" value={enabled} onChange={(v) => set({ enabled: v })} last={server} />
-        {server ? null : <ToggleRow label="Live TV" value={draft.showLive !== false} disabled={!enabled} onChange={(v) => set({ showLive: v })} />}
-        {server ? null : <ToggleRow label="Films en series" value={draft.showVOD !== false} disabled={!enabled} onChange={(v) => set({ showVOD: v })} last />}
+        <ToggleRow icon={{ ion: 'power-outline' }} label="Account ingeschakeld" value={enabled} onChange={(v) => set({ enabled: v })} last={server} />
+        {server ? null : <ToggleRow icon={{ ion: 'tv-outline' }} label="Live tv" value={draft.showLive !== false} disabled={!enabled} onChange={(v) => set({ showLive: v })} />}
+        {server ? null : <ToggleRow icon={{ ion: 'film-outline' }} label="Films en series" value={draft.showVOD !== false} disabled={!enabled} onChange={(v) => set({ showVOD: v })} last />}
       </SettingsCard>
 
       {server ? <ServerOptions value={draft} onChange={set} /> : null}
 
-      <SettingsCard title="Vernieuwen">
-        <PickerRow below label={server ? 'Automatisch vernieuwen' : 'Automatisch vernieuwen playlist'} last={server} value={draft.refresh && draft.refresh !== 'general' ? draft.refresh : refreshPolicy} options={PLAYLIST_REFRESH} onChange={(refresh) => set({ refresh })} />
-        {server ? null : <PickerRow below label="Automatisch vernieuwen EPG" value={draft.epgRefresh ?? 'startup'} options={PLAYLIST_REFRESH} onChange={(epgRefresh) => set({ epgRefresh })} last />}
+      <SettingsCard title="Automatisch vernieuwen">
+        <PickerRow icon={{ ion: 'sync-outline' }} label="Inhoud" last={server} value={draft.refresh && draft.refresh !== 'general' ? draft.refresh : refreshPolicy} options={PLAYLIST_REFRESH} onChange={(refresh) => set({ refresh })} />
+        {server ? null : <PickerRow icon={{ ion: 'calendar-outline' }} label="EPG" value={draft.epgRefresh ?? 'startup'} options={PLAYLIST_REFRESH} onChange={(epgRefresh) => set({ epgRefresh })} last />}
       </SettingsCard>
 
-      <SettingsCard>
-        <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Opslaan" chevron={false} onPress={saving ? undefined : save}
-          right={saving ? <Loader /> : null} />
-        <SettingsRow icon={{ ion: 'trash-outline' }} label="Account verwijderen" destructive chevron={false} onPress={remove} last />
-      </SettingsCard>
+      <BigButton label="Opslaan" light busy={saving} onPress={save} />
+      <SettingsCard><SettingsRow icon={{ ion: 'trash-outline' }} label="Account verwijderen" destructive chevron={false} onPress={remove} last /></SettingsCard>
     </SettingsScreen>
   );
 }

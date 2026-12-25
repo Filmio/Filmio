@@ -9,6 +9,7 @@ import type { Playlist } from '@/lib/types';
 import { AVATAR_IDS, AVATARS } from '@/lib/avatars';
 import { SettingsCard, SettingsField, SettingsRow, SettingsScreen } from '@/components/settingsUI';
 import { KIND_ICONS, KIND_NAMES, usePlaylistForm } from '@/components/PlaylistForm';
+import { BigButton } from '@/components/settings/LinkedService';
 import { SetupStep } from '@/components/SetupStep';
 import { ProfileAvatar } from '@/components/ui';
 import { setupDone, waitingPlaylist } from '@/lib/firstSetup';
@@ -190,11 +191,11 @@ export default function NewProfileScreen() {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <SettingsScreen ownKeyboard title="Profiel bewerken" showBack>
         {who}
+        <BigButton label="Opslaan" light disabled={!name.trim()} onPress={save} />
         <SettingsCard>
           {editing.id !== settings.activeProfileID ? (
             <SettingsRow icon={{ ion: 'swap-horizontal-outline' }} label="Gebruik dit profiel" chevron={false} onPress={() => { settings.selectProfile(editing.id); router.back(); }} />
           ) : null}
-          <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Opslaan" chevron={false} onPress={name.trim() ? save : undefined} />
           <SettingsRow icon={{ ion: 'trash-outline' }} label="Profiel verwijderen" destructive chevron={false} onPress={remove} last />
         </SettingsCard>
       </SettingsScreen>

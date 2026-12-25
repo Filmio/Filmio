@@ -23,7 +23,7 @@ export function ContentPage() {
   const spinner = <Loader />;
   return (
     <>
-      <SettingsCard title="Vernieuwen & EPG" footer={library.error}>
+      <SettingsCard title="Vernieuwen" footer={library.error}>
         <SettingsRow icon={{ ion: 'sync-outline' }} label="Inhoud vernieuwen" subtitle={`Laatst bijgewerkt: ${when(library.checkedAt)}`} chevron={false} right={busy && !library.epgLoading ? spinner : null} onPress={busy ? undefined : () => library.refresh()} />
         <SettingsRow icon={{ ion: 'calendar-outline' }} label="EPG vernieuwen" subtitle={`Laatst bijgewerkt: ${when(library.epgAt)}`} chevron={false} right={library.epgLoading ? spinner : null} onPress={busy ? undefined : () => library.refreshEPG()} last />
       </SettingsCard>
@@ -31,19 +31,19 @@ export function ContentPage() {
         <SettingsRow icon={{ ion: 'options-outline' }} label="Inhoud bewerken" onPress={() => router.push('/edit-content')} />
         <SettingsRow icon={{ mci: 'view-dashboard-outline' }} label="Overzicht bewerken" onPress={() => openSettingsPage('overzicht')} last />
       </SettingsCard>
-      <SettingsCard title="Live tv sortering">
-        <PickerRow label="Zenders" value={prefs.channelSort} onChange={set('channelSort')} options={[{ value: 'manual', label: 'Volgorde playlist' }, { value: 'number', label: 'Zendernummer' }, { value: 'az', label: 'Naam A–Z' }, { value: 'za', label: 'Naam Z–A' }]} />
-        <PickerRow label="Favorieten" value={prefs.channelFavSort} onChange={set('channelFavSort')} options={[{ value: 'default', label: 'Standaard volgorde' }, { value: 'added', label: 'Laatst toegevoegd' }, { value: 'az', label: 'Naam A–Z' }]} />
-        <PickerRow label="Categorieën" value={prefs.channelFolderSort} onChange={set('channelFolderSort')} last options={[{ value: 'default', label: 'Standaard volgorde' }, { value: 'manual', label: 'Handmatig' }, { value: 'az', label: 'Naam A–Z' }, { value: 'za', label: 'Naam Z–A' }]} />
+      <SettingsCard title="Live tv sorteren">
+        <PickerRow icon={{ ion: 'tv-outline' }} label="Zenders" value={prefs.channelSort} onChange={set('channelSort')} options={[{ value: 'manual', label: 'Volgorde playlist' }, { value: 'number', label: 'Zendernummer' }, { value: 'az', label: 'Naam A–Z' }, { value: 'za', label: 'Naam Z–A' }]} />
+        <PickerRow icon={{ ion: 'heart-outline' }} label="Favorieten" value={prefs.channelFavSort} onChange={set('channelFavSort')} options={[{ value: 'default', label: 'Standaard' }, { value: 'added', label: 'Laatst toegevoegd' }, { value: 'az', label: 'Naam A–Z' }]} />
+        <PickerRow icon={{ ion: 'folder-outline' }} label="Categorieën" value={prefs.channelFolderSort} onChange={set('channelFolderSort')} last options={[{ value: 'default', label: 'Standaard' }, { value: 'manual', label: 'Handmatig' }, { value: 'az', label: 'Naam A–Z' }, { value: 'za', label: 'Naam Z–A' }]} />
       </SettingsCard>
-      <SettingsCard title="Films en series">
-        <SwitchRow label="Alleen titels uit mijn playlist tonen" value={prefs.onlyPlaylist} onChange={set('onlyPlaylist')} last />
+      <SettingsCard title="Films en series tonen">
+        <SwitchRow icon={{ ion: 'filter-outline' }} label="Alleen uit mijn playlist" value={prefs.onlyPlaylist} onChange={set('onlyPlaylist')} last />
       </SettingsCard>
-      <SettingsCard title="Films/series sortering">
-        <PickerRow label="Titels" value={prefs.titleSort} onChange={set('titleSort')} options={[{ value: 'recent', label: 'Recent toegevoegd' }, { value: 'az', label: 'Naam A–Z' }, { value: 'year', label: 'Jaar' }, { value: 'rating', label: 'Beoordeling' }, { value: 'playlist', label: 'Volgorde playlist' }]} />
-        <PickerRow label="Favorieten" value={prefs.titleFavSort} onChange={set('titleFavSort')} options={[{ value: 'default', label: 'Standaard volgorde' }, { value: 'added', label: 'Laatst toegevoegd' }, { value: 'az', label: 'Naam A–Z' }, { value: 'year', label: 'Jaar' }]} />
-        <SwitchRow label="Anime verbergen" value={prefs.hideAnime} onChange={set('hideAnime')} />
-        <SwitchRow label="Adult verbergen" value={prefs.hideAdult} onChange={set('hideAdult')} last />
+      <SettingsCard title="Films en series sorteren">
+        <PickerRow icon={{ ion: 'film-outline' }} label="Titels" value={prefs.titleSort} onChange={set('titleSort')} options={[{ value: 'recent', label: 'Recent toegevoegd' }, { value: 'az', label: 'Naam A–Z' }, { value: 'year', label: 'Jaar' }, { value: 'rating', label: 'Beoordeling' }, { value: 'playlist', label: 'Volgorde playlist' }]} />
+        <PickerRow icon={{ ion: 'heart-outline' }} label="Favorieten" value={prefs.titleFavSort} onChange={set('titleFavSort')} options={[{ value: 'default', label: 'Standaard' }, { value: 'added', label: 'Laatst toegevoegd' }, { value: 'az', label: 'Naam A–Z' }, { value: 'year', label: 'Jaar' }]} />
+        <SwitchRow icon={{ ion: 'sparkles-outline' }} label="Anime verbergen" value={prefs.hideAnime} onChange={set('hideAnime')} />
+        <SwitchRow icon={{ ion: 'lock-closed-outline' }} label="Adult verbergen" value={prefs.hideAdult} onChange={set('hideAdult')} last />
       </SettingsCard>
     </>
   );

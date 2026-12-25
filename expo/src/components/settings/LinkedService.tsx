@@ -3,11 +3,11 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Bouncy, FadeIn, PopIn } from '@/components/motion';
 import { linkStatus, ServiceRow, SERVICES, useSyncButton } from '@/components/settings/ServiceRow';
-import { SettingsCard, SettingsRow, SettingsSwitch } from '@/components/settingsUI';
+import { SettingsCard, SettingsRow, SwitchRow } from '@/components/settingsUI';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
 import type { ServiceSync, SyncPart } from '@/lib/sync';
@@ -68,30 +68,23 @@ export function LinkedService({ service, sync: link, name, problem: trouble, onU
       </SettingsCard>
       <SettingsCard title="Bijwerken">
         {parts.map(([part, what, icon], i) => (
-          <View key={part}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 66, paddingHorizontal: 18, gap: 14 }}>
-              <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}><Ionicons name={icon} size={22} color="#fff" /></View>
-              <Text style={{ flex: 1, color: '#fff', fontSize: 18 }}>{what}</Text>
-              <SettingsSwitch value={!!sync[part]} onValueChange={(on) => { link.setSync(activeProfileID, part, on); }} accessibilityLabel={`${what} synchroniseren`} />
-            </View>
-            {i < parts.length - 1 ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)', marginLeft: 74, marginRight: 18 }} /> : null}
-          </View>
+          <SwitchRow key={part} icon={{ ion: icon }} label={what} value={!!sync[part]} onChange={(on) => { link.setSync(activeProfileID, part, on); }} last={i === parts.length - 1} />
         ))}
       </SettingsCard>
       {sync.on && sync.missing?.length ? (
         <SettingsCard>
-          <SettingsRow label="Niet in je playlists" value={`${sync.missing.length} ${sync.missing.length === 1 ? 'titel' : 'titels'}`} last
+          <SettingsRow icon={{ ion: 'help-circle-outline' }} label="Niet in je playlists" value={`${sync.missing.length} ${sync.missing.length === 1 ? 'titel' : 'titels'}`} last
             onPress={() => Alert.alert('Niet in je playlists', `Deze titels staan bij ${label} in je ${link.service.listName}, maar niet in je playlists:\n\n${sync.missing!.slice(0, 40).join('\n')}${sync.missing!.length > 40 ? `\nen nog ${sync.missing!.length - 40}` : ''}`)} />
         </SettingsCard>
       ) : null}
       {sync.on && sync.over ? (
         <SettingsCard>
-          <SettingsRow label={`Past niet bij ${label}`} value={`${sync.over} ${sync.over === 1 ? 'titel' : 'titels'}`} last
+          <SettingsRow icon={{ ion: 'alert-circle-outline' }} label={`Past niet bij ${label}`} value={`${sync.over} ${sync.over === 1 ? 'titel' : 'titels'}`} last
             onPress={() => Alert.alert(`Je favorieten bij ${label} zitten vol`, `${label} bewaart maar een beperkt aantal favorieten. In Watchtivo staan ze er allemaal nog. Haal je er bij ${label} een paar weg, dan komen de volgende er vanzelf bij.`)} />
         </SettingsCard>
       ) : null}
       <SettingsCard>
-        <SettingsRow label="Ontkoppelen" destructive chevron={false} last onPress={() => Alert.alert(`${label} ontkoppelen?`, undefined, [{ text: 'Annuleren', style: 'cancel' }, { text: 'Ontkoppelen', style: 'destructive', onPress: onUnlink }])} />
+        <SettingsRow icon={{ ion: 'unlink-outline' }} label="Ontkoppelen" destructive chevron={false} last onPress={() => Alert.alert(`${label} ontkoppelen?`, undefined, [{ text: 'Annuleren', style: 'cancel' }, { text: 'Ontkoppelen', style: 'destructive', onPress: onUnlink }])} />
       </SettingsCard>
     </>
   );

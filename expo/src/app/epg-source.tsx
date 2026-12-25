@@ -1,18 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
-import { Text, TextInput } from '@/components/Text';
-import { SettingsCard, SettingsRow, SettingsScreen, SettingsSwitch } from '@/components/settingsUI';
+import { BigButton } from '@/components/settings/LinkedService';
+import { Text } from '@/components/Text';
+import { SettingsCard, SettingsField, SettingsRow, SettingsScreen, SwitchRow } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
 import { customEPGSources, type EPGSource } from '@/lib/types';
 import { useLibrary } from '@/state/AppState';
-
-function InlineField(props: React.ComponentProps<typeof TextInput>) {
-  return (
-    <TextInput placeholderTextColor="rgba(255,255,255,0.35)" autoCapitalize="none" autoCorrect={false} {...props}
-      style={{ color: '#fff', fontSize: 18, textAlign: 'right', flex: 1, marginLeft: 16, paddingVertical: 8 }} />
-  );
-}
 
 /** Eén aangepaste EPG-bron toevoegen of bewerken. */
 export default function EPGSourceScreen() {
@@ -49,19 +43,16 @@ export default function EPGSourceScreen() {
   return (
     <SettingsScreen title="EPG-bron" showBack>
       <SettingsCard title="Bron">
-        <SettingsRow label="XMLTV-URL" chevron={false} right={<InlineField value={url} onChangeText={setURL} placeholder="http://…/xmltv.php" keyboardType="url" />} />
-        <SettingsRow label="Naam" chevron={false} last right={<InlineField value={name} onChangeText={setName} placeholder="Verplicht" autoCapitalize="words" />} />
-      </SettingsCard>
-
-      <SettingsCard title="Instellingen">
-        <SettingsRow label="Ingeschakeld" chevron={false} last
-          right={<SettingsSwitch value={enabled} onValueChange={setEnabled} />} />
+        <SettingsField value={name} onChangeText={setName} placeholder="Naam" autoCapitalize="words" />
+        <SettingsField value={url} onChangeText={setURL} placeholder="http://…/xmltv.php" keyboardType="url" last />
       </SettingsCard>
 
       <SettingsCard>
-        <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Opslaan" chevron={false} onPress={valid ? save : undefined} last={!existing} />
-        {existing ? <SettingsRow icon={{ ion: 'trash-outline' }} label="Bron verwijderen" destructive chevron={false} onPress={remove} last /> : null}
+        <SwitchRow icon={{ ion: 'power-outline' }} label="Ingeschakeld" value={enabled} onChange={setEnabled} last />
       </SettingsCard>
+
+      <BigButton label="Opslaan" light disabled={!valid} onPress={save} />
+      {existing ? <SettingsCard><SettingsRow icon={{ ion: 'trash-outline' }} label="Bron verwijderen" destructive chevron={false} onPress={remove} last /></SettingsCard> : null}
     </SettingsScreen>
   );
 }

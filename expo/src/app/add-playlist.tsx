@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView } from 'react-native';
-import { Loader } from '@/components/Loader';
 import { KIND_NAMES, usePlaylistForm } from '@/components/PlaylistForm';
-import { SettingsCard, SettingsField, SettingsRow, SettingsScreen } from '@/components/settingsUI';
+import { BigButton } from '@/components/settings/LinkedService';
+import { SettingsCard, SettingsField, SettingsScreen } from '@/components/settingsUI';
 import { SetupStep } from '@/components/SetupStep';
 import { keepForSetup } from '@/lib/firstSetup';
 import { checkPlaylist } from '@/lib/playlist';
@@ -55,10 +55,7 @@ export default function AddPlaylistScreen() {
 
         {form.warning}
 
-        <SettingsCard>
-          <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label={form.busy ? 'Verbinden en laden…' : 'Verbinden'} chevron={false} last
-            right={form.busy ? <Loader /> : null} onPress={form.valid && !form.busy ? add : undefined} />
-        </SettingsCard>
+        <BigButton label="Verbinden" light busy={form.busy} disabled={!form.valid} onPress={add} />
       </SettingsScreen>
     </KeyboardAvoidingView>
   );

@@ -26,6 +26,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.100.0', date: '2026-12-26', title: "One style for all settings",
+    intro: "Every settings page now looks and works the same, from the main page to the smallest page inside it.",
+    improved: [
+      { title: "The same look on every page", text: "Settings used to mix several styles: some headings were small and grey, others large, and only some rows had an icon. Now every group has a large heading above its card, and every setting has its own icon in front." },
+      { title: "Shorter names that fit on one line", text: "Long names and choices no longer break off. For example, Videospeler films & series is now Speler films (it still covers series too), and Versies sorteren is now Sorteren under the heading Versies. All settings are still on the same page as before." },
+      { title: "Clear buttons", text: "The most important button on a page, such as Opslaan, Verbinden or Account toevoegen, is always white. Anything that deletes or clears is always red, and is separate from the save button so you do not tap it by accident." },
+      { title: "Edit content is easier to follow", text: "In Settings, Synchroniseren, Inhoud bewerken, hidden folders now stay in their place in a lighter shade, instead of moving to a list at the bottom. Tap the eye to show or hide a folder, tap the name to rename it. Alles tonen and Alles verbergen now work per playlist." },
+      { title: "Your sources at a glance", text: "On the Bronnen page the type of account is below its name, with a coloured dot that shows whether it works. If something is wrong, such as an expired account, it says so there." },
+    ],
+    fixed: [
+      { title: "Back button when choosing rows", text: "The pages where you choose which rows you see on Films and Series had a check mark on the right to close them, while all other pages have a back button on the left. They now have the back button too. Your choices are saved right away, as before." },
+    ],
+  },
+  {
     version: '1.99.0', date: '2026-12-26', title: "See what takes up space",
     intro: "The storage page is new: one bar shows what Watchtivo uses on your iPhone, and what you get back by clearing the cache.",
     added: [

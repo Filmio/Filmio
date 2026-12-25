@@ -41,7 +41,7 @@ export function StoragePage() {
   return (
     <>
       <SettingsCard title="In gebruik">
-        <View style={{ paddingHorizontal: 18, paddingTop: 5, paddingBottom: 18, gap: 15 }}>
+        <View style={{ paddingHorizontal: 18, paddingTop: 13, paddingBottom: 18, gap: 15 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
             <Text style={{ color: '#fff', fontSize: 36, fontWeight: '700', letterSpacing: -0.8 }}>{info ? megabytes(total) : '…'}</Text>
             {info?.free ? <Text style={{ color: Theme.secondaryText, fontSize: 16 }}>{`${megabytes(info.free)} vrij`}</Text> : null}

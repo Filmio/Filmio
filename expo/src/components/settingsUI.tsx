@@ -60,56 +60,62 @@ export function SettingsScreen({ title, children, showBack, ownKeyboard, backdro
   );
 }
 
-/** Glazen kaart met optionele kop in hoofdletters. */
-export function SettingsCard({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
+/** Kop boven een kaart, met eventueel een knop aan de rechterkant. */
+export function SettingsHeading({ title, action }: { title: string; action?: { label: string; onPress(): void } }) {
   return (
-    <FadeIn style={{ gap: 8 }}>
-      <View style={{ borderRadius: 30, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.08)' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingHorizontal: 6, paddingBottom: 11 }}>
+      <Text numberOfLines={1} accessibilityRole="header" style={{ flex: 1, color: '#fff', fontSize: 21, fontWeight: '700' }}>{title}</Text>
+      {action ? <Pressable onPress={action.onPress} hitSlop={12} accessibilityRole="button"><Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{action.label}</Text></Pressable> : null}
+    </View>
+  );
+}
+
+/** Glazen kaart met een grote kop erboven. */
+export function SettingsCard({ title, action, footer, children }: { title?: string; action?: { label: string; onPress(): void }; footer?: string; children: ReactNode }) {
+  return (
+    <FadeIn>
+      {title ? <SettingsHeading title={title} action={action} /> : null}
+      <View style={{ borderRadius: 28, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.1)', paddingVertical: 4 }}>
         <BlurView intensity={25} tint="dark" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.07)' }]} />
-        {title ? (
-          <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 15, fontWeight: '600', letterSpacing: 2, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 6 }}>
-            {title.toUpperCase()}
-          </Text>
-        ) : <View style={{ height: 6 }} />}
-        <View style={{ paddingBottom: 6 }}>{children}</View>
+        {children}
       </View>
-      {footer ? <Text style={{ color: Theme.secondaryText, fontSize: 13, paddingHorizontal: 20 }}>{footer}</Text> : null}
+      {footer ? <Text style={{ color: Theme.secondaryText, fontSize: 13, paddingHorizontal: 20, marginTop: 8 }}>{footer}</Text> : null}
     </FadeIn>
   );
 }
 
-export function SettingsRow({ icon, label, subtitle, value, onPress, onLongPress, last, destructive, right, chevron = true, dimmed, tall }: {
+/** Zo ver staat de tekst van de rand: met en zonder icoon ervoor */
+const TEXT_AT = 59;
+/** Los icoon vooraan in een rij */
+function RowIcon({ icon, color = '#fff' }: { icon: SettingsIcon; color?: string }) {
+  return (
+    <View style={{ width: 27, marginRight: 14, alignItems: 'center' }}>
+      {'ion' in icon ? <Ionicons name={icon.ion} size={25} color={color} /> : <MaterialCommunityIcons name={icon.mci} size={26} color={color} />}
+    </View>
+  );
+}
+export const Line = ({ icon }: { icon?: unknown }) => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)', marginLeft: icon ? TEXT_AT : 18, marginRight: 18 }} />;
+
+export function SettingsRow({ icon, label, subtitle, value, onPress, onLongPress, last, destructive, right, chevron = true }: {
   icon?: SettingsIcon; label: string; subtitle?: string; value?: string; onPress?: () => void; onLongPress?: () => void; last?: boolean;
-  destructive?: boolean; right?: ReactNode; chevron?: boolean; /** Nog niet te gebruiken */ dimmed?: boolean; /** Hogere rij, zonder ondertitel */ tall?: boolean;
+  destructive?: boolean; right?: ReactNode; chevron?: boolean;
 }) {
   const color = destructive ? '#FF6B5E' : '#fff';
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} disabled={!onPress && !onLongPress}
       style={({ pressed }) => ({ backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent' })}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: subtitle ? 72 : tall ? 66 : 54, paddingHorizontal: 18, paddingVertical: subtitle ? 10 : 0, opacity: dimmed ? 0.4 : 1 }}>
-        {icon ? (
-          <View style={subtitle
-            ? { width: 42, height: 42, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center', marginRight: 14 }
-            : { width: 34, alignItems: 'center', marginRight: 12 }}>
-            {'ion' in icon
-              ? <Ionicons name={icon.ion} size={subtitle ? 23 : 26} color={color} />
-              : <MaterialCommunityIcons name={icon.mci} size={subtitle ? 24 : 28} color={color} />}
-          </View>
-        ) : null}
-        {subtitle ? (
-          <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={{ color, fontSize: 18, fontWeight: '500' }}>{label}</Text>
-            <Text numberOfLines={2} style={{ color: Theme.secondaryText, fontSize: 14, marginTop: 2 }}>{subtitle}</Text>
-          </View>
-        ) : (
-          <Text numberOfLines={2} style={{ color, fontSize: 18, flex: 1 }}>{label}</Text>
-        )}
-        {value ? <Text numberOfLines={2} style={{ color: Theme.secondaryText, fontSize: 16, marginLeft: 8, maxWidth: icon ? '40%' : '48%', textAlign: 'right' }}>{value}</Text> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: subtitle ? 66 : 57, paddingHorizontal: 18, paddingVertical: 8 }}>
+        {icon ? <RowIcon icon={icon} color={color} /> : null}
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={2} style={{ color, fontSize: 18 }}>{label}</Text>
+          {subtitle ? <Text numberOfLines={2} style={{ color: Theme.secondaryText, fontSize: 14, marginTop: 2 }}>{subtitle}</Text> : null}
+        </View>
+        {value ? <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 17, marginLeft: 10, maxWidth: '55%', textAlign: 'right' }}>{value}</Text> : null}
         {right}
-        {chevron && onPress ? <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.4)" style={{ marginLeft: 3, marginRight: -6 }} /> : null}
+        {chevron && onPress ? <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.4)" style={{ marginLeft: 5, marginRight: -5 }} /> : null}
       </View>
-      {!last ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)', marginLeft: icon ? (subtitle ? 74 : 64) : 18, marginRight: 18 }} /> : null}
+      {last ? null : <Line icon={icon} />}
     </Pressable>
   );
 }
@@ -136,7 +142,6 @@ export function SettingsSwitch(props: React.ComponentProps<typeof Switch>) {
   );
 }
 
-const Line = () => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)', marginHorizontal: 18 }} />;
 const rowText = { color: '#fff', fontSize: 18 } as const;
 
 function RowLabel({ label, subtitle, dimmed }: { label: string; subtitle?: string; dimmed?: boolean }) {
@@ -149,54 +154,49 @@ function RowLabel({ label, subtitle, dimmed }: { label: string; subtitle?: strin
 }
 
 /** Rij met een schakelaar. */
-export function SwitchRow({ label, subtitle, value, onChange, last, disabled }: { label: string; subtitle?: string; value: boolean; onChange(v: boolean): void; last?: boolean; disabled?: boolean }) {
+export function SwitchRow({ icon, label, subtitle, value, onChange, last, disabled }: { icon?: SettingsIcon; label: string; subtitle?: string; value: boolean; onChange(v: boolean): void; last?: boolean; disabled?: boolean }) {
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingHorizontal: 18, paddingVertical: 9 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 57, paddingHorizontal: 18, paddingVertical: 9 }}>
+        {icon ? <View style={{ opacity: disabled ? 0.4 : 1 }}><RowIcon icon={icon} /></View> : null}
         <RowLabel label={label} subtitle={subtitle} dimmed={disabled} />
         <SettingsSwitch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />
       </View>
-      {last ? null : <Line />}
+      {last ? null : <Line icon={icon} />}
     </>
   );
 }
 
-/** Rij met een keuzemenu dat bij de rij openklapt. Met below staat de keuze onder de naam. */
-export function PickerRow<T extends string>({ label, value, options, onChange, last, disabled, below, icon }: {
-  label: string; value: T; options: readonly { value: T; label: string; disabled?: boolean }[]; onChange(v: T): void; last?: boolean; disabled?: boolean; below?: boolean; icon?: SettingsIcon;
+/** Rij met een keuzemenu dat bij de rij openklapt. */
+export function PickerRow<T extends string>({ label, value, options, onChange, last, disabled, icon }: {
+  label: string; value: T; options: readonly { value: T; label: string; disabled?: boolean }[]; onChange(v: T): void; last?: boolean; disabled?: boolean; icon?: SettingsIcon;
 }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ref = useRef<any>(null);
   const [anchor, setAnchor] = useState<MenuAnchor>();
   const current = options.find((o) => o.value === value)?.label ?? '';
-  const choice = (
-    <View ref={ref} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, opacity: disabled ? 0.35 : 1, ...(below ? { alignSelf: 'flex-start' } : { maxWidth: icon ? '42%' : label.length < 14 ? '66%' : '54%' }) }}>
-      <Text numberOfLines={1} style={{ color: below ? '#fff' : Theme.secondaryText, fontSize: 17, flexShrink: 1 }}>{current}</Text>
-      <Ionicons name="chevron-expand" size={17} color={below ? '#fff' : Theme.secondaryText} />
-    </View>
-  );
   return (
     <>
       <Pressable disabled={disabled} accessibilityRole="button" accessibilityLabel={`${label}, ${current}`}
         onPress={() => ref.current?.measureInWindow((x: number, y: number, width: number, height: number) => setAnchor({ x, y, width, height }))}
         style={({ pressed }) => ({ backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent' })}>
-        {below ? (
-          <View style={{ paddingHorizontal: 18, paddingVertical: 13, gap: 7 }}><Text style={rowText}>{label}</Text><View style={{ paddingLeft: 10 }}>{choice}</View></View>
-        ) : (
-          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingHorizontal: 18, paddingVertical: 9 }}>
-            {icon ? <View style={{ width: 34, marginRight: 12, alignItems: 'center' }}>{'ion' in icon ? <Ionicons name={icon.ion} size={24} color="#fff" /> : <MaterialCommunityIcons name={icon.mci} size={26} color="#fff" />}</View> : null}
-            <Text style={[rowText, { flex: 1, paddingRight: 10 }]}>{label}</Text>{choice}
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 57, paddingHorizontal: 18, paddingVertical: 9, opacity: disabled ? 0.4 : 1 }}>
+          {icon ? <RowIcon icon={icon} /> : null}
+          <Text style={[rowText, { flex: 1, paddingRight: 10 }]}>{label}</Text>
+          <View ref={ref} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '66%' }}>
+            <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 17, flexShrink: 1 }}>{current}</Text>
+            <Ionicons name="chevron-expand" size={17} color={Theme.secondaryText} style={{ marginRight: -3 }} />
           </View>
-        )}
+        </View>
       </Pressable>
-      {last ? null : <Line />}
-      <GlassMenu anchor={anchor} onClose={() => setAnchor(undefined)} align={below ? 'left' : 'right'} width={234} selected={value} options={options.map((o) => ({ value: o.value as string, label: o.label, disabled: o.disabled }))} onSelect={(v) => onChange(v as T)} />
+      {last ? null : <Line icon={icon} />}
+      <GlassMenu anchor={anchor} onClose={() => setAnchor(undefined)} align="right" width={234} selected={value} options={options.map((o) => ({ value: o.value as string, label: o.label, disabled: o.disabled }))} onSelect={(v) => onChange(v as T)} />
     </>
   );
 }
 
 /** Rij met min en plus. */
-export function StepperRow({ label, text, onMinus, onPlus, last, disabled }: { label: string; text: string; onMinus?(): void; onPlus?(): void; last?: boolean; disabled?: boolean }) {
+export function StepperRow({ icon, label, text, onMinus, onPlus, last, disabled }: { icon?: SettingsIcon; label: string; text: string; onMinus?(): void; onPlus?(): void; last?: boolean; disabled?: boolean }) {
   const button = (name: 'remove' | 'add', press: (() => void) | undefined, what: string) => (
     <Pressable disabled={!press || disabled} onPress={() => { Haptics.selectionAsync().catch(() => {}); press?.(); }} accessibilityLabel={`${label} ${what}`} hitSlop={{ top: 8, bottom: 8 }}
       style={({ pressed }) => ({ width: 44, height: 32, alignItems: 'center', justifyContent: 'center', opacity: !press ? 0.3 : 1, backgroundColor: pressed ? 'rgba(255,255,255,0.12)' : 'transparent' })}>
@@ -205,7 +205,8 @@ export function StepperRow({ label, text, onMinus, onPlus, last, disabled }: { l
   );
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingHorizontal: 18, paddingVertical: 9, opacity: disabled ? 0.4 : 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 57, paddingHorizontal: 18, paddingVertical: 9, opacity: disabled ? 0.4 : 1 }}>
+        {icon ? <RowIcon icon={icon} /> : null}
         <RowLabel label={label} />
         <Text style={{ color: Theme.secondaryText, fontSize: 17, marginRight: 10, fontVariant: ['tabular-nums'] }}>{text}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 16, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.12)' }}>
@@ -214,7 +215,7 @@ export function StepperRow({ label, text, onMinus, onPlus, last, disabled }: { l
           {button('add', onPlus, 'verhogen')}
         </View>
       </View>
-      {last ? null : <Line />}
+      {last ? null : <Line icon={icon} />}
     </>
   );
 }

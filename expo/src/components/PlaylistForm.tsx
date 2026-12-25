@@ -17,7 +17,7 @@ export const KIND_ICONS: Record<PlaylistKind, SettingsIcon> = {
 export function ServerOptions({ value, onChange }: { value: Pick<Playlist, 'syncProgress'>; onChange(patch: Partial<Playlist>): void }) {
   return (
     <SettingsCard>
-      <SwitchRow label="Kijkvoortgang synchroniseren" value={value.syncProgress !== false} onChange={(syncProgress) => onChange({ syncProgress })} last />
+      <SwitchRow icon={{ ion: 'sync-outline' }} label="Kijkvoortgang synchroniseren" value={value.syncProgress !== false} onChange={(syncProgress) => onChange({ syncProgress })} last />
     </SettingsCard>
   );
 }
