@@ -52,7 +52,8 @@ export async function loadCatalogue(name: string, kind: 'movie' | 'series', ids:
     const last = Math.min(first.pages, LAST_PAGE);
     let page = 2;
     const worker = async () => { while (page <= last) items.push(...(await ask(page++)).items); };
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    // Rustig aan: de pagina zelf gaat voor
+    await Promise.all([worker(), worker()]);
     const c: Catalogue = { at: Date.now(), lang, ids, items, looked: {} };
     saveCatalogue(name, c);
     return c;

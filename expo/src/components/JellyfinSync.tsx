@@ -107,6 +107,8 @@ export function JellyfinSync() {
         const to = await place(x);
         const now = to && data.progress[to.id];
         if (!to || (now && (now.updatedAt >= x.at || Math.abs(now.position - x.position) < 5))) continue;
+        // Stond hij hier al, dan alleen de plek bijwerken: logo, beeld en bron blijven van jou
+        if (now) { entries.push({ ...now, position: (x.position / x.duration) * now.duration, updatedAt: x.at, dismissed: undefined }); continue; }
         const show = to.seriesID ? lib.seriesByID(to.seriesID) : undefined;
         const url = x.episode ? (await lib.episodes(show ?? { ...x.title.series!, id: to.seriesID! }).catch(() => [])).find((e) => e.season === x.episode!.season && e.number === x.episode!.number)?.streamURL : lib.movieByID(to.id)?.streamURL ?? x.title.movie?.streamURL;
         if (!url) continue;

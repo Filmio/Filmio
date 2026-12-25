@@ -180,7 +180,7 @@ function bestMatch<T extends { year?: number; tmdbID?: number }>(index: Map<stri
     const candidates = index.get(normalize(title));
     if (!candidates?.length) continue;
     // Zelfde naam maar een ander nummer: dat is een andere film of serie
-    const same = candidates.filter((c) => !c.tmdbID || c.tmdbID === item.id);
+    const same = candidates.filter((c) => !c.tmdbID || !item.id || c.tmdbID === item.id);
     if (!wanted) { if (same.length) return same[0]; continue; }
     const exact = candidates.find((c) => c.year === wanted);
     if (exact) return exact;
@@ -554,7 +554,10 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     const groupKey = once(rawGroupKey);
     const normalize = once(rawNormalize);
     // Dubbele titels (andere kwaliteit/taal) samenvoegen tot één item met varianten.
-    const dedupe = <T extends { id: string; title: string; year?: number; tmdbID?: number; posterURL?: string; added?: number }>(list: T[]) => {
+    // Staat een titel ook in een gewone playlist, dan gaat die voor: favorieten en kijkvoortgang horen bij zijn nummer
+    const servers = new Set(playlists.filter((p) => p.kind === 'jellyfin').map((p) => p.id));
+    const dedupe = <T extends { id: string; title: string; year?: number; tmdbID?: number; posterURL?: string; added?: number; playlistID?: string }>(list: T[]) => {
+      const fromServer = (x: T) => !!x.playlistID && servers.has(x.playlistID);
       const groups = new Map<string, T[]>();
       for (const item of list) {
         const base = groupKey(item.title) || item.id;
@@ -576,14 +579,28 @@ function LibraryProvider({ children }: { children: ReactNode }) {
           groups.get(withYear[0])!.push(...groups.get(noYear)!);
           groups.delete(noYear);
         }
+        if (!servers.size || keys.length < 2) continue;
+        // Dezelfde titel op een server en in een playlist, waarvan er één het nummer niet weet: samen één
+        for (const key of keys) {
+          const items = groups.get(key);
+          if (!items?.every(fromServer)) continue;
+          const same = keys.filter((k) => { const other = k !== key && groups.get(k); return other && !other.every(fromServer) && (key.startsWith('tmdb') !== k.startsWith('tmdb')) && other.some((x) => !x.year || items.some((y) => !y.year || y.year === x.year)); });
+          if (same.length !== 1) continue;
+          groups.get(same[0])!.push(...items);
+          groups.delete(key);
+        }
       }
       const unique: T[] = [];
       const variants = new Map<string, T[]>();
       for (const items of groups.values()) {
-        let rep = items.find((i) => i.tmdbID && i.posterURL) ?? items.find((i) => i.posterURL) ?? items[0];
+        const mine = servers.size ? items.filter((i) => !fromServer(i)) : items;
+        const pool = mine.length ? mine : items;
+        let rep = pool.find((i) => i.tmdbID && i.posterURL) ?? pool.find((i) => i.posterURL) ?? pool[0];
         const own = rep;
+        // Wat de playlist niet weet, vult de server aan
+        if (pool !== items && (!rep.tmdbID || !rep.posterURL)) rep = { ...rep, tmdbID: rep.tmdbID ?? items.find((i) => i.tmdbID)?.tmdbID, posterURL: rep.posterURL ?? items.find((i) => i.posterURL)?.posterURL };
         // Kwam er later nog een versie bij, dan telt die datum voor "Recent toegevoegd"
-        const added = Math.max(...items.map((i) => i.added ?? 0));
+        const added = Math.max(...pool.map((i) => i.added ?? 0));
         if (added > (rep.added ?? 0)) rep = { ...rep, added };
         unique.push(rep);
         variants.set(rep.id, [rep, ...items.filter((i) => i !== own)]);
@@ -842,6 +859,8 @@ interface UserDataValue {
   toggleFavorite(id: string): void;
   /** Meer favorieten tegelijk toevoegen of weghalen (synchroniseren met MDBList) */
   changeFavorites(add: string[], remove: string[]): void;
+  /** Logo of beeld aanvullen bij een titel in Verder kijken die dat nog niet heeft */
+  fillArt(id: string, art: { logoURL?: string; imageURL?: string }): void;
   /** Kijkposities van een ander apparaat; alleen als ze nieuwer zijn dan die van hier */
   mergeProgress(entries: WatchProgress[]): void;
   markWatchedAll(ids: string[]): void;
@@ -971,6 +990,12 @@ function UserDataProvider({ children }: { children: ReactNode }) {
       });
     },
     loadedProfile,
+    fillArt(id, art) {
+      changeProgress((prev) => {
+        const now = prev[id];
+        return now ? { ...prev, [id]: { ...now, logoURL: now.logoURL ?? art.logoURL, imageURL: now.imageURL ?? art.imageURL } } : prev;
+      });
+    },
     mergeProgress(entries) {
       changeProgress((prev) => {
         const newer = entries.filter((e) => !prev[e.id] || prev[e.id].updatedAt < e.updatedAt);

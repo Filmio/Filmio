@@ -45,6 +45,8 @@ const extension = (container?: string) => {
 };
 const yearOf = (o: Json) => J.int(o.ProductionYear) ?? (Number(J.str(o.PremiereDate)?.slice(0, 4)) || undefined);
 const time = (v: unknown) => { const t = Date.parse(J.str(v) ?? ''); return Number.isFinite(t) ? t : undefined; };
+/** Sommige servers geven de première door als datum van toevoegen; dat zegt niets over wat er nieuw bij staat */
+const addedOn = (o: Json) => { const t = time(o.DateCreated); return t && t <= Date.now() && t !== time(o.PremiereDate) ? t : undefined; };
 /** ProviderIds staan niet bij elke server op dezelfde manier geschreven */
 const provider = (o: Json, name: string) => { const ids = J.obj(o.ProviderIds) ?? {}; const key = Object.keys(ids).find((k) => k.toLowerCase() === name); return key ? J.str(ids[key]) : undefined; };
 
@@ -191,7 +193,7 @@ export class JellyfinClient {
     const c = cleanTitle(name);
     return {
       id: `movie-${id}`, name, title: c.title, year: yearOf(o) ?? c.year, posterURL: this.image(s, o, 'Primary', 500), categoryID, streamURL: this.streamURL(s, id, J.str(o.Container)),
-      added: time(o.DateCreated), rating: J.num(o.CommunityRating), tmdbID: J.int(provider(o, 'tmdb')), genre: J.arr(o.Genres).map(String).join(' / ') || undefined,
+      added: addedOn(o), rating: J.num(o.CommunityRating), tmdbID: J.int(provider(o, 'tmdb')), genre: J.arr(o.Genres).map(String).join(' / ') || undefined,
       container: extension(J.str(o.Container)), streamID: id, playlistID: this.playlist.id,
     };
   }
@@ -202,7 +204,7 @@ export class JellyfinClient {
     const c = cleanTitle(name);
     return {
       id: `series-${id}`, sourceID: id, name, title: c.title, year: yearOf(o) ?? c.year, posterURL: this.image(s, o, 'Primary', 500), backdropURL: this.image(s, o, 'Backdrop', 1280),
-      plot: J.str(o.Overview), categoryID, added: time(o.DateLastMediaAdded) ?? time(o.DateCreated), rating: J.num(o.CommunityRating), tmdbID: J.int(provider(o, 'tmdb')),
+      plot: J.str(o.Overview), categoryID, added: time(o.DateLastMediaAdded) ?? addedOn(o), rating: J.num(o.CommunityRating), tmdbID: J.int(provider(o, 'tmdb')),
       genre: J.arr(o.Genres).map(String).join(' / ') || undefined, playlistID: this.playlist.id, episodes: [],
     };
   }
@@ -364,7 +366,7 @@ export class JellyfinClient {
       const user = J.obj(o.UserData);
       const duration = (J.num(o.RunTimeTicks) ?? 0) / TICKS;
       if (!id) return [];
-      const base = { id, position: (J.num(user?.PlaybackPositionTicks) ?? 0) / TICKS, duration, at: time(user?.LastPlayedDate) ?? 0, image: this.image(s, o, 'Backdrop', 780) ?? this.image(s, o, 'Primary', 780) };
+      const base = { id, position: (J.num(user?.PlaybackPositionTicks) ?? 0) / TICKS, duration, at: time(user?.LastPlayedDate) ?? 0, image: J.str(o.Type) === 'Episode' ? this.image(s, o, 'Primary', 780) : this.image(s, o, 'Backdrop', 780) };
       if (J.str(o.Type) !== 'Episode') { const title = this.title(s, o); return title ? [{ ...base, kind: 'movie', title, tmdb: this.identity(o, 'movie') }] : []; }
       const seriesID = J.str(o.SeriesId);
       const season = J.int(o.ParentIndexNumber);

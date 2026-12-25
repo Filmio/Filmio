@@ -26,6 +26,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.91.3', date: '2026-12-25', title: "Playlist and Jellyfin side by side",
+    intro: "Using a playlist together with a Jellyfin server could make some pages look wrong. That is solved, and subtitles in large 4K files now work in the Watchtivo app.",
+    fixed: [
+      { title: "Missing logos", text: "Titles that came in from your server appeared in Continue watching without their logo, and could replace the card you already had. Your own card now stays as it was, and missing logos and pictures are looked up. Logos could also go missing when the app asked for a lot of information at once; it now waits a moment and tries again." },
+      { title: "Titles shown twice", text: "A film or series that is both in your playlist and on your server could appear twice, or the server version took the place of the one in your playlist, so favourites and progress seemed to be gone. It is now one title, your playlist comes first, and Choose source still shows both." },
+      { title: "Recently added", text: "Some servers report the release date as the date a title was added. Those titles pushed the new films and series of your playlist out of Recently added. Only real dates count now." },
+      { title: "Subtitles in large 4K files", text: "In many large 4K files the subtitles are stored as pictures instead of text, and those did not appear. Both players in the Watchtivo app now show them. This does not work in Expo Go." },
+    ],
+  },
+  {
     version: '1.91.2', date: '2026-12-25', title: "See which playlist a source comes from",
     intro: "Choose source now tells you where each version comes from.",
     improved: [

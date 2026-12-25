@@ -25,9 +25,15 @@ async function get(path: string, params: Record<string, string> = {}): Promise<J
   const bearer = apiKey.length > 60;
   const query = new URLSearchParams(params);
   if (!bearer) query.set('api_key', apiKey);
-  const res = await fetchWithTimeout(`https://api.themoviedb.org/3${path}?${query.toString()}`, {
+  const ask = () => fetchWithTimeout(`https://api.themoviedb.org/3${path}?${query.toString()}`, {
     headers: { Accept: 'application/json', ...(bearer ? { Authorization: `Bearer ${apiKey}` } : {}) },
   }, 20000);
+  let res = await ask();
+  // Te veel vragen tegelijk: even wachten en opnieuw, anders ontbreken er logo's en posters
+  for (let i = 1; res.status === 429 && i <= 4; i++) {
+    await new Promise((r) => setTimeout(r, Math.min(10, Number(res.headers.get('retry-after')) || i) * 1000 + Math.random() * 500));
+    res = await ask();
+  }
   if (!res.ok) throw new Error(res.status === 401 ? 'De TMDB API-sleutel is ongeldig.' : `TMDB-fout (HTTP ${res.status})`);
   return (await res.json()) as Json;
 }

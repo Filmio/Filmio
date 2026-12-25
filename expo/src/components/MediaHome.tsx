@@ -90,6 +90,8 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     } as Extras };
   });
   const [hero, setHero] = useState<HeroEntry[]>(saved?.hero ?? []);
+  const heroRef = useRef(hero);
+  heroRef.current = hero;
   const [heroIndex, setHeroIndex] = useState(0);
   const [trendingMovies, setTrendingMovies] = useState<PosterItem[]>(kind === 'movie' ? saved?.trending ?? [] : []);
   const [trendingSeries, setTrendingSeries] = useState<PosterItem[]>(kind === 'series' ? saved?.trending ?? [] : []);
@@ -177,12 +179,14 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       // Staan er al slides, dan pas wisselen als de nieuwe helemaal compleet zijn (met logo en scores)
       setHero((prev) => (prev.length ? prev : picked.filter(complete).slice(0, 10)));
 
+      const known = new Map(heroRef.current.map((e) => [e.id, e.logoURL]));
       const enriched = await Promise.all(picked.map(async (entry) => {
         const tmdb = entry.subject.tmdb!;
         const [details, extra] = await Promise.all([TMDB.detailsOrUndefined(tmdb), TMDB.extraRatings(tmdb.id, tmdb.mediaType)]);
         return {
           ...entry,
-          logoURL: details?.logoURL,
+          // Kon het logo nu niet worden opgehaald, dan blijft dat van de vorige keer staan
+          logoURL: details?.logoURL ?? known.get(entry.id),
           meta: metaLine(entry.year, details, entry.kind),
           overview: entry.overview || details?.overview || '',
           ratings: TMDB.mergeRatings(entry.ratings, extra),
@@ -687,6 +691,22 @@ function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
     movie: progress.kind === 'movie' ? library.movieByID(progress.id) : undefined,
     series: progress.seriesID ? library.seriesByID(progress.seriesID) : undefined,
   });
+  // Van een ander apparaat of je server: daar zit geen logo bij
+  const { fillArt } = useUserData();
+  const bare = progress.kind !== 'live' && (!progress.logoURL || !progress.imageURL);
+  useEffect(() => {
+    if (!bare) return;
+    let alive = true;
+    const { movie, series } = find();
+    const own = movie ?? series;
+    TMDB.resolve(own?.tmdbID, own?.title ?? progress.title, own?.year, progress.kind).then(async (item) => {
+      const logoURL = item && (await TMDB.detailsOrUndefined(item))?.logoURL;
+      const imageURL = tmdbBackdrop(item);
+      if (alive && ((logoURL && !progress.logoURL) || (imageURL && !progress.imageURL))) fillArt(progress.id, { logoURL, imageURL });
+    }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress.id, bare]);
   const open = () => {
     if (getSourcePrefs().continueDirect) { play(requestFromProgress(progress)); return; }
     const { movie, series } = find();
