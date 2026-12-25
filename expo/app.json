@@ -3,7 +3,7 @@
     "name": "Watchtivo",
     "slug": "lumio",
     "scheme": "watchtivo",
-    "version": "1.86.0",
+    "version": "1.91.3",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -23,7 +23,7 @@
         "UIBackgroundModes": [
           "audio"
         ],
-        "NSLocalNetworkUsageDescription": "Watchtivo zoekt op je wifi naar tv's met Chromecast.",
+        "NSLocalNetworkUsageDescription": "Watchtivo zoekt op je wifi naar tv's met Chromecast en speelt films en series van je eigen mediaserver af.",
         "NSBonjourServices": [
           "_googlecast._tcp",
           "_CC1AD845._googlecast._tcp"

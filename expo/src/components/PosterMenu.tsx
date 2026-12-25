@@ -40,6 +40,8 @@ export function PosterMenu({ anchor, item, poster, resume, onClose }: {
   const halfway = !!latest && !isFinished(latest) && latest.position > 20;
   const available = subjectAvailable(item.subject);
 
+  /** Een titel van buiten je playlists onthouden, anders weet de app straks niet meer welke het was */
+  const keep = () => { if (item.subject.movie?.outside || series?.outside) library.remember(item.subject); };
   const then = (action: () => void) => () => { onClose(); action(); };
   // Eerst het menu weg, dan pas de volgende pagina: iOS opent niets boven een venster dat nog sluit
   const openPage = (autoplay: boolean) => { const key = stash(item.subject); setTimeout(() => router.push({ pathname: '/detail', params: { key, ...(autoplay ? { autoplay: '1' } : {}), ...fullParam() } }), 260); };
@@ -62,7 +64,7 @@ export function PosterMenu({ anchor, item, poster, resume, onClose }: {
     else library.episodes(series).catch(() => []).then((list) => user.startAgain([series.id, ...list.map((e) => e.id)]));
   };
 
-  const favoriteOption = { id: 'favorite', label: favorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten', icon: icon(favorite ? 'heart' : 'heart-outline'), onPress: then(() => user.toggleFavorite(item.id)) };
+  const favoriteOption = { id: 'favorite', label: favorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten', icon: icon(favorite ? 'heart' : 'heart-outline'), onPress: then(() => { keep(); user.toggleFavorite(item.id); }) };
   const resetOption = { id: 'reset', label: 'Reset kijkhistorie', icon: icon('eye-off-outline'), disabled: !own.length && !watched, onPress: then(wipe) };
   // Gemarkeerd als bekeken: dan hoort het ook niet meer bij Verder kijken
   const seen = (p: WatchProgress, mark: () => void) => then(() => { Haptics.selectionAsync().catch(() => {}); mark(); user.dismiss(p.id, p.seriesID); });

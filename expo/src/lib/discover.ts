@@ -1,9 +1,8 @@
 import { genresLoaded, hasGenre, matches } from './genres';
 import { sortPosters, type TitleSort } from './sortTitles';
-import { streamService } from './sources';
 import * as TMDB from './tmdb';
 import type { Movie, PosterItem, Series, TMDBItem } from './types';
-import { normalize, posterFromMovie, posterFromSeries, tmdbBackdrop, uniqueBy } from './utils';
+import { normalize, posterFromMovie, posterFromSeries, tmdbBackdrop, tmdbImage, uniqueBy } from './utils';
 
 /**
  * Tegels voor het zoekscherm. Elke tegel haalt kandidaten op bij TMDB en houdt
@@ -89,7 +88,7 @@ export const SECTIONS: { id: TileDef['section']; title: string; icon: string }[]
   { id: 'studios', title: "Studio's", icon: 'business-outline' },
 ];
 
-interface Matcher {
+export interface Matcher {
   matchMovie(t: TMDBItem): Movie | undefined;
   matchSeries(t: TMDBItem): Series | undefined;
   movies: Movie[];
@@ -100,7 +99,7 @@ interface Matcher {
 const cache = new Map<string, TileResult>();
 let cacheKey = '';
 
-function toPosters(items: TMDBItem[], m: Matcher): PosterItem[] {
+export function toPosters(items: TMDBItem[], m: Pick<Matcher, 'matchMovie' | 'matchSeries'>): PosterItem[] {
   const out: PosterItem[] = [];
   for (const item of items) {
     if (item.mediaType === 'movie') { const x = m.matchMovie(item); if (x) out.push(posterFromMovie(x, item)); }
@@ -189,7 +188,7 @@ async function rowCandidates(kind: 'movie' | 'series', filter: Record<string, st
 }
 
 /** Een rij vullen: titels van TMDB plus alles uit de playlist waarvan we weten dat het erbij hoort, in de gekozen volgorde. */
-async function buildRow(kind: 'movie' | 'series', key: string, filter: Record<string, string>, fits: (x: Movie | Series, category?: string) => boolean, m: Matcher, libraryKey: string, sort: TitleSort): Promise<PosterItem[]> {
+export async function buildRow(kind: 'movie' | 'series', key: string, filter: Record<string, string>, fits: (x: Movie | Series, category?: string) => boolean, m: Matcher, libraryKey: string, sort: TitleSort, max = ROW_MAX): Promise<PosterItem[]> {
   if (rowCacheKey !== libraryKey) { rowCache.clear(); rowCacheKey = libraryKey; }
   const id = `${kind}-${key}-${sort}`;
   const cached = rowCache.get(id);
@@ -199,7 +198,7 @@ async function buildRow(kind: 'movie' | 'series', key: string, filter: Record<st
   const own = kind === 'movie'
     ? m.movies.filter((x) => fits(x, x.categoryID && names.get(x.categoryID))).map((x) => posterFromMovie(x))
     : m.series.filter((x) => fits(x, x.categoryID && names.get(x.categoryID))).map((x) => posterFromSeries(x));
-  const items = sortPosters(uniqueBy([...found, ...own], (p) => p.id), sort, m).slice(0, ROW_MAX);
+  const items = sortPosters(uniqueBy([...found, ...own], (p) => p.id), sort, m).slice(0, max);
   // Zonder verbinding niet onthouden, dan probeert de volgende keer het opnieuw
   if (found.length) rowCache.set(id, items);
   return items;
@@ -224,20 +223,46 @@ export function tileItems(def: TileDef, items: PosterItem[], library: { movies: 
   return sortPosters(uniqueBy([...items, ...more], (p) => p.id), sort, library);
 }
 
-/** Streamingdiensten als rij (titels die bij TMDB bij die dienst staan én in de playlist). */
-/** providerID mag meerdere TMDB-id's bevatten (gescheiden door |), bv. voor varianten van één dienst. */
-export const PROVIDER_ROWS: { id: string; title: string; providerID: string; region?: string }[] = [
-  { id: 'netflix', title: 'Netflix', providerID: '8' },
-  { id: 'prime', title: 'Prime Video', providerID: '119' },
-  { id: 'disney', title: 'Disney+', providerID: '337' },
-  { id: 'apple', title: 'Apple TV+', providerID: '350' },
-  { id: 'hbo', title: 'HBO Max', providerID: '1899' },
-  { id: 'skyshowtime', title: 'SkyShowtime', providerID: '1773' },
-  { id: 'paramount', title: 'Paramount+', providerID: '531|2303|2616|582', region: 'NL' },
-];
+const pagesOf = async (kind: 'movie' | 'series', pages: number, params: Record<string, string>) =>
+  (await Promise.all(Array.from({ length: pages }, (_, i) => TMDB.discoverRaw(kind, { ...params, page: String(i + 1) })))).flat();
 
-export async function resolveProviderRow(kind: 'movie' | 'series', row: (typeof PROVIDER_ROWS)[number], m: Matcher, libraryKey: string, sort: TitleSort): Promise<PosterItem[]> {
-  const folders = new Map<string, boolean>();
-  const inFolder = (name: string) => { let hit = folders.get(name); if (hit === undefined) { hit = streamService(name)?.name === row.title; folders.set(name, hit); } return hit; };
-  return buildRow(kind, `provider-${row.id}`, { with_watch_providers: row.providerID, watch_region: row.region ?? 'NL' }, (_, category) => !!category && inFolder(category), m, libraryKey, sort);
+/** Hoogst gewaardeerd: titels met de beste score, en genoeg stemmen om dat te vertrouwen. */
+export const resolveTopRated = async (kind: 'movie' | 'series', m: Matcher) =>
+  toPosters(await pagesOf(kind, 8, { sort_by: 'vote_average.desc', 'vote_count.gte': kind === 'movie' ? '1500' : '400' }), m);
+
+/** Korte films: hooguit anderhalf uur, geen losse filmpjes. */
+export const resolveShort = async (m: Matcher) =>
+  toPosters(await pagesOf('movie', 7, { sort_by: 'popularity.desc', 'with_runtime.gte': '45', 'with_runtime.lte': '90', 'vote_count.gte': '80' }), m);
+
+/** Filmreeksen waarvan er minstens twee delen in de playlist staan. */
+export async function resolveCollections(m: Matcher, libraryKey: string): Promise<{ id: string; title: string; images: string[]; items: PosterItem[] }[]> {
+  const defs = TILES.filter((t) => t.section === 'collections');
+  const found: ({ id: string; title: string; images: string[]; items: PosterItem[] } | undefined)[] = [];
+  await runLimited(defs.map((d) => () => resolveTile(d, m, libraryKey)), 3, (i, r) => {
+    if (r.items.length > 1) found[i] = { id: defs[i].id, title: defs[i].title, items: r.items, images: r.items.map((p) => tmdbImage(p.subject.tmdb?.backdropPath, 'w780')).filter((u): u is string => !!u).slice(0, 6) };
+  });
+  return found.filter((x) => !!x);
+}
+
+/** Waar heb je zin in? Genres bij TMDB voor films en series. */
+export const MOODS = [
+  { id: 'tense', title: 'Spannend', movie: '53|9648|80', series: '9648|80' },
+  { id: 'funny', title: 'Grappig', movie: '35', series: '35' },
+  { id: 'romance', title: 'Romantisch', movie: '10749', series: '18' },
+  { id: 'action', title: 'Actie', movie: '28|12', series: '10759' },
+  { id: 'kids', title: 'Met de kinderen', movie: '10751|16', series: '10751|10762|16' },
+  { id: 'any', title: 'Verrassend', movie: '', series: '' },
+] as const;
+
+/** Kandidaten voor Verras me, in willekeurige volgorde. */
+export async function resolveSurprise(kinds: ('movie' | 'series')[], mood: (typeof MOODS)[number], minutes: number | undefined, m: Pick<Matcher, 'matchMovie' | 'matchSeries'>, seen: (id: string) => boolean): Promise<PosterItem[]> {
+  const lists = await Promise.all(kinds.map((kind) => pagesOf(kind, 6, {
+    sort_by: 'popularity.desc', 'vote_count.gte': '150', 'vote_average.gte': '6',
+    ...(mood[kind] ? { with_genres: mood[kind] } : {}), ...(kind === 'movie' && minutes ? { 'with_runtime.gte': '45', 'with_runtime.lte': String(minutes) } : {}),
+  })));
+  const all = lists.flatMap((l) => toPosters(l, m)).filter((p) => p.posterURL);
+  const fresh = all.filter((p) => !seen(p.id));
+  const list = fresh.length > 3 ? fresh : all;
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  return list;
 }

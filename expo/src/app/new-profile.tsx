@@ -8,7 +8,7 @@ import { Alert, Keyboard, KeyboardAvoidingView, Pressable, View } from 'react-na
 import type { Playlist } from '@/lib/types';
 import { AVATAR_IDS, AVATARS } from '@/lib/avatars';
 import { SettingsCard, SettingsField, SettingsRow, SettingsScreen } from '@/components/settingsUI';
-import { usePlaylistForm } from '@/components/PlaylistForm';
+import { KIND_NAMES, usePlaylistForm } from '@/components/PlaylistForm';
 import { SetupStep } from '@/components/SetupStep';
 import { ProfileAvatar } from '@/components/ui';
 import { setupDone, waitingPlaylist } from '@/lib/firstSetup';
@@ -109,7 +109,7 @@ export default function NewProfileScreen() {
   };
   const useShared = () => create((id) => duplicatePlaylists(shared.filter((a) => chosen.has(a.playlist.id)).map((a) => a.playlist), id));
   const useNew = () => form.connect(async (playlist, password) => {
-    await checkPlaylist(playlist.kind, playlist.server, playlist.username, password);
+    await checkPlaylist(playlist, password);
     await create((id) => givePlaylist(playlist, password, id));
   });
 
@@ -165,7 +165,7 @@ export default function NewProfileScreen() {
         {shared.map(({ playlist, who: users }, i) => {
           const on = chosen.has(playlist.id);
           return (
-            <SettingsRow key={playlist.id} icon={{ ion: 'albums-outline' }} label={playlist.name} subtitle={`${playlist.kind === 'xtream' ? 'Xtream' : 'M3U'} · van ${users.join(', ')}`} chevron={false} last={i === shared.length - 1}
+            <SettingsRow key={playlist.id} icon={{ ion: 'albums-outline' }} label={playlist.name} subtitle={`${KIND_NAMES[playlist.kind]} · van ${users.join(', ')}`} chevron={false} last={i === shared.length - 1}
               right={on ? <Ionicons name="checkmark" size={25} color="#fff" /> : null}
               onPress={() => setChosen((prev) => { const n = new Set(prev); if (!n.delete(playlist.id)) n.add(playlist.id); return n; })} />
           );
@@ -181,6 +181,7 @@ export default function NewProfileScreen() {
       onSkip={shared.length ? undefined : () => create()} onBack={() => go(shared.length ? 'playlist' : 'who', -1)}>
       {form.kinds}
       <SettingsCard>{form.fields}</SettingsCard>
+      {form.options}
       {form.warning}
     </SetupStep>
   );

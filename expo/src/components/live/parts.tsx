@@ -145,7 +145,7 @@ function ChannelName({ channel, size, line, style }: { channel: Channel; size: n
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 7 }, style]}>
       <Text numberOfLines={1} style={{ color: '#fff', fontSize: size, lineHeight: line, fontWeight: '600', flexShrink: 1 }}>{channel.name}</Text>
-      {favorites.has(channel.id) ? <Ionicons name="heart" size={size * 0.68} color="#F0524C" /> : null}
+      {favorites.has(channel.id) ? <Ionicons name="heart" size={size * 0.68} color="#fff" /> : null}
     </View>
   );
 }

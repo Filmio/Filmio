@@ -25,9 +25,15 @@ async function get(path: string, params: Record<string, string> = {}): Promise<J
   const bearer = apiKey.length > 60;
   const query = new URLSearchParams(params);
   if (!bearer) query.set('api_key', apiKey);
-  const res = await fetchWithTimeout(`https://api.themoviedb.org/3${path}?${query.toString()}`, {
+  const ask = () => fetchWithTimeout(`https://api.themoviedb.org/3${path}?${query.toString()}`, {
     headers: { Accept: 'application/json', ...(bearer ? { Authorization: `Bearer ${apiKey}` } : {}) },
   }, 20000);
+  let res = await ask();
+  // Te veel vragen tegelijk: even wachten en opnieuw, anders ontbreken er logo's en posters
+  for (let i = 1; res.status === 429 && i <= 4; i++) {
+    await new Promise((r) => setTimeout(r, Math.min(10, Number(res.headers.get('retry-after')) || i) * 1000 + Math.random() * 500));
+    res = await ask();
+  }
   if (!res.ok) throw new Error(res.status === 401 ? 'De TMDB API-sleutel is ongeldig.' : `TMDB-fout (HTTP ${res.status})`);
   return (await res.json()) as Json;
 }
@@ -167,6 +173,12 @@ export async function resolve(id: number | undefined, title: string, year: numbe
     return undefined;
   }
   return year ? resolve(undefined, title, undefined, kind) : undefined;
+}
+
+/** Films en series die zo heten, ook als ze in geen enkele playlist staan. */
+export async function searchTitles(query: string): Promise<TMDBItem[]> {
+  const [movies, series] = await Promise.all((['movie', 'tv'] as const).map((t) => get(`/search/${t}`, { language: language(), query }).then((x) => results(x, t === 'movie' ? 'movie' : 'series'), () => [])));
+  return [...movies, ...series];
 }
 
 const programmeImages = new Map<string, Promise<string | undefined>>();
@@ -545,6 +557,12 @@ export async function discoverRaw(kind: 'movie' | 'series', params: Record<strin
   }
 }
 
+/** Eén bladzijde met het aantal bladzijden erbij; geeft een fout als het niet lukt. */
+export async function discoverPage(kind: 'movie' | 'series', params: Record<string, string>): Promise<{ items: TMDBItem[]; pages: number }> {
+  const json = await get(kind === 'movie' ? '/discover/movie' : '/discover/tv', { language: language(), ...params });
+  return { items: results(json, kind), pages: J.int(json.total_pages) ?? 1 };
+}
+
 export async function collectionParts(id: number): Promise<TMDBItem[] | undefined> {
   const key = `collection-${id}`;
   const cached = rawCache.get(key);
@@ -637,6 +655,40 @@ export async function personDetails(id: number): Promise<PersonDetails | undefin
 /** Na het wisselen van taal of bron alles opnieuw opvragen. */
 export function clearMetadata() {
   detailCache.clear(); trendingCache.clear(); fullCache.clear(); seasonCache.clear();
+}
+
+const providerLists = new Map<string, Promise<{ id: number; name: string }[]>>();
+/** Nummers van een streamingdienst bij TMDB in een land, op naam; undefined als die dienst daar niet bestaat. */
+export async function providerIDs(kind: 'movie' | 'series', region: string, name: RegExp): Promise<string | undefined> {
+  const key = `${kind}-${region}`;
+  let list = providerLists.get(key);
+  if (!list) {
+    list = get(`/watch/providers/${kind === 'movie' ? 'movie' : 'tv'}`, { watch_region: region }).then((json) => J.arr(json.results).flatMap((r) => { const o = J.obj(r); const id = J.int(o?.provider_id); return id ? [{ id, name: J.str(o?.provider_name) ?? '' }] : []; }));
+    providerLists.set(key, list);
+    list.catch(() => providerLists.delete(key));
+  }
+  const ids = (await list.catch(() => [])).filter((p) => name.test(p.name)).map((p) => p.id);
+  return ids.length ? ids.join('|') : undefined;
+}
+
+/** Titels die lijken op deze film of serie. */
+export async function similar(item: TMDBItem): Promise<TMDBItem[]> {
+  const key = `lijkt-op-${item.mediaType}-${item.id}`;
+  const cached = rawCache.get(key);
+  if (cached) return cached;
+  const type = item.mediaType === 'movie' ? 'movie' : 'tv';
+  const pages = await Promise.all(['1', '2'].map((page) => get(`/${type}/${item.id}/recommendations`, { language: language(), page }).then((json) => results(json, item.mediaType)).catch(() => [] as TMDBItem[])));
+  const items = pages.flat();
+  if (items.length) rawCache.set(key, items);
+  return items;
+}
+
+/** Laatste aflevering die al is uitgezonden. */
+export async function latestEpisode(tvID: number): Promise<{ season: number; number: number; airDate: string; imageURL?: string } | undefined> {
+  const json = await get(`/tv/${tvID}`, { language: language() });
+  const last = J.obj(json.last_episode_to_air);
+  const airDate = J.str(last?.air_date);
+  return airDate ? { season: J.int(last?.season_number) ?? 0, number: J.int(last?.episode_number) ?? 0, airDate, imageURL: tmdbImage(J.str(last?.still_path) ?? J.str(json.backdrop_path), 'w780') } : undefined;
 }
 
 /** Eerstvolgende aflevering die nog moet verschijnen. */

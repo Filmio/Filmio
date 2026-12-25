@@ -168,8 +168,8 @@ export function createSync(service: SyncService, useLink: () => string) {
         // Intussen van profiel gewisseld of ontkoppeld: niets meer doen
         const same = () => here.current && latest.current.activeProfileID === profile && latest.current.auth === key;
         const next: Saved = { ...saved };
-        const movieOf = (item: TMDBItem) => { const other = translated.get(`movie:${item.id}`); return lib.matchMovie(item) ?? (other && lib.matchMovie(other)); };
-        const seriesOf = (item: TMDBItem) => { const other = translated.get(`series:${item.id}`); return lib.matchSeries(item) ?? (other && lib.matchSeries(other)); };
+        const movieOf = (item: TMDBItem) => { const other = translated.get(`movie:${item.id}`); return lib.ownMovie(item) ?? (other && lib.ownMovie(other)); };
+        const seriesOf = (item: TMDBItem) => { const other = translated.get(`series:${item.id}`); return lib.ownSeries(item) ?? (other && lib.ownSeries(other)); };
         const own = (item: TMDBItem) => (item.mediaType === 'movie' ? movieOf(item) : seriesOf(item))?.id;
         const now = wants.progress || wants.watched ? await service.activity(key).catch(() => undefined) : undefined;
         const rest = !light || dirty.current || !now || now !== seenActivity.current || Date.now() - fullAt.current > FULL;

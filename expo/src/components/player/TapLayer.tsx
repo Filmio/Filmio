@@ -1,8 +1,9 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Ref, type RefObject, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { reduceMotion } from '@/components/motion';
 import { Text } from '@/components/Text';
-import { SkipIcon } from './Controls';
+import { Glass } from '@/components/ui';
 
 type Side = -1 | 1;
 
@@ -13,40 +14,73 @@ const CHAIN = 700;
 /** Zo breed zijn de kanten waar je dubbel kunt tikken; in het midden staat de pauzeknop */
 const ZONE = 0.4;
 
-export interface SkipFlashHandle { show(side: Side, step: number, total: number): void }
+export interface SkipFlashHandle { show(side: Side, total: number): void }
 
-/** Laat aan de kant waar je tikt even zien hoeveel je spoelt. */
+/** Drie pijltjes die na elkaar oplichten, in de richting waarin je spoelt. */
+function Arrows({ back, run }: { back: boolean; run: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduceMotion()) { v.setValue(1); return; }
+    v.setValue(0);
+    Animated.timing(v, { toValue: 1, duration: 480, easing: Easing.linear, useNativeDriver: true }).start();
+  }, [run, v]);
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      {[0, 1, 2].map((i) => {
+        const at = (back ? 2 - i : i) * 0.22;
+        return (
+          <Animated.View key={i} style={{ marginLeft: i ? -13 : 0, opacity: v.interpolate({ inputRange: [at, at + 0.22, at + 0.5, 1.01], outputRange: [0.25, 1, 0.75, 0.75], extrapolate: 'clamp' }) }}>
+            <Ionicons name={back ? 'chevron-back' : 'chevron-forward'} size={23} color="#fff" />
+          </Animated.View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Glazen pil aan de kant waar je tikt, met hoeveel je spoelt. Hij groeit en krimpt: glas kan er niet tegen om te vervagen. */
 export function SkipFlash({ ref }: { ref: Ref<SkipFlashHandle> }) {
   const { width } = useWindowDimensions();
-  const [flash, setFlash] = useState<{ side: Side; step: number; total: number }>();
-  const shown = useRef(new Animated.Value(0)).current;
+  const [flash, setFlash] = useState<{ side: Side; total: number; run: number }>();
+  const size = useRef(new Animated.Value(0.6)).current;
   const nudge = useRef(new Animated.Value(0)).current;
+  const hiding = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const visible = useRef<Side>(undefined);
+  useEffect(() => () => clearTimeout(hiding.current), []);
   useImperativeHandle(ref, () => ({
-    show: (side, step, total) => {
-      setFlash({ side, step, total });
-      shown.stopAnimation();
-      Animated.sequence([
-        Animated.timing(shown, { toValue: 1, duration: 110, useNativeDriver: true }),
-        Animated.delay(CHAIN - 150),
-        Animated.timing(shown, { toValue: 0, duration: 240, useNativeDriver: true }),
-      ]).start();
-      if (reduceMotion()) return;
-      nudge.setValue(0);
-      Animated.sequence([
-        Animated.timing(nudge, { toValue: side, duration: 120, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-        Animated.spring(nudge, { toValue: 0, damping: 14, stiffness: 180, mass: 0.7, useNativeDriver: true }),
-      ]).start();
+    show: (side, total) => {
+      clearTimeout(hiding.current);
+      setFlash((f) => ({ side, total, run: (f?.run ?? 0) + 1 }));
+      size.stopAnimation();
+      const calm = reduceMotion();
+      if (visible.current !== side) size.setValue(calm ? 1 : 0.6);
+      visible.current = side;
+      if (!calm) {
+        Animated.spring(size, { toValue: 1, useNativeDriver: true, speed: 26, bounciness: 9 }).start();
+        nudge.setValue(0);
+        Animated.sequence([
+          Animated.timing(nudge, { toValue: side, duration: 120, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+          Animated.spring(nudge, { toValue: 0, damping: 14, stiffness: 180, mass: 0.7, useNativeDriver: true }),
+        ]).start();
+      }
+      hiding.current = setTimeout(() => {
+        const gone = () => { visible.current = undefined; setFlash(undefined); };
+        if (calm) gone();
+        else Animated.timing(size, { toValue: 0.01, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(({ finished }) => { if (finished) gone(); });
+      }, CHAIN);
     },
-  }), [shown, nudge]);
+  }), [size, nudge]);
+  if (!flash) return null;
+  const back = flash.side === -1;
   return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, width: width * ZONE, alignItems: 'center', justifyContent: 'center', opacity: shown }, flash?.side === 1 ? { right: 0 } : { left: 0 }]}>
-      {flash ? (
-        <Animated.View style={{ alignItems: 'center', transform: [{ translateX: nudge.interpolate({ inputRange: [-1, 1], outputRange: [-14, 14] }) }] }}>
-          <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' }}><SkipIcon step={flash.step} back={flash.side === -1} size={48} /></View>
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700', marginTop: 8, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 6 }}>{flash.total} seconden</Text>
-        </Animated.View>
-      ) : null}
-    </Animated.View>
+    <View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, width: width * ZONE, alignItems: 'center', justifyContent: 'center' }, back ? { left: 0 } : { right: 0 }]}>
+      <Animated.View style={{ transform: [{ translateX: nudge.interpolate({ inputRange: [-1, 1], outputRange: [-12, 12] }) }, { scale: size }] }}>
+        <Glass style={{ height: 54, paddingHorizontal: 20, flexDirection: back ? 'row' : 'row-reverse', alignItems: 'center', gap: 12 }}>
+          <Arrows back={back} run={flash.run} />
+          <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{`${flash.total} s`}</Text>
+        </Glass>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -73,7 +107,7 @@ export function TapLayer({ label, back, forward, flash, onTap, onSkip }: {
     if (going || first?.side === side) {
       const total = (going?.total ?? 0) + step;
       chain.current = { side, total, at: Date.now() };
-      flash.current?.show(side, step, total);
+      flash.current?.show(side, total);
       onSkip(side * step);
       return;
     }

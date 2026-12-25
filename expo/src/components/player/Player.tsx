@@ -26,7 +26,8 @@ import { SubtitleText } from '@/components/SubtitleText';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { AppleSurface } from './AppleSurface';
 import { useFreeRotation } from '@/lib/orientation';
-import { useScrobble } from '@/lib/scrobble';
+import { withoutVersion } from '@/lib/jellyfin';
+import { useScrobble, useServerReport } from '@/lib/scrobble';
 import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
@@ -216,6 +217,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     reviving.current = undefined;
     wantsPlay.current = true;
     chosenTracks.current = { audio: false, subtitles: false };
+    wantedSubtitle.current = { tries: 0 };
     setStatus('loading'); setErrorText(undefined); setStarted(false); setPlaying(true); setCue(''); setTracks(NO_TRACKS);
     stalls.current = [];
     lag.current = undefined;
@@ -282,7 +284,18 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const groups = useLiveGroups(library.snapshot, live ? library.playlists : []);
   const channel = useMemo(() => (live ? library.snapshot.channels.find((c) => c.id === request.itemID) : undefined), [live, library.snapshot, request.itemID]);
   const folder = useMemo(() => (channel ? groups.flatMap((g) => g.folders).find((f) => f.channels.some((c) => c.id === channel.id)) : undefined), [groups, channel]);
-  const programmes = channel?.epgID ? library.epg[channel.epgID] : undefined;
+  const kept = channel?.epgID ? library.epg[channel.epgID] : undefined;
+  // Staat er in de tv-gids van de app niets (meer) voor nu, dan bij de aanbieder zelf kijken
+  const [asked, setAsked] = useState<{ channel: string; list: Programme[] }>();
+  const missing = !!channel && !nowAndNext(kept, now).now;
+  useEffect(() => {
+    if (!channel || !missing) return;
+    let alive = true;
+    const t = setTimeout(() => { library.channelGuide(channel).then((list) => { if (alive) setAsked({ channel: channel.id, list }); }).catch(() => {}); }, 1200);
+    return () => { alive = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channel?.id, missing]);
+  const programmes = missing && asked?.channel === channel?.id && asked?.list.length ? asked.list : kept;
   const guide = nowAndNext(programmes, now);
   // Terugkijken: de tv-gids van die dag erbij zoeken, voor het programma van toen en wat erna kwam
   const aired = request.aired;
@@ -337,7 +350,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   // MARK: Afleveringen
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   useEffect(() => {
-    const series = request.seriesID ? library.snapshot.series.find((s) => s.id === request.seriesID) : undefined;
+    const series = request.seriesID ? library.seriesByID(request.seriesID) : undefined;
     if (!series) return;
     let alive = true;
     library.episodes(series).then((list) => { if (alive) setEpisodes(list); }).catch(() => {});
@@ -364,13 +377,19 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   /** Dezelfde aflevering in alle versies van de serie */
   const versions = async (e: Episode) => (await Promise.all(library.seriesVariants(request.seriesID ?? '').map(async (v) => ({ v, eps: await library.episodes(v).catch(() => [] as Episode[]) }))))
     .flatMap(({ v, eps }) => { const x = eps.find((y) => y.season === e.season && y.number === e.number); return x?.streamURL ? [{ v, e: x, url: x.streamURL }] : []; });
+  /** Van een Jellyfin-server alle versies, zodat ook daar de beste wordt gekozen */
+  const allVersions = async (e: Episode) => (await Promise.all((await versions(e)).map(async (x) => {
+    if (!library.onServer(x.v.playlistID)) return [x];
+    const list = await library.versions(x.v.playlistID, x.e.id.replace(/^ep-/, '')).catch(() => []);
+    return list.length ? list.map((y) => ({ v: { ...x.v, name: y.name }, e: { ...x.e, tech: y.tech }, url: y.url })) : [x];
+  }))).flat();
   const picking = useRef<string>(undefined);
   /** Aflevering meteen afspelen, in de versie die bovenaan staat volgens Instellingen → Speler → Bronnen sorteren */
   const pickEpisode = async (e: Episode) => {
     setPanel(undefined);
     if (!e.streamURL || e.id === episode?.id) return;
     picking.current = e.id;
-    const list = await versions(e).catch(() => []);
+    const list = await allVersions(e).catch(() => []);
     // Ondertussen iets anders gekozen
     if (picking.current !== e.id) return;
     const [best] = sortSources(list.map(({ v, e: x, url }) => ({ id: v.id, url, playlistName: '', rawName: v.name, tech: x.tech, play: () => {} })), getSourcePrefs().sort);
@@ -384,7 +403,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const segments = useMemo(() => merge(request.seriesID ? chapterSegments(chapters, time.duration) : [], online), [chapters, online, time.duration, request.seriesID]);
   const skipped = useRef<Segment>(undefined);
   /** TMDB-nummer van deze film of serie, voor introtijden en online ondertitels */
-  const findOwn = () => (request.seriesID ? library.snapshot.series.find((s) => s.id === request.seriesID) : library.snapshot.movies.find((m) => m.id === request.itemID));
+  const findOwn = () => (request.seriesID ? library.seriesByID(request.seriesID) : library.movieByID(request.itemID));
   const findTMDB = async (): Promise<number | undefined> => {
     const own = findOwn();
     if (own?.tmdbID) return own.tmdbID;
@@ -461,6 +480,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const logo = title ? request.logoURL ?? (foundLogo?.title === title ? foundLogo.url : undefined) : undefined;
 
   // MARK: Trakt en Simkl: doorgeven wat je kijkt, terwijl je kijkt
+  useServerReport({ url: request.url, active: vod && known, playing, position: time.position });
   useScrobble({
     item: `${request.itemID}|${episode?.id ?? ''}`, active: vod && known && (!request.seriesID || !!episode), playing,
     percent: time.duration > 0 ? (time.position / time.duration) * 100 : 0, finished: (percent) => percent > 93,
@@ -469,6 +489,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
 
   // MARK: Taal van geluid en ondertiteling (Instellingen → Speler)
   const chosenTracks = useRef({ audio: false, subtitles: false });
+  /** De ondertitel die aan hoort te staan. Een groot bestand is soms nog aan het openen en vergeet de keuze: dan nog eens vragen */
+  const wantedSubtitle = useRef<{ id?: string; tries: number }>({ tries: 0 });
+  const selectSubtitle = (id?: string) => { wantedSubtitle.current = { id, tries: 0 }; surface.current?.selectSubtitle(id); };
   const onTracks = (t: TrackState) => {
     const next = { ...t };
     // AetherEngine meldt de sporen soms voordat hij weet welk er speelt; te vroeg kiezen laat hem de zender opnieuw laden
@@ -482,8 +505,14 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       const wanted = choices.subtitles === 'always' || choices.subtitles === (live ? 'live' : 'vod');
       const pick = (wanted ? findTrack(t.subtitles, choices.subtitleLang) : undefined)
         ?? (choices.forced ? findTrack(t.subtitles, choices.subtitleLang || 'nl', true) : undefined);
-      if (pick && pick.id !== t.subtitleID) { surface.current?.selectSubtitle(pick.id); next.subtitleID = pick.id; }
-      else if (!pick && !wanted && t.subtitleID) { surface.current?.selectSubtitle(undefined); next.subtitleID = undefined; }
+      if (pick && pick.id !== t.subtitleID) { selectSubtitle(pick.id); next.subtitleID = pick.id; }
+      else if (!pick && !wanted && t.subtitleID) { selectSubtitle(undefined); next.subtitleID = undefined; }
+    } else {
+      const want = wantedSubtitle.current;
+      if (want.id && want.id !== t.subtitleID && t.subtitles.some((x) => x.id === want.id)) {
+        if (want.tries < 3) { want.tries += 1; surface.current?.selectSubtitle(want.id); }
+        next.subtitleID = want.id;
+      }
     }
     setTracks(next);
   };
@@ -546,6 +575,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       if (engineIndex + 1 < engines.length) { restart(engineIndex + 1); return; }
       // Vaak is de vorige zender op de server nog niet afgesloten: één keer opnieuw
       if (!known && !revivals.current.length && (engine !== 'apple' || appleCanOpen(request.url)) && revive()) return;
+      // De gekozen versie bestaat op de server niet meer: dan de eerste die er wel is
+      const other = withoutVersion(request.url);
+      if (other) { switchTo({ ...request, url: other, startAt: time.position || request.startAt }); return; }
       setErrorText(engine === 'apple' && !appleCanOpen(request.url)
         ? `Dit is een .${fileType(request.url)}-bestand. Dat speelt pas in de eigen Watchtivo-app, niet in Expo Go.`
         : message ?? 'Deze stream kan niet worden afgespeeld.');
@@ -585,7 +617,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     if (live) {
       const difference = Date.now() / 1000 - position;
       lag.current = shift ? shift.from / 1000 : Math.min(lag.current ?? difference, difference);
-      const late = Math.max(0, Math.round(difference - lag.current));
+      let late = Math.max(0, Math.round(difference - lag.current));
+      // Verder achter dan de zender openstaat kan niet: dan begon de speler opnieuw te tellen
+      if (!shift && openedAt.current && late > (Date.now() - openedAt.current) / 1000 + 30) { lag.current = difference; late = 0; }
       const from = resumed.current;
       if (from && !shift) {
         const since = (Date.now() - from.at) / 1000;
@@ -709,8 +743,8 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   ];
   const menuItems: MenuItem[] = menu?.kind === 'cast' ? castItems : menu?.kind === 'subtitles'
     ? [
-        { key: 'off', label: 'Uit', checked: !tracks.subtitleID, onPress: () => { surface.current?.selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
-        ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { surface.current?.selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
+        { key: 'off', label: 'Uit', checked: !tracks.subtitleID, onPress: () => { selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
+        ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
       ]
     : menu?.kind === 'audio'
       ? tracks.audio.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.audioID === t.id, onPress: () => { surface.current?.selectAudio(t.id); setTracks((x) => ({ ...x, audioID: t.id })); } }))

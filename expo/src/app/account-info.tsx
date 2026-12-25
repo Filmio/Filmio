@@ -27,7 +27,7 @@ export default function AccountInfoScreen() {
 
   if (!playlist) return <SettingsScreen title="Accountgegevens" showBack><Text style={{ color: Theme.secondaryText, textAlign: 'center' }}>Account niet gevonden.</Text></SettingsScreen>;
 
-  const loading = info === undefined && playlist.kind === 'xtream';
+  const loading = info === undefined && playlist.kind !== 'm3u';
   const rows: [string, string][] = playlist.kind === 'xtream'
     ? [
       ['Status', info === null ? 'Niet bereikbaar' : statusNL(info?.status)],
@@ -37,15 +37,17 @@ export default function AccountInfoScreen() {
       ['Maximum verbindingen', num(info?.maxConnections)],
       ['Uitvoerformaten', info?.formats?.length ? info.formats.join(', ') : '—'],
     ]
+    : playlist.kind === 'jellyfin' ? [['Status', info === null ? 'Niet bereikbaar' : statusNL(info?.status)], ['Server', info?.server ?? '—'], ['Versie', info?.version ?? '—'], ['Gebruiker', playlist.username], ['Bijgewerkt', snap ? new Date(snap.loadedAt).toLocaleString('nl-NL') : '—']]
     : [['Type', 'M3U-playlist'], ['Bijgewerkt', snap ? new Date(snap.loadedAt).toLocaleString('nl-NL') : '—']];
-  rows.push(['Zenders', num(snap?.channels.length)], ['Films', num(snap?.movies.length)], ['Series', num(snap?.series.length)]);
+  if (playlist.kind !== 'jellyfin') rows.push(['Zenders', num(snap?.channels.length)]);
+  rows.push(['Films', num(snap?.movies.length)], ['Series', num(snap?.series.length)]);
 
   return (
     <SettingsScreen title="Accountgegevens" showBack>
       <SettingsCard title={playlist.name}>
         {rows.map(([label, value], i) => (
           <SettingsRow key={label} label={label} chevron={false} last={i === rows.length - 1}
-            right={loading && i < 6 ? <Loader /> : <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 18, maxWidth: 210, textAlign: 'right' }}>{value}</Text>} />
+            right={loading && i < (playlist.kind === 'jellyfin' ? 3 : 6) ? <Loader /> : <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 18, maxWidth: 210, textAlign: 'right' }}>{value}</Text>} />
         ))}
       </SettingsCard>
     </SettingsScreen>

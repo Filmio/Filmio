@@ -7,7 +7,7 @@ import type { Aspect, PlayerPrefs } from '@/lib/playerSession';
 export type EngineID = 'apple' | 'ksplayer' | 'aether';
 export const ENGINE_NAMES: Record<EngineID, string> = { apple: 'Apple', aether: 'AetherEngine', ksplayer: 'KSPlayer' };
 
-export interface PlayerTrack { id: string; label: string; /** Taalcode, als de speler die kent */ language?: string }
+export interface PlayerTrack { id: string; label: string; /** Taalcode, als de speler die kent */ language?: string; /** Ondertitel die als plaatje in het bestand staat: '1' of leeg */ picture?: string }
 
 export interface TrackState {
   audio: PlayerTrack[];

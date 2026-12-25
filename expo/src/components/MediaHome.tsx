@@ -13,36 +13,43 @@ import { play, requestFromProgress } from '@/lib/player';
 import { getSourcePrefs } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
 import {
-  type HeroEntry, type Movie, type PosterItem, progressFraction, remainingMinutes, type Series, type TMDBItem, type WatchProgress,
+  type DetailSubject, type HeroEntry, type Movie, type PosterItem, progressFraction, remainingMinutes, type Series, type TMDBItem, type WatchProgress,
 } from '@/lib/types';
 import {
-  getAmbientURL, metaLine, posterFromMovie, posterFromSeries, setAmbientURL, subscribeAmbient, tmdbBackdrop, tmdbYear, uniqueBy,
+  getAmbientURL, metaLine, posterFromMovie, posterFromSeries, setAmbientURL, stash, subscribeAmbient, tmdbBackdrop, tmdbYear, uniqueBy,
 } from '@/lib/utils';
 import { useLibrary, useSettings, useUserData } from '@/state/AppState';
-import { GENRE_ROWS, PROVIDER_ROWS, resolveGenreRow, resolveProviderRow, runLimited } from '@/lib/discover';
-import { FIXED_ROWS, type FixedRowID, inOrder, usePageLayout } from '@/lib/layout';
+import { GENRE_ROWS, resolveCollections, resolveGenreRow, resolveShort, resolveTopRated, runLimited } from '@/lib/discover';
+import { FIXED_ROWS, type FixedRowID, inOrder, rowOn, usePageLayout } from '@/lib/layout';
 import { usePrefs } from '@/lib/prefs';
 import { learnGenres } from '@/lib/genres';
-import { cachedHome, type Opening, saveHome, type TopRow } from '@/lib/homeCache';
+import { cachedHome, type Extras, type Opening, saveHome, type TopRow } from '@/lib/homeCache';
+import { useDownloads } from '@/lib/downloads';
+import { loadBecause, loadNewEpisodes } from '@/lib/homeExtras';
+import { type ServicePage, useServices } from '@/lib/services';
 import { posterNow } from '@/lib/posters';
 import { sortTitles } from '@/lib/sortTitles';
 import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt';
 import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
+import { downloadLine, DownloadsRow, episodeLine, NewEpisodesRow, SurpriseCard, WideFace } from './HomeExtras';
 import { panelWidth } from './FolderPanel';
 import { useHoldMenu } from './HoldMenu';
 import { PosterMenu } from './PosterMenu';
-import { useTabActive, useTabsOnTop } from '@/lib/activeTab';
+import { useTabActive, useTabAgain, useTabsOnTop } from '@/lib/activeTab';
 import { Bouncy } from './motion';
 import { Rise, TabEnter } from './TabEnter';
 import { Theme } from './theme';
-import { Card, Glass, openDetail, openList, PageDots, PosterFace, PosterRow, ProgressBar, RatingChips, SectionHeader, TitleLogo } from './ui';
+import { Card, Glass, openDetail, openList, LeadHeader, PageDots, PosterFace, PosterRow, RatingChips, SectionHeader, TitleLogo } from './ui';
 import { profileArriving } from './ProfileIntro';
+import { ServiceFace, ServiceRow } from './ServiceRow';
+import { useUntitledServices } from '@/lib/serviceArt';
 import { TopActionsBar } from './TopActionsBar';
 
 // De typings van masked-view passen niet bij React 19; runtime werkt het gewoon.
 const MaskedView = MaskedViewBase as unknown as ComponentType<{ style?: StyleProp<ViewStyle>; maskElement: ReactElement; children?: ReactNode }>;
 
 export type HomeKind = 'all' | 'movie' | 'series';
+const outsideSubject = (s: DetailSubject) => !!(s.movie ?? s.series)?.outside;
 const TAB_OF = { all: 'index', movie: 'films', series: 'series' } as const;
 /** Van deze pagina loopt de slide door op de achtergrond van Live en Instellingen */
 let leader: HomeKind = 'movie';
@@ -76,15 +83,23 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     const page = cachedHome(kind);
     if (!page) return undefined;
     const ids = new Set([...library.snapshot.movies, ...library.snapshot.series].map((x) => x.id));
-    const own = <T extends { id: string }>(list: T[]) => list.filter((x) => ids.has(x.id));
-    return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length) };
+    const own = <T extends { id: string }>(list: T[]) => list.filter((x) => ids.has(x.id) || (library.showOutside && 'subject' in x && outsideSubject(x.subject as DetailSubject)));
+    return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.filter((r) => r.id.startsWith('genre-')).map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length), extras: {
+      ...page.extras, topRated: own(page.extras?.topRated ?? []), short: own(page.extras?.short ?? []), newEpisodes: own(page.extras?.newEpisodes ?? []),
+      because: page.extras?.because && { ...page.extras.because, items: own(page.extras.because.items) }, collections: page.extras?.collections?.map((c) => ({ ...c, items: own(c.items) })),
+    } as Extras };
   });
   const [hero, setHero] = useState<HeroEntry[]>(saved?.hero ?? []);
+  const heroRef = useRef(hero);
+  heroRef.current = hero;
   const [heroIndex, setHeroIndex] = useState(0);
   const [trendingMovies, setTrendingMovies] = useState<PosterItem[]>(kind === 'movie' ? saved?.trending ?? [] : []);
   const [trendingSeries, setTrendingSeries] = useState<PosterItem[]>(kind === 'series' ? saved?.trending ?? [] : []);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const heroList = useRef<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const page = useRef<any>(null);
+  useTabAgain(TAB_OF[kind], () => page.current?.scrollTo({ y: 0, animated: true }));
   const scrollY = useRef(new Animated.Value(0)).current;
   const heroX = useRef(new Animated.Value(0)).current;
 
@@ -164,12 +179,14 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       // Staan er al slides, dan pas wisselen als de nieuwe helemaal compleet zijn (met logo en scores)
       setHero((prev) => (prev.length ? prev : picked.filter(complete).slice(0, 10)));
 
+      const known = new Map(heroRef.current.map((e) => [e.id, e.logoURL]));
       const enriched = await Promise.all(picked.map(async (entry) => {
         const tmdb = entry.subject.tmdb!;
         const [details, extra] = await Promise.all([TMDB.detailsOrUndefined(tmdb), TMDB.extraRatings(tmdb.id, tmdb.mediaType)]);
         return {
           ...entry,
-          logoURL: details?.logoURL,
+          // Kon het logo nu niet worden opgehaald, dan blijft dat van de vorige keer staan
+          logoURL: details?.logoURL ?? known.get(entry.id),
           meta: metaLine(entry.year, details, entry.kind),
           overview: entry.overview || details?.overview || '',
           ratings: TMDB.mergeRatings(entry.ratings, extra),
@@ -211,37 +228,38 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     if (i !== heroIndex) setHeroIndex(i);
   };
 
-  const known = useMemo(() => ({ movies: new Set(library.snapshot.movies.map((m) => m.id)), series: new Set(library.snapshot.series.map((x) => x.id)) }), [library.snapshot.movies, library.snapshot.series]);
   const continueWatching = useMemo(
     () => {
       // Alleen titels die nog in een actieve playlist staan (anders kun je ze niet afspelen)
-      const { movies: movieIDs, series: seriesIDs } = known;
       return userData.continueWatching.filter((p) => {
         if (kind !== 'all' && (kind === 'movie' ? p.kind !== 'movie' : p.kind !== 'series')) return false;
-        if (p.kind === 'movie') return movieIDs.has(p.id);
+        if (p.kind === 'movie') return !!library.movieByID(p.id);
         if (p.kind === 'live') return library.snapshot.channels.some((c) => c.id === p.id);
-        if (p.seriesID) return seriesIDs.has(p.seriesID);
+        if (p.seriesID) return !!library.seriesByID(p.seriesID);
         return library.snapshot.series.length > 0;
       });
     },
-    [userData.continueWatching, kind, known],
+    [userData.continueWatching, kind, library],
   );
 
   const favorites = useMemo(() => {
     // Volgorde uit Instellingen → Inhoud; standaard zoals in de playlist
     const at = [...userData.favorites];
-    const sorted = <T extends { id: string; title: string; year?: number }>(list: T[]) => {
+    const sorted = <T extends { id: string; title: string; year?: number }>(list: T[], find: (id: string) => T | undefined) => {
       const own = list.filter((x) => userData.favorites.has(x.id));
+      // Favorieten van buiten je playlists komen erachteraan
+      const listed = new Set(own.map((x) => x.id));
+      for (const id of at) if (!listed.has(id)) { const x = find(id); if (x && 'outside' in x && x.outside) own.push(x); }
       if (prefs.titleFavSort === 'az') own.sort((a, b) => a.title.localeCompare(b.title, 'nl', { numeric: true }));
       else if (prefs.titleFavSort === 'added') own.sort((a, b) => at.indexOf(b.id) - at.indexOf(a.id));
       else if (prefs.titleFavSort === 'year') own.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
       return own;
     };
     return {
-      movies: kind === 'series' ? [] : sorted(library.movies).map((m) => posterFromMovie(m)),
-      series: kind === 'movie' ? [] : sorted(library.series).map((x) => posterFromSeries(x)),
+      movies: kind === 'series' ? [] : sorted(library.movies, library.movieByID).map((m) => posterFromMovie(m)),
+      series: kind === 'movie' ? [] : sorted(library.series, library.seriesByID).map((x) => posterFromSeries(x)),
     };
-  }, [kind, library.snapshot.movies, userData.favorites, prefs.titleFavSort]);
+  }, [kind, library, userData.favorites, prefs.titleFavSort]);
   const allFavorites = useMemo(() => [...favorites.movies, ...favorites.series], [favorites]);
   const favoriteRow = useMemo(() => allFavorites.slice(0, 30), [allFavorites]);
   const recentMovies = useMemo(() => library.recentMovies.map((m) => posterFromMovie(m)), [library.recentMovies]);
@@ -268,7 +286,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   }), [hero, artVersion]);
   const layout = usePageLayout(kind);
   const ambient = useSyncExternalStore(subscribeAmbient, getAmbientURL);
-  const show = (id: string) => layout?.fixed[id] ?? true;
+  const show = (id: string) => rowOn(layout, id);
   /** De hele rij voor "alles bekijken"; op de pagina zelf staan de eerste dertig */
   const wholeRows = useRef(new Map<string, PosterItem[]>());
   // Van de nieuwste titels uitzoeken bij welk genre ze horen, rustig nadat de pagina staat
@@ -281,6 +299,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [library.homeReady, library.contentKey, kind]);
   const [genreRows, setGenreRows] = useState<{ id: string; title: string; items: PosterItem[] }[]>(saved?.rows ?? []);
+  const services = useServices(kind, library.homeReady && show('services'));
   useEffect(() => {
     let cancelled = false;
     const matcher = {
@@ -297,13 +316,9 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       return out;
     };
     const libraryKey = library.contentKey;
-    // Gekozen categorieën en streamingdiensten, in de volgorde van Bewerken
-    const rows = [
-      ...inOrder(GENRE_ROWS, (r) => r.title, layout.order?.genres).filter((r) => (kind === 'all' || (kind === 'movie' ? r.movieGenre : r.tvGenre)) && layout.genres[r.title])
-        .map((r) => ({ id: `genre-${r.title}`, title: r.title, load: () => both((k) => resolveGenreRow(k, r, matcher, libraryKey, prefs.titleSort, genreVersion)) })),
-      ...inOrder(PROVIDER_ROWS, (p) => p.id, layout.order?.providers).filter((p) => layout.providers[p.id])
-        .map((p) => ({ id: `provider-${p.id}`, title: p.title, load: () => both((k) => resolveProviderRow(k, p, matcher, libraryKey, prefs.titleSort)) })),
-    ];
+    // Gekozen categorieën, in de volgorde van Bewerken
+    const rows = inOrder(GENRE_ROWS, (r) => r.title, layout.order?.genres).filter((r) => (kind === 'all' || (kind === 'movie' ? r.movieGenre : r.tvGenre)) && layout.genres[r.title])
+        .map((r) => ({ id: `genre-${r.title}`, title: r.title, load: () => both((k) => resolveGenreRow(k, r, matcher, libraryKey, prefs.titleSort, genreVersion)) }));
     const found: Record<number, PosterItem[]> = {};
     // Rijen die nog laden, houden zolang hun vorige titels
     const merge = (prev: { id: string; items: PosterItem[] }[]) =>
@@ -321,6 +336,47 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, library.snapshot.movies, layout, prefs.titleSort, genreVersion]);
+
+  // Rijen die je zelf aanzet bij Bewerken → Algemeen; ze laden pas als de rest van de pagina staat
+  const [extras, setExtras] = useState<Extras>(saved?.extras ?? {});
+  const downloads = useDownloads();
+  const untitled = useUntitledServices();
+  const keep = useCallback((patch: Extras) => setExtras((prev) => {
+    const next = { ...prev, ...patch };
+    if (kind !== 'all' && library.snapshot.loadedAt) saveHome(kind, { extras: next });
+    return next;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [kind, library.snapshot.loadedAt]);
+  const wanted = ['topRated', 'short', 'collections'].filter(show).join();
+  useEffect(() => {
+    if (!library.homeReady || !wanted) return;
+    let cancelled = false;
+    const matcher = { matchMovie: library.matchMovie, matchSeries: library.matchSeries, movies: library.movies, series: library.series, categories: library.snapshot.categories };
+    const store = (patch: Extras) => { if (!cancelled && Object.values(patch).some((x) => x.length)) keep(patch); };
+    const timer = setTimeout(async () => {
+      if (wanted.includes('topRated')) {
+        const [m, t] = await Promise.all([wantMovies ? resolveTopRated('movie', matcher) : [], wantSeries ? resolveTopRated('series', matcher) : []]);
+        store({ topRated: [...m, ...t].sort((a, b) => (b.subject.tmdb?.voteAverage ?? 0) - (a.subject.tmdb?.voteAverage ?? 0)) });
+      }
+      if (wanted.includes('short') && !cancelled) store({ short: await resolveShort(matcher) });
+      if (wanted.includes('collections') && !cancelled) store({ collections: await resolveCollections(matcher, library.contentKey) });
+    }, 1200);
+    return () => { cancelled = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [library.homeReady, library.contentKey, wanted, keep]);
+  // Deze hangen af van wat je kijkt, dus opnieuw zodra dat verandert
+  const lastWatched = continueWatching[0]?.id;
+  const personal = ['because', 'newEpisodes'].filter(show).join();
+  useEffect(() => {
+    if (!library.homeReady || !personal || !active) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (personal.includes('because')) { const because = await loadBecause(kind, library, userData).catch(() => undefined); if (because && !cancelled) keep({ because }); }
+      if (personal.includes('newEpisodes') && !cancelled) { const newEpisodes = await loadNewEpisodes(library, userData).catch(() => undefined); if (newEpisodes && !cancelled) keep({ newEpisodes }); }
+    }, 1500);
+    return () => { cancelled = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [library.homeReady, library.contentKey, personal, lastWatched, active, userData.favorites.size, userData.watched.size, keep]);
 
   const backdrop = heroArt[heroIndex]?.imageURL ?? heroArt[0]?.imageURL;
   // De slide van de pagina waar je het laatst was, bepaalt de achtergrond van Live, Instellingen en andere schermen
@@ -341,8 +397,8 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       openList('Favorieten', allFavorites, true, true);
     } else {
       const items = continueWatching.flatMap((p) => {
-        if (kind === 'movie') { const m = library.snapshot.movies.find((x) => x.id === p.id); return m ? [posterFromMovie(m)] : []; }
-        const x = library.snapshot.series.find((s) => s.id === p.seriesID);
+        if (kind === 'movie') { const m = library.movieByID(p.id); return m ? [posterFromMovie(m)] : []; }
+        const x = library.seriesByID(p.seriesID ?? '');
         return x ? [posterFromSeries(x)] : [];
       });
       openList('Verder Kijken', items, false, true);
@@ -350,14 +406,17 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   };
   const openFixed = useCallback((id: FixedFolder) => openFixedRef.current(id), []);
 
+  const topRatedRow = useMemo(() => (extras.topRated ?? []).slice(0, 30), [extras.topRated]);
+  const shortRow = useMemo(() => (extras.short ?? []).slice(0, 30), [extras.short]);
+
   // Alle rijen onder de slide, in de volgorde van Bewerken; ze komen na elkaar binnen
   const sections: { key: string; node: ReactNode }[] = [];
   /** Dezelfde rijen in het kort, voor als je straks een profiel kiest */
-  const inShort: (() => TopRow)[] = [];
-  const row = (key: string, title: string, items: PosterItem[], all: () => PosterItem[], listTitle = title, hideHeart = false) => {
+  const inShort: (() => TopRow | undefined)[] = [];
+  const row = (key: string, title: string, items: PosterItem[], all: () => PosterItem[], listTitle = title, hideHeart = false, lead?: string) => {
     if (!items.length) return;
-    inShort.push(() => ({ title, items: items.slice(0, 5).map((p) => ({ id: p.id, image: posterNow(p), rank: p.rank, name: settings.showPosterTitles ? p.title : undefined })) }));
-    sections.push({ key, node: <PosterRow still title={title} items={items} hideHeart={hideHeart} onSeeAll={() => openList(listTitle, all(), hideHeart)} /> });
+    inShort.push(() => ({ title, lead, items: items.slice(0, 5).map((p) => ({ id: p.id, image: posterNow(p), rank: p.rank, name: settings.showPosterTitles ? p.title : undefined })) }));
+    sections.push({ key, node: <PosterRow still title={title} lead={lead} items={items} hideHeart={hideHeart} onSeeAll={() => openList(listTitle, all(), hideHeart)} /> });
   };
   const fixedRows: Record<FixedRowID, () => void> = {
     continue: () => {
@@ -372,10 +431,41 @@ function MediaPage({ kind }: { kind: HomeKind }) {
         </View>
       ) });
     },
+    services: () => {
+      const list = inOrder(services.list, (s) => s.id, layout?.order?.providers).filter((s) => layout?.providers[s.id] !== false);
+      if (!list.length) return;
+      inShort.push(() => ({ title: 'Streamingdiensten', services: true, items: list.slice(0, 3).map((s) => ({ id: s.id, image: s.images[0], name: untitled.has(s.id) ? undefined : s.title })) }));
+      sections.push({ key: 'services', node: <ServiceRow heading="Streamingdiensten" services={list} live={active && onTop} onOpen={(s) => { services.titles(s.id).then((items) => router.push({ pathname: '/service', params: { key: stash({ id: s.id, title: s.title, kind, items } satisfies ServicePage) } })).catch(() => {}); }} /> });
+    },
     trending: () => row('trending', 'Trending', trendingAll, () => trendingAll),
     recentMovies: () => { if (wantMovies) row('recentMovies', 'Recent toegevoegd · Films', recentMovies, () => recentMovies, 'Recent toegevoegd'); },
     recentSeries: () => { if (wantSeries) row('recentSeries', 'Recent toegevoegd · Series', recentSeries, () => recentSeries, 'Recent toegevoegd'); },
     favorites: () => row('favorites', 'Favorieten', favoriteRow, () => allFavorites, 'Favorieten', true),
+    newEpisodes: () => {
+      const list = wantSeries ? extras.newEpisodes ?? [] : [];
+      if (!list.length) return;
+      inShort.push(() => ({ title: 'Nieuwe afleveringen', wide: true, items: list.slice(0, 3).map((e) => ({ id: e.id, image: e.imageURL, logo: e.logoURL, name: e.title, line: episodeLine(e) })) }));
+      sections.push({ key: 'newEpisodes', node: <NewEpisodesRow list={list} /> });
+    },
+    because: () => { const b = extras.because; if (b) row('because', b.title, b.items, () => b.items, `Omdat je ${b.title} keek`, false, b.poster); },
+    surprise: () => {
+      inShort.push(() => undefined);
+      sections.push({ key: 'surprise', node: <SurpriseCard kind={kind} posters={trendingAll.slice(3, 6).map((p) => posterNow(p)).filter((x): x is string => !!x)} /> });
+    },
+    topRated: () => row('topRated', 'Hoogst gewaardeerd', topRatedRow, () => extras.topRated ?? []),
+    short: () => { if (wantMovies) row('short', 'Korte films', shortRow, () => extras.short ?? []); },
+    collections: () => {
+      const list = wantMovies ? (extras.collections ?? []).filter((c) => c.items.length > 1) : [];
+      if (!list.length) return;
+      inShort.push(() => ({ title: 'Filmreeksen', services: true, items: list.slice(0, 3).map((c) => ({ id: c.id, image: c.images[0], name: c.title })) }));
+      sections.push({ key: 'collections', node: <ServiceRow heading="Filmreeksen" services={list} live={active && onTop} onOpen={(c) => openList(c.title, list.find((x) => x.id === c.id)!.items)} /> });
+    },
+    downloads: () => {
+      const list = downloads.filter((d) => d.state === 'done' && !d.request.archive && (kind === 'all' || d.request.kind === kind)).slice(0, 20);
+      if (!list.length) return;
+      inShort.push(() => ({ title: 'Downloads', wide: true, items: list.slice(0, 3).map((d) => ({ id: d.id, image: d.request.imageURL, logo: d.request.logoURL, name: d.request.title, line: downloadLine(d) })) }));
+      sections.push({ key: 'downloads', node: <DownloadsRow list={list} /> });
+    },
   };
   for (const r of inOrder(FIXED_ROWS, (x) => x.id, layout?.order?.fixed)) if (show(r.id)) fixedRows[r.id]();
   for (const r of genreRows) row(r.id, r.title, r.items, () => wholeRows.current.get(r.id) ?? r.items);
@@ -384,9 +474,14 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   shortRef.current = inShort;
   useEffect(() => {
     if (kind === 'all' || !library.homeReady) return;
-    const timer = setTimeout(() => saveHome(kind, { top: shortRef.current.slice(0, 2).map((make) => make()) }), 1500);
+    const timer = setTimeout(() => {
+      const top = shortRef.current.slice(0, 2).map((make) => make());
+      // Een rij die je alvast niet kunt tonen: dan stopt het voorproefje daar
+      const end = top.indexOf(undefined);
+      saveHome(kind, { top: (end < 0 ? top : top.slice(0, end)) as TopRow[] });
+    }, 1500);
     return () => clearTimeout(timer);
-  }, [kind, library.homeReady, trendingAll, continueWatching, recentMovies, recentSeries, favoriteRow, genreRows, layout, settings.showPosterTitles]);
+  }, [kind, library.homeReady, trendingAll, continueWatching, recentMovies, recentSeries, favoriteRow, genreRows, services.list, extras, layout, settings.showPosterTitles]);
 
   return (
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
@@ -394,6 +489,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       <BlurredBackdrop url={active ? backdrop ?? ambient : ambient ?? backdrop} heroHeight={heroHeight} instant={arriving && !heroIndex} />
       <Animated.View style={{ flex: 1, transform: [{ translateX: drawerShift }] }}>
       <Animated.ScrollView
+        ref={page}
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false}
@@ -512,9 +608,9 @@ export function OpeningPage({ page: { hero, slides, rows }, onReady }: { page: O
         </View>
         {rows.map((r) => (
           <View key={r.title} style={{ gap: 12 }}>
-            <SectionHeader title={r.title} arrow={!r.wide} />
+            {r.lead ? <LeadHeader title={r.title} poster={r.lead} /> : <SectionHeader title={r.title} arrow={!r.wide && !r.services} />}
             <View style={{ flexDirection: 'row', paddingHorizontal: Theme.pad, gap: r.wide ? 14 : 12 }}>
-              {r.items.map((x) => (r.wide ? <ContinueFace key={x.id} image={x.image} logo={x.logo} title={x.name ?? ''} line={x.line ?? ''} done={x.done ?? 0} /> : <PosterFace key={x.id} image={x.image} rank={x.rank} title={x.name} />))}
+              {r.items.map((x) => (r.services ? <ServiceFace key={x.id} title={x.name ?? ''} image={x.image} /> : r.wide ? <WideFace key={x.id} image={x.image} logo={x.logo} title={x.name ?? ''} line={x.line ?? ''} done={x.done} /> : <PosterFace key={x.id} image={x.image} rank={x.rank} title={x.name} />))}
             </View>
           </View>
         ))}
@@ -586,36 +682,31 @@ function HeroInfo({ entry, width, height }: { entry: HeroEntry; width: number; h
 }
 
 const continueLine = (p: WatchProgress) => { const left = remainingMinutes(p); return [p.subtitle, left > 0 ? `nog ${left} min` : undefined].filter(Boolean).join(' · '); };
-/** Uiterlijk van een kaart bij Verder kijken */
-function ContinueFace({ image, logo, title, line, done }: { image?: string; logo?: string; title: string; line: string; done: number }) {
-  return (
-    <View style={{ width: 274, gap: 10 }}>
-      <View style={{ width: 274, height: 154, borderRadius: 16, overflow: 'hidden', backgroundColor: Theme.card, justifyContent: 'flex-end' }}>
-        {image ? <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.75)']} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
-        <View style={{ padding: 12, gap: 12 }}>
-          {logo ? <TitleLogo logoURL={logo} title={title} maxWidth={180} maxHeight={56} align="left" />
-            : <Text numberOfLines={1} style={{ color: '#fff', fontSize: 28, fontWeight: '900', letterSpacing: -0.5 }}>{title.toUpperCase()}</Text>}
-          <ProgressBar value={done} />
-        </View>
-      </View>
-      <View style={{ gap: 3 }}>
-        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17, fontWeight: '600' }}>{title}</Text>
-        <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 15 }}>{line}</Text>
-      </View>
-    </View>
-  );
-}
-
 function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
   const frame = useRef<any>(null);
   const menu = useHoldMenu(frame);
   const library = useLibrary();
   // Instellingen → Bronnen → "Verder kijken direct afspelen": anders eerst de infopagina
   const find = () => ({
-    movie: progress.kind === 'movie' ? library.snapshot.movies.find((m) => m.id === progress.id) : undefined,
-    series: progress.seriesID ? library.snapshot.series.find((x) => x.id === progress.seriesID) : undefined,
+    movie: progress.kind === 'movie' ? library.movieByID(progress.id) : undefined,
+    series: progress.seriesID ? library.seriesByID(progress.seriesID) : undefined,
   });
+  // Van een ander apparaat of je server: daar zit geen logo bij
+  const { fillArt } = useUserData();
+  const bare = progress.kind !== 'live' && (!progress.logoURL || !progress.imageURL);
+  useEffect(() => {
+    if (!bare) return;
+    let alive = true;
+    const { movie, series } = find();
+    const own = movie ?? series;
+    TMDB.resolve(own?.tmdbID, own?.title ?? progress.title, own?.year, progress.kind).then(async (item) => {
+      const logoURL = item && (await TMDB.detailsOrUndefined(item))?.logoURL;
+      const imageURL = tmdbBackdrop(item);
+      if (alive && ((logoURL && !progress.logoURL) || (imageURL && !progress.imageURL))) fillArt(progress.id, { logoURL, imageURL });
+    }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress.id, bare]);
   const open = () => {
     if (getSourcePrefs().continueDirect) { play(requestFromProgress(progress)); return; }
     const { movie, series } = find();
@@ -623,7 +714,7 @@ function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
     else if (series) openDetail({ subject: { series } });
     else play(requestFromProgress(progress));
   };
-  const card = <ContinueFace image={progress.imageURL} logo={progress.logoURL} title={progress.title} line={continueLine(progress)} done={progressFraction(progress)} />;
+  const card = <WideFace image={progress.imageURL} logo={progress.logoURL} title={progress.title} line={continueLine(progress)} done={progressFraction(progress)} />;
   // Pas opzoeken als het menu opengaat
   const subject = menu.anchor ? find() : undefined;
   return (

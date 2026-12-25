@@ -8,7 +8,7 @@ import { setAppOpen } from '@/components/ProfileIntro';
 import { useAmbientURL } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
 import { usePrefs, usePrefsProfile } from '@/lib/prefs';
-import { clearActiveTab, setActivePath } from '@/lib/activeTab';
+import { clearActiveTab, pressTab, setActivePath } from '@/lib/activeTab';
 import { ALL_TABS, firstTab, TAB_ITEMS, visibleTabs } from '@/lib/tabs';
 import { markWhoDone, useLibrary, useSettings, useWhoDone } from '@/state/AppState';
 
@@ -82,12 +82,12 @@ export default function TabsLayout() {
     >
       {/* Eerst de zichtbare onderdelen in de gekozen volgorde, dan de rest verborgen */}
       {[...tabs, ...ALL_TABS.filter((t) => !tabs.includes(t))].map((t) => (
-        <NativeTabs.Trigger key={t} name={t} hidden={!tabs.includes(t)} contentStyle={{ backgroundColor: Theme.background }} disableAutomaticContentInsets>
+        <NativeTabs.Trigger key={t} name={t} hidden={!tabs.includes(t)} contentStyle={{ backgroundColor: Theme.background }} disableAutomaticContentInsets disableScrollToTop listeners={{ tabPress: () => pressTab(t) }}>
           <NativeTabs.Trigger.Icon sf={TAB_ITEMS[t].sf as 'tv.fill'} md={TAB_ITEMS[t].md as 'home'} />
           <NativeTabs.Trigger.Label>{TAB_ITEMS[t].label}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       ))}
-      <NativeTabs.Trigger name="settings" contentStyle={{ backgroundColor: Theme.background }} disableAutomaticContentInsets>
+      <NativeTabs.Trigger name="settings" contentStyle={{ backgroundColor: Theme.background }} disableAutomaticContentInsets disableScrollToTop listeners={{ tabPress: () => pressTab('settings') }}>
         <NativeTabs.Trigger.Icon sf="gearshape.fill" md="settings" />
         <NativeTabs.Trigger.Label>Instellingen</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>

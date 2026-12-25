@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView } from 'react-native';
 import { Loader } from '@/components/Loader';
-import { usePlaylistForm } from '@/components/PlaylistForm';
+import { KIND_NAMES, usePlaylistForm } from '@/components/PlaylistForm';
 import { SettingsCard, SettingsField, SettingsRow, SettingsScreen } from '@/components/settingsUI';
 import { SetupStep } from '@/components/SetupStep';
 import { keepForSetup } from '@/lib/firstSetup';
@@ -23,12 +23,13 @@ export default function AddPlaylistScreen() {
   if (first) return (
     <SetupStep step={1} total={5} from={0} title="Voeg je playlist toe" button="Verbinden" disabled={!form.valid} busy={form.busy}
       onNext={() => form.connect(async (playlist, password) => {
-        await checkPlaylist(playlist.kind, playlist.server, playlist.username, password);
+        await checkPlaylist(playlist, password);
         keepForSetup(playlist, password);
         router.push({ pathname: '/new-profile', params: { setup: '1' } });
       })}>
       {form.kinds}
       <SettingsCard>{form.fields}</SettingsCard>
+      {form.options}
       {form.warning}
     </SetupStep>
   );
@@ -42,13 +43,15 @@ export default function AddPlaylistScreen() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <SettingsScreen ownKeyboard title={params.kind ? (form.kind === 'xtream' ? 'Xtream toevoegen' : 'M3U toevoegen') : 'Account toevoegen'} showBack>
+      <SettingsScreen ownKeyboard title={params.kind ? `${KIND_NAMES[form.kind]} toevoegen` : 'Account toevoegen'} showBack>
         {params.kind ? null : form.kinds}
 
-        <SettingsCard footer={form.kind === 'xtream' ? 'Je wachtwoord wordt veilig in de iOS-sleutelhanger bewaard.' : 'Plak de volledige link naar je .m3u- of .m3u8-bestand.'}>
+        <SettingsCard footer={form.kind !== 'm3u' ? 'Je wachtwoord wordt veilig in de iOS-sleutelhanger bewaard.' : 'Plak de volledige link naar je .m3u- of .m3u8-bestand.'}>
           <SettingsField placeholder="Naam (optioneel)" value={name} onChangeText={setName} autoCapitalize="words" />
           {form.fields}
         </SettingsCard>
+
+        {form.options}
 
         {form.warning}
 

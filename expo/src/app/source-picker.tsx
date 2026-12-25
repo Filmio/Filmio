@@ -100,7 +100,8 @@ export default function SourcePickerScreen() {
   });
 
   const episode = best.episode?.match(/S(\d+): E(\d+)/);
-  const under = episode ? `Seizoen ${episode[1]}, aflevering ${episode[2]}` : req.year ? String(req.year) : undefined;
+  // Achter het jaar of de aflevering: uit welke playlist de bovenste bron komt
+  const under = [episode ? `Seizoen ${episode[1]}, aflevering ${episode[2]}` : req.year, best.playlistName].filter(Boolean).join('  ·  ');
   // Een poster staat rechtop en mag dus hoger zijn dan het liggende beeld van een aflevering
   const tall = Math.round(Math.min(width, 560) * (req.wide ? 1.02 : 1.28));
   const large = picture && sharp(picture);
@@ -119,7 +120,7 @@ export default function SourcePickerScreen() {
           <View style={{ height: head, justifyContent: 'flex-end', alignItems: 'center' }}>
             {logo ? <Image source={logo} onError={() => setNoLogo(true)} accessibilityLabel={req.title} style={{ width: Math.min(300, width - 80), height: 96 }} contentFit="contain" contentPosition="bottom" transition={200} />
               : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: '#fff', fontSize: 30, fontWeight: '800', textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10 }}>{req.title}</Text>}
-            {under ? <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 15, marginTop: logo ? 8 : 4 }}>{under}</Text> : null}
+            {under ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.75)', fontSize: 15, marginTop: logo ? 8 : 4 }}>{under}</Text> : null}
           </View>
           {/* Vaste hoogte: de gegevens komen soms iets later binnen */}
           <View style={{ height: 44, marginVertical: 18, flexDirection: 'row' }}>
@@ -140,7 +141,7 @@ export default function SourcePickerScreen() {
             ))}
           </View>
           <View style={{ flexDirection: 'row', gap: 11 }}>
-            <Bouncy onPress={() => choose(best)} accessibilityRole="button" accessibilityLabel={['Afspelen', ...facts.map((f) => f.join(' '))].join(', ')} outerStyle={{ flex: 1 }}
+            <Bouncy onPress={() => choose(best)} accessibilityRole="button" accessibilityLabel={['Afspelen', `van ${best.playlistName}`, ...facts.map((f) => f.join(' '))].join(', ')} outerStyle={{ flex: 1 }}
               style={{ height: 54, borderRadius: 27, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 }}>
               <Ionicons name="play" size={20} color="#000" />
               <Text style={{ color: '#000', fontSize: 18, fontWeight: '700' }}>{req.resuming ? 'Hervatten' : 'Afspelen'}</Text>
@@ -212,12 +213,15 @@ function SourceRow({ option, turn, busy, onInfo, onPress }: { option: SourceOpti
   return (
     <View style={{ height: 62, flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)' }}>
       {/* Afspelen kan altijd, ook als de gegevens er nog niet zijn */}
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ busy }} accessibilityLabel={['Deze bron afspelen', t.resolution, busy ? 'gegevens worden opgehaald' : line].filter(Boolean).join(', ')} style={({ pressed }) => ({ flex: 1, height: 62, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ busy }} accessibilityLabel={['Deze bron afspelen', `van ${option.playlistName}`, t.resolution, busy ? 'gegevens worden opgehaald' : line].filter(Boolean).join(', ')} style={({ pressed }) => ({ flex: 1, height: 62, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}>
         <View style={{ width: 60 }}>
           {busy ? <Breathe turn={turn}><Blank width={46} height={18} /></Breathe>
             : shown(t.resolution ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{t.resolution}</Text> : <Ionicons name="film-outline" size={22} color="rgba(255,255,255,0.75)" />)}
         </View>
-        <View style={{ flex: 1 }}>{busy ? <Breathe turn={turn}><Blank width={[178, 150, 128][turn % 3]} height={16} /></Breathe> : shown(text)}</View>
+        <View style={{ flex: 1, gap: 3 }}>
+          {busy ? <Breathe turn={turn}><Blank width={[178, 150, 128][turn % 3]} height={16} /></Breathe> : line ? shown(text) : null}
+          <Text numberOfLines={1} style={{ color: '#fff', fontSize: 13.5, fontWeight: '600' }}>{option.playlistName}</Text>
+        </View>
       </Pressable>
       {busy ? (
         <Breathe turn={turn} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingRight: 2, pointerEvents: 'none' }}><Blank width={27} height={27} /><Blank width={31} height={31} /></Breathe>

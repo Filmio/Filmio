@@ -4,9 +4,12 @@ import { setPlayerProfile } from '@/lib/playerSession';
 import { setSourceProfile } from '@/lib/sources';
 import { channelCleaner, cleanCategories } from '@/lib/cleanNames';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import { type EPG, loadEPG, tidy } from '@/lib/epg';
+import { forgetJellyfin, jellyfin, type ServerTitle, type SourceVersion } from '@/lib/jellyfin';
+import { engineAvailable } from '@/components/player/engines';
 import { loadM3U, XtreamClient } from '@/lib/playlist';
-import { setMdblistMetadataKey } from '@/lib/tmdb';
+import { detailsOrUndefined, setMdblistMetadataKey } from '@/lib/tmdb';
 import { simklLink } from '@/lib/simkl';
 import { traktLink } from '@/lib/trakt';
 import { deleteLayouts, setLayoutProfile, startLayouts } from '@/lib/layout';
@@ -18,7 +21,7 @@ import {
   type Channel, emptySnapshot, type Episode, isFinished, type LibrarySnapshot, type MediaCategory, type MediaKind,
   type AccountInfo, customEPGSources, type StreamTech, type Movie, type PlaybackRequest, PLAYLIST_REFRESH, type Playlist, type PlaylistRefresh, type Programme, type Series, type TMDBItem, type WatchProgress,
 } from '@/lib/types';
-import { groupKey as rawGroupKey, normalize as rawNormalize, normalize } from '@/lib/utils';
+import { groupKey as rawGroupKey, normalize as rawNormalize, normalize, tmdbPoster } from '@/lib/utils';
 import { deletePrefs, loadPrefs, readStartPage, usePref } from '@/lib/prefs';
 import {
   deletePassword, deleteSnapshot, Keys, loadPassword, profileKey, readJSON, readSnapshot, readString, savePassword, writeJSON,
@@ -80,8 +83,25 @@ interface LibraryValue {
   /** Alleen de tv-gids opnieuw ophalen (met voortgangsmelding). */
   refreshEPG(): Promise<void>;
   categories(kind: MediaKind): MediaCategory[];
+  /** Hoort bij een titel uit je playlists. Staat "Alleen titels uit mijn playlist tonen" uit, dan ook titels die er niet in staan (outside) */
   matchMovie(t: TMDBItem): Movie | undefined;
   matchSeries(t: TMDBItem): Series | undefined;
+  /** Alleen wat echt in een playlist staat */
+  ownMovie(t: TMDBItem): Movie | undefined;
+  ownSeries(t: TMDBItem): Series | undefined;
+  /** Ook titels tonen die in geen enkele playlist staan? */
+  showOutside: boolean;
+  movieByID(id: string): Movie | undefined;
+  seriesByID(id: string): Series | undefined;
+  /** Een titel van buiten je playlists bewaren, zodat favorieten en kijkvoortgang hem kennen */
+  remember(title: { movie?: Movie; series?: Series }): void;
+  /** Hoort deze playlist bij een Jellyfin-server? */
+  onServer(playlistID?: string): boolean;
+  hasServer: boolean;
+  /** Dezelfde titel op je Jellyfin-servers opzoeken */
+  locate(t: TMDBItem): Promise<ServerTitle[]>;
+  /** Versies van een film of aflevering op een Jellyfin-server */
+  versions(playlistID: string | undefined, serverID: string): Promise<SourceVersion[]>;
   search(q: string): { movies: Movie[]; series: Series[]; channels: Channel[] };
   episodes(series: Series): Promise<Episode[]>;
 }
@@ -89,6 +109,7 @@ interface LibraryValue {
 const LibraryContext = createContext<LibraryValue | null>(null);
 
 async function fetchLibrary(playlist: Playlist, password: string, onProgress?: (f: number) => void): Promise<LibrarySnapshot> {
+  if (playlist.kind === 'jellyfin') return jellyfin(playlist).loadLibrary(onProgress);
   if (playlist.kind === 'xtream') return new XtreamClient(playlist.server, playlist.username, password).loadLibrary(onProgress);
   return loadM3U(playlist.server, onProgress);
 }
@@ -102,6 +123,8 @@ function keepIncomplete(next: LibrarySnapshot, old: LibrarySnapshot | undefined)
   }
 }
 
+/** Zo oud mag de tv-gids hooguit worden als de app open blijft */
+const GUIDE_MAX = 10 * 3600_000;
 const refreshMS = (v?: PlaylistRefresh) => PLAYLIST_REFRESH.find((r) => r.value === v)?.ms ?? 0;
 
 /** Algemene vernieuwinstelling (van vroeger; geldt nog voor playlists zonder eigen keuze). */
@@ -132,6 +155,12 @@ export const useRefreshStatus = () => useSyncExternalStore((l) => { refreshListe
 
 const OWN_SETTINGS = 'watchtivo.ownSettings';
 const EPG_AT = 'watchtivo.epgAt';
+/** Titels van buiten je playlists die je opende, bewaarde of keek */
+const OUTSIDE = 'watchtivo.outside';
+const OUTSIDE_MAX = 400;
+interface Outside { movies: Movie[]; series: Series[] }
+const released = (t: TMDBItem) => !!t.releaseDate && Date.parse(t.releaseDate) <= Date.now();
+const outsideFields = (t: TMDBItem) => ({ name: t.title, title: t.title, year: Number(t.releaseDate?.slice(0, 4)) || undefined, posterURL: tmdbPoster(t), added: Date.parse(t.releaseDate ?? '') || undefined, rating: t.voteAverage || undefined, tmdbID: t.id, outside: true });
 /** Per playlist wanneer de tv-gids voor het laatst binnenkwam */
 const EPG_TIMES = 'watchtivo.epgTimes';
 
@@ -145,15 +174,17 @@ const guideURLs = (p: Playlist, s: LibrarySnapshot) => [
 const ANIME = /\banime\b/i;
 const ADULT = /\b(adults?|xxx|porn\w*|eroti\w*|for adults)\b|18\s?\+|\+\s?18|volwassenen/i;
 
-function bestMatch<T extends { year?: number }>(index: Map<string, T[]>, item: TMDBItem): T | undefined {
+function bestMatch<T extends { year?: number; tmdbID?: number }>(index: Map<string, T[]>, item: TMDBItem): T | undefined {
   const wanted = item.releaseDate ? Number(item.releaseDate.slice(0, 4)) : undefined;
   for (const title of [item.title, item.originalTitle]) {
     const candidates = index.get(normalize(title));
     if (!candidates?.length) continue;
-    if (!wanted) return candidates[0];
+    // Zelfde naam maar een ander nummer: dat is een andere film of serie
+    const same = candidates.filter((c) => !c.tmdbID || !item.id || c.tmdbID === item.id);
+    if (!wanted) { if (same.length) return same[0]; continue; }
     const exact = candidates.find((c) => c.year === wanted);
     if (exact) return exact;
-    const close = candidates.find((c) => c.year === undefined || Math.abs(c.year - wanted) <= 1);
+    const close = same.find((c) => c.year === undefined || Math.abs(c.year - wanted) <= 1);
     if (close) return close;
   }
   return undefined;
@@ -233,6 +264,8 @@ function LibraryProvider({ children }: { children: ReactNode }) {
 
   // Samengevoegde bibliotheek: alleen ingeschakelde accounts, met hun Live tv / Films en series-keuze.
   const hiddenMedia = useHiddenMedia();
+  const showOutside = !usePref('onlyPlaylist');
+  const [outside, setOutside] = useState<Outside>({ movies: [], series: [] });
   const hideAnime = usePref('hideAnime');
   const hideAdult = usePref('hideAdult');
   const labels = usePref('hiddenLabels');
@@ -266,7 +299,8 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       out.loadedAt = Math.max(out.loadedAt, s.loadedAt);
     }
     return out;
-  }, [playlists, snapshots, hiddenMedia, hideAnime, hideAdult]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playlists, snapshots, hiddenMedia, hideAnime, hideAdult, showOutside]);
   // Nette namen (Zenderlabels en categorieën verbergen) komen er als laatste overheen
   const channelNames = useChannelNames();
   const channels = useMemo(() => {
@@ -303,6 +337,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
   const loadAllEPG = useCallback(async (show: (detail: string, f: number) => void, skip?: Set<string>): Promise<boolean> => {
     const result: EPG = {};
     let loaded = false;
+    let empty = false;
     // Alle bronnen verzamelen: per playlist de provider-EPG (tenzij uit) en de aangepaste bronnen
     const jobs: { url: string; ids: Set<string>; replay: Set<string>; playlist: string }[] = [];
     const done = new Set<string>();
@@ -325,12 +360,18 @@ function LibraryProvider({ children }: { children: ReactNode }) {
           new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 90_000)),
         ]);
         // Eerdere bronnen gaan voor; latere vullen alleen ontbrekende zenders aan
-        if (part) { for (const [k, v] of Object.entries(part)) if (!result[k]?.length) result[k] = v; loaded = true; done.add(jobs[i].playlist); }
+        // Een lege tv-gids (server druk of even stuk) mag de goede van de vorige keer niet wissen
+        if (part && !Object.keys(part).length) { empty = true; done.add(jobs[i].playlist); }
+        else if (part) { for (const [k, v] of Object.entries(part)) if (!result[k]?.length) result[k] = v; loaded = true; done.add(jobs[i].playlist); }
       } catch {
         // Tv-gids is optioneel
       } finally {
         active = false;
       }
+    }
+    if (done.size) {
+      for (const id of done) epgTimes.current[id] = Date.now();
+      writeString(profileKey(EPG_TIMES, profileRef.current), JSON.stringify(epgTimes.current));
     }
     if (loaded) {
       // Overgeslagen playlists houden hun eerder opgehaalde tv-gids
@@ -342,12 +383,10 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       epgAtRef.current = Date.now();
       setEPGAt(epgAtRef.current);
       writeString(profileKey(EPG_AT, profileRef.current), String(epgAtRef.current));
-      for (const id of done) epgTimes.current[id] = epgAtRef.current;
-      writeString(profileKey(EPG_TIMES, profileRef.current), JSON.stringify(epgTimes.current));
       show('Tv-gids vernieuwen · EPG', 1);
       await new Promise((r) => setTimeout(r, 350));
     }
-    return loaded || !jobs.length;
+    return loaded || empty || !jobs.length;
   }, []);
 
   /** Alle playlists behalve deze: hun tv-gids blijft zoals hij was. */
@@ -435,7 +474,9 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     if (p.enabled === false || p.showLive === false) return false;
     const ms = refreshMS(p.epgRefresh);
     if (ms < 0) return false; // handmatig
-    return ms === 0 ? startup : Date.now() - (epgTimes.current[p.id] ?? epgAtRef.current) >= ms;
+    const age = Date.now() - (epgTimes.current[p.id] ?? epgAtRef.current);
+    // "Bij opstarten": blijft de app dagen open staan, dan is de tv-gids op een gegeven moment op
+    return ms === 0 ? startup || age >= GUIDE_MAX : age >= ms;
   };
   const isDue = (p: Playlist, startup: boolean) => {
     if (p.enabled === false) return false;
@@ -455,6 +496,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setHomeReady(true), 120_000);
     (async () => {
       const list = await readJSON<Playlist[]>(profileKey(Keys.playlists, settings.activeProfileID), []);
+      for (const p of list) if (p.kind === 'jellyfin' && p.enabled !== false) jellyfin(p).open().catch(() => {});
       playlistsRef.current = list;
       setPlaylists(list);
       // Alles van de vorige keer tegelijk inlezen, zodat de app meteen gevuld opent
@@ -462,6 +504,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       await Promise.all([
         readString(profileKey(EPG_AT, settings.activeProfileID)).then((v) => { epgAtRef.current = Number(v) || 0; setEPGAt(epgAtRef.current); }),
         readJSON<Record<string, number>>(profileKey(EPG_TIMES, settings.activeProfileID), {}).then((v) => { epgTimes.current = v; }),
+        readJSON<Outside>(profileKey(OUTSIDE, settings.activeProfileID), { movies: [], series: [] }).then(setOutside),
         preloadHome(settings.activeProfileID),
         ...list.map(async (p) => { const snap = await readSnapshot(p.id); if (snap) cached[p.id] = snap; }),
       ]);
@@ -488,13 +531,17 @@ function LibraryProvider({ children }: { children: ReactNode }) {
 
   // Elke 4/6/8/12/24 uur: zolang de app open is periodiek controleren.
   useEffect(() => {
-    const timer = setInterval(() => {
+    const check = () => {
+      if (!snapshotsRef.current || !Object.keys(snapshotsRef.current).length) return;
       const due = playlistsRef.current.filter((p) => policyMS(p) > 0 && isDue(p, false));
       const guides = playlistsRef.current.filter((p) => isGuideDue(p, false));
       if (due.length) refreshPlaylists(due, guides);
       else if (guides.length && !loadingRef.current) loadAllEPG(() => {}, others(guides));
-    }, 5 * 60_000);
-    return () => clearInterval(timer);
+    };
+    const timer = setInterval(check, 5 * 60_000);
+    // Terug in de app: meteen kijken, want op de achtergrond loopt er niets
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') check(); });
+    return () => { clearInterval(timer); sub.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshPlaylists]);
 
@@ -507,7 +554,10 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     const groupKey = once(rawGroupKey);
     const normalize = once(rawNormalize);
     // Dubbele titels (andere kwaliteit/taal) samenvoegen tot één item met varianten.
-    const dedupe = <T extends { id: string; title: string; year?: number; tmdbID?: number; posterURL?: string; added?: number }>(list: T[]) => {
+    // Staat een titel ook in een gewone playlist, dan gaat die voor: favorieten en kijkvoortgang horen bij zijn nummer
+    const servers = new Set(playlists.filter((p) => p.kind === 'jellyfin').map((p) => p.id));
+    const dedupe = <T extends { id: string; title: string; year?: number; tmdbID?: number; posterURL?: string; added?: number; playlistID?: string }>(list: T[]) => {
+      const fromServer = (x: T) => !!x.playlistID && servers.has(x.playlistID);
       const groups = new Map<string, T[]>();
       for (const item of list) {
         const base = groupKey(item.title) || item.id;
@@ -529,14 +579,28 @@ function LibraryProvider({ children }: { children: ReactNode }) {
           groups.get(withYear[0])!.push(...groups.get(noYear)!);
           groups.delete(noYear);
         }
+        if (!servers.size || keys.length < 2) continue;
+        // Dezelfde titel op een server en in een playlist, waarvan er één het nummer niet weet: samen één
+        for (const key of keys) {
+          const items = groups.get(key);
+          if (!items?.every(fromServer)) continue;
+          const same = keys.filter((k) => { const other = k !== key && groups.get(k); return other && !other.every(fromServer) && (key.startsWith('tmdb') !== k.startsWith('tmdb')) && other.some((x) => !x.year || items.some((y) => !y.year || y.year === x.year)); });
+          if (same.length !== 1) continue;
+          groups.get(same[0])!.push(...items);
+          groups.delete(key);
+        }
       }
       const unique: T[] = [];
       const variants = new Map<string, T[]>();
       for (const items of groups.values()) {
-        let rep = items.find((i) => i.tmdbID && i.posterURL) ?? items.find((i) => i.posterURL) ?? items[0];
+        const mine = servers.size ? items.filter((i) => !fromServer(i)) : items;
+        const pool = mine.length ? mine : items;
+        let rep = pool.find((i) => i.tmdbID && i.posterURL) ?? pool.find((i) => i.posterURL) ?? pool[0];
         const own = rep;
+        // Wat de playlist niet weet, vult de server aan
+        if (pool !== items && (!rep.tmdbID || !rep.posterURL)) rep = { ...rep, tmdbID: rep.tmdbID ?? items.find((i) => i.tmdbID)?.tmdbID, posterURL: rep.posterURL ?? items.find((i) => i.posterURL)?.posterURL };
         // Kwam er later nog een versie bij, dan telt die datum voor "Recent toegevoegd"
-        const added = Math.max(...items.map((i) => i.added ?? 0));
+        const added = Math.max(...pool.map((i) => i.added ?? 0));
         if (added > (rep.added ?? 0)) rep = { ...rep, added };
         unique.push(rep);
         variants.set(rep.id, [rep, ...items.filter((i) => i !== own)]);
@@ -577,6 +641,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     };
     return {
       movies, series, movieVariants: movieGroups.variants, seriesVariants: seriesGroups.variants,
+      movieByID: new Map(base.movies.map((m) => [m.id, m])), seriesByID: new Map(base.series.map((x) => [x.id, x])),
       movieByTMDB, seriesByTMDB, movieByTitle, seriesByTitle, movieKeys, seriesKeys, channelKeys,
       recentMovies: recent(movies), recentSeries: recent(series),
     };
@@ -587,17 +652,27 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     return map;
   }, [categories]);
 
+  // Titels van buiten je playlists: alleen als dat aanstaat, of als ze op een server staan die je gebruikt
+  const usable = new Set(visiblePlaylists.map((p) => p.id));
+  const outsideMovies = new Map(outside.movies.filter((m) => showOutside || (m.playlistID && usable.has(m.playlistID))).map((m) => [m.id, m]));
+  const outsideSeries = new Map(outside.series.filter((x) => showOutside || (x.playlistID && usable.has(x.playlistID))).map((x) => [x.id, x]));
+  const servers = visiblePlaylists.filter((p) => p.kind === 'jellyfin' && p.showVOD !== false);
+  const ownMovie = (t: TMDBItem) => index.movieByTMDB.get(t.id) ?? bestMatch(index.movieByTitle, t);
+  const ownSeries = (t: TMDBItem) => index.seriesByTMDB.get(t.id) ?? bestMatch(index.seriesByTitle, t);
+  const movieByID = (id: string) => index.movieByID.get(id) ?? outsideMovies.get(id);
+  const seriesByID = (id: string) => index.seriesByID.get(id) ?? outsideSeries.get(id);
+
   const value: LibraryValue = {
     ready,
     playlists,
-    contentKey: `${snapshot.loadedAt}:${snapshot.movies.length}:${snapshot.series.length}:${snapshot.channels.length}:${playlists.map((p) => `${p.id}${p.enabled !== false ? 1 : 0}${p.showVOD !== false ? 1 : 0}${p.showLive !== false ? 1 : 0}`).join(',')}`,
+    contentKey: `${snapshot.loadedAt}:${snapshot.movies.length}:${snapshot.series.length}:${snapshot.channels.length}:${playlists.map((p) => `${p.id}${p.enabled !== false ? 1 : 0}${p.showVOD !== false ? 1 : 0}${p.showLive !== false ? 1 : 0}`).join(',')}${showOutside ? ':alles' : ''}`,
     activePlaylist,
     snapshot,
     folderCounts,
     movies: index.movies,
     series: index.series,
-    movieVariants: (id) => index.movieVariants.get(id) ?? [],
-    seriesVariants: (id) => index.seriesVariants.get(id) ?? [],
+    movieVariants: (id) => index.movieVariants.get(id) ?? [outsideMovies.get(id)].filter((x): x is Movie => !!x),
+    seriesVariants: (id) => index.seriesVariants.get(id) ?? [outsideSeries.get(id)].filter((x): x is Series => !!x),
     recentMovies: index.recentMovies,
     recentSeries: index.recentSeries,
     isLoading,
@@ -609,8 +684,9 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     bootRefresh,
     setHomeReady,
     async addPlaylist(p, password) {
-      const snap = await fetchLibrary(p, password);
-      if (p.kind === 'xtream') await savePassword(p.id, password);
+      // Jellyfin logt zelf in met het bewaarde wachtwoord
+      if (p.kind !== 'm3u') await savePassword(p.id, password);
+      const snap = await fetchLibrary(p, password).catch((e) => { deletePassword(p.id); if (p.kind === 'jellyfin') forgetJellyfin(p.id); throw e; });
       savePlaylists([...playlistsRef.current, { ...NEW_PLAYLIST, ...p }]);
       episodeCache.current.clear();
       setError(undefined);
@@ -620,7 +696,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       if (!loadingRef.current) loadAllEPG(() => {}, others([p]));
     },
     async startWithPlaylist(p, password) {
-      if (p.kind === 'xtream') await savePassword(p.id, password);
+      if (p.kind !== 'm3u') await savePassword(p.id, password);
       const added: Playlist = { ...NEW_PLAYLIST, ...p };
       setHomeReady(false);
       setBootRefresh(true);
@@ -628,13 +704,16 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       refreshPlaylists([added]);
     },
     async updatePlaylist(p, password, reload) {
-      if (password !== undefined && p.kind === 'xtream') await savePassword(p.id, password);
+      if (password !== undefined && p.kind !== 'm3u') await savePassword(p.id, password);
+      if (password !== undefined && p.kind === 'jellyfin') forgetJellyfin(p.id);
+      if (p.kind === 'jellyfin') jellyfin(p);
       const list = playlistsRef.current.map((x) => (x.id === p.id ? p : x));
       savePlaylists(list);
       episodeCache.current.clear();
       if (reload && p.enabled !== false) await refreshPlaylists([p]);
     },
     removePlaylist(id) {
+      if (playlistsRef.current.find((p) => p.id === id)?.kind === 'jellyfin') forgetJellyfin(id);
       deletePassword(id);
       deleteSnapshot(id);
       setSnap(id, undefined);
@@ -701,12 +780,33 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       setEPGLoading(false);
     },
     async accountInfo(p) {
+      if (p.kind === 'jellyfin') return jellyfin(p).accountInfo();
       if (p.kind !== 'xtream') return {};
       return new XtreamClient(p.server, p.username, await loadPassword(p.id)).accountInfo();
     },
     categories: (kind) => byKind.get(kind) ?? [],
-    matchMovie: (t) => index.movieByTMDB.get(t.id) ?? bestMatch(index.movieByTitle, t),
-    matchSeries: (t) => index.seriesByTMDB.get(t.id) ?? bestMatch(index.seriesByTitle, t),
+    ownMovie, ownSeries, movieByID, seriesByID, showOutside,
+    matchMovie: (t) => ownMovie(t) ?? (showOutside && t.id && released(t) ? outsideMovies.get(`movie-tmdb${t.id}`) ?? { id: `movie-tmdb${t.id}`, ...outsideFields(t) } : undefined),
+    matchSeries: (t) => ownSeries(t) ?? (showOutside && t.id && released(t) ? outsideSeries.get(`series-tmdb${t.id}`) ?? { id: `series-tmdb${t.id}`, sourceID: '', episodes: [], ...outsideFields(t) } : undefined),
+    remember({ movie, series }) {
+      setOutside((prev) => {
+        const add = <T extends { id: string }>(list: T[], x?: T) => (x ? [x, ...list.filter((y) => y.id !== x.id)].slice(0, OUTSIDE_MAX) : list);
+        const next = { movies: add(prev.movies, movie), series: add(prev.series, series) };
+        writeJSON(profileKey(OUTSIDE, profileRef.current), next);
+        return next;
+      });
+    },
+    hasServer: servers.length > 0,
+    onServer: (id) => !!id && servers.some((p) => p.id === id),
+    async locate(t) {
+      if (!t.id) return [];
+      const imdb = async () => (await detailsOrUndefined(t))?.imdbID;
+      return (await Promise.all(servers.map((p) => jellyfin(p).find(t, imdb).catch(() => undefined)))).filter((x): x is ServerTitle => !!x);
+    },
+    async versions(playlistID, serverID) {
+      const p = servers.find((x) => x.id === playlistID);
+      return p ? jellyfin(p).versions(serverID, !engineAvailable('aether') && !engineAvailable('ksplayer')) : [];
+    },
     search(q) {
       const query = normalize(q);
       const result = { movies: [] as Movie[], series: [] as Series[], channels: [] as Channel[] };
@@ -721,7 +821,12 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       const cached = episodeCache.current.get(series.id);
       if (cached) return cached;
       const source = playlists.find((p) => p.id === series.playlistID) ?? activePlaylist;
-      if (!source || source.kind !== 'xtream') return [];
+      if (source?.kind === 'jellyfin' && series.sourceID) {
+        const list = await jellyfin(source).episodes(series.sourceID);
+        episodeCache.current.set(series.id, list);
+        return list;
+      }
+      if (!source || source.kind !== 'xtream' || !series.sourceID) return [];
       const client = new XtreamClient(source.server, source.username, await loadPassword(source.id));
       const list = await client.episodes(series.sourceID);
       episodeCache.current.set(series.id, list);
@@ -754,6 +859,8 @@ interface UserDataValue {
   toggleFavorite(id: string): void;
   /** Meer favorieten tegelijk toevoegen of weghalen (synchroniseren met MDBList) */
   changeFavorites(add: string[], remove: string[]): void;
+  /** Logo of beeld aanvullen bij een titel in Verder kijken die dat nog niet heeft */
+  fillArt(id: string, art: { logoURL?: string; imageURL?: string }): void;
   /** Kijkposities van een ander apparaat; alleen als ze nieuwer zijn dan die van hier */
   mergeProgress(entries: WatchProgress[]): void;
   markWatchedAll(ids: string[]): void;
@@ -883,6 +990,12 @@ function UserDataProvider({ children }: { children: ReactNode }) {
       });
     },
     loadedProfile,
+    fillArt(id, art) {
+      changeProgress((prev) => {
+        const now = prev[id];
+        return now ? { ...prev, [id]: { ...now, logoURL: now.logoURL ?? art.logoURL, imageURL: now.imageURL ?? art.imageURL } } : prev;
+      });
+    },
     mergeProgress(entries) {
       changeProgress((prev) => {
         const newer = entries.filter((e) => !prev[e.id] || prev[e.id].updatedAt < e.updatedAt);
@@ -1074,11 +1187,12 @@ function SettingsProvider({ children }: { children: ReactNode }) {
     removeProfile(id) {
       // Gegevens van dit profiel wissen (playlists met wachtwoord en bewaarde inhoud, kijkgegevens, lijst, favorieten)
       readProfilePlaylists(id).then((list) => {
-        for (const p of list) { deletePassword(p.id); deleteSnapshot(p.id); }
+        for (const p of list) { if (p.kind === 'jellyfin') forgetJellyfin(p.id); deletePassword(p.id); deleteSnapshot(p.id); }
         writeJSON(profileKey(Keys.playlists, id), []);
       });
       writeJSON(profileKey(Keys.progress, id), {});
       for (const base of [Keys.favorites, Keys.watched, Keys.watchlist]) writeJSON(profileKey(base, id), []);
+      AsyncStorage.removeItem(profileKey(OUTSIDE, id)).catch(() => {});
       deleteLiveProfile(id);
       deletePrefs(id);
       traktLink.forget(id).catch(() => {});
@@ -1154,7 +1268,7 @@ export const profilePage = async (profileID: string) => {
 
 /** Een nieuwe playlist klaarzetten voor een profiel dat nog niet open is; zodra het opent, wordt hij geladen. */
 export async function givePlaylist(p: Playlist, password: string, toProfileID: string) {
-  if (p.kind === 'xtream') await savePassword(p.id, password);
+  if (p.kind !== 'm3u') await savePassword(p.id, password);
   writeJSON(profileKey(Keys.playlists, toProfileID), [...await readProfilePlaylists(toProfileID), { ...NEW_PLAYLIST, ...p }]);
 }
 
@@ -1164,7 +1278,7 @@ export async function duplicatePlaylists(list: Playlist[], toProfileID: string) 
   const copies: Playlist[] = [];
   for (const p of list) {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    if (p.kind === 'xtream') await savePassword(id, await loadPassword(p.id));
+    if (p.kind !== 'm3u') await savePassword(id, await loadPassword(p.id));
     const snap = await readSnapshot(p.id);
     if (snap) await writeSnapshot(id, snap);
     copies.push({ ...p, id });

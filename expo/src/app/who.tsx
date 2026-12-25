@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bouncy, FadeIn, reduceMotion } from '@/components/motion';
+import { Bouncy, reduceMotion, smooth } from '@/components/motion';
 import { prefetchPage } from '@/components/MediaHome';
 import { PosterWall } from '@/components/PosterWall';
 import { playProfileIntro } from '@/components/ProfileIntro';
@@ -40,13 +40,19 @@ export function WhoIsWatching({ onChosen, onReveal, loading, still }: { onChosen
   const [people, setPeople] = useState(!!still);
   useEffect(() => {
     if (loading || still) return;
-    const timer = setTimeout(() => {
+    let alive = true;
+    const timer = setTimeout(async () => {
+      // Eerst de profielen klaarzetten (nog onzichtbaar) en wachten tot alles rustig is; pas dan beweegt het logo
       setPeople(true);
-      Animated.timing(up, { toValue: 1, duration: reduceMotion() ? 0 : 620, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start();
+      await smooth(1400);
+      if (!alive) return;
+      Animated.timing(up, { toValue: 1, duration: reduceMotion() ? 0 : 760, easing: Easing.bezier(0.45, 0, 0.15, 1), useNativeDriver: true }).start();
     }, Math.max(0, startedAt + HOLD - Date.now()));
-    return () => clearTimeout(timer);
+    return () => { alive = false; clearTimeout(timer); };
   }, [loading, still, up]);
   const down = up.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  /** De profielen komen in één beweging met het logo mee */
+  const below = { opacity: up.interpolate({ inputRange: [0, 0.45, 1], outputRange: [0, 0, 1] }), transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion() ? 0 : 70, 0] }) }] };
   const logoTop = insets.top + 44;
   const size = Math.min(110, (Math.min(width, 520) - 120) / 2);
 
@@ -118,11 +124,11 @@ export function WhoIsWatching({ onChosen, onReveal, loading, still }: { onChosen
           <Image source={require('../../assets/logo.png')} accessibilityLabel="Watchtivo" contentFit="contain" style={{ width: LOGO, height: LOGO_HEIGHT }} />
         </Animated.View>
         {people ? (
-        <FadeIn delay={still ? 0 : 200} distance={26} style={{ alignItems: 'center' }}>
+        <Animated.View style={[{ alignItems: 'center' }, below]}>
         <Text accessibilityRole="header" style={{ color: '#fff', fontSize: 26, fontWeight: '700', marginTop: 26, marginBottom: 32 }}>Wie kijkt er?</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', width: Math.min(width, 520), rowGap: 30 }}>
           {settings.profiles.map((p, i) => (
-            <FadeIn key={p.id} delay={i * 60} distance={22} style={{ width: '50%' }}>
+            <View key={p.id} style={{ width: '50%' }}>
               <View ref={(r) => { refs.current[p.id] = r; }} collapsable={false}>
                 <Bouncy onPress={() => choose(p.id)} onLongPress={() => openMenu(p.id)} delayLongPress={350} to={0.92}
                   accessibilityLabel={`Kijken als ${p.name}`} accessibilityHint="Houd ingedrukt voor meer opties" style={{ alignItems: 'center', gap: 10 }}>
@@ -130,18 +136,18 @@ export function WhoIsWatching({ onChosen, onReveal, loading, still }: { onChosen
                   <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, fontWeight: '500', maxWidth: size + 30 }}>{p.name}</Text>
                 </Bouncy>
               </View>
-            </FadeIn>
+            </View>
           ))}
-          <FadeIn delay={settings.profiles.length * 60} distance={22} style={{ width: '50%' }}>
+          <View style={{ width: '50%' }}>
           <Bouncy onPress={() => router.push('/new-profile')} accessibilityLabel="Profiel toevoegen" to={0.92} style={{ alignItems: 'center', gap: 10 }}>
             <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="add" size={size * 0.4} color="rgba(255,255,255,0.8)" />
             </View>
             <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 18, fontWeight: '500' }}>Toevoegen</Text>
           </Bouncy>
-          </FadeIn>
+          </View>
         </View>
-        </FadeIn>
+        </Animated.View>
         ) : null}
       </ScrollView>
       <GlassMenu anchor={menu?.anchor} onClose={() => setMenu(undefined)} onSelect={onMenu} width={232}

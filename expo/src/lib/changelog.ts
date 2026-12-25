@@ -26,6 +26,135 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.91.3', date: '2026-12-25', title: "Playlist and Jellyfin side by side",
+    intro: "Using a playlist together with a Jellyfin server could make some pages look wrong. That is solved, and subtitles in large 4K files now work in the Watchtivo app.",
+    fixed: [
+      { title: "Missing logos", text: "Titles that came in from your server appeared in Continue watching without their logo, and could replace the card you already had. Your own card now stays as it was, and missing logos and pictures are looked up. Logos could also go missing when the app asked for a lot of information at once; it now waits a moment and tries again." },
+      { title: "Titles shown twice", text: "A film or series that is both in your playlist and on your server could appear twice, or the server version took the place of the one in your playlist, so favourites and progress seemed to be gone. It is now one title, your playlist comes first, and Choose source still shows both." },
+      { title: "Recently added", text: "Some servers report the release date as the date a title was added. Those titles pushed the new films and series of your playlist out of Recently added. Only real dates count now." },
+      { title: "Subtitles in large 4K files", text: "In many large 4K files the subtitles are stored as pictures instead of text, and those did not appear. Both players in the Watchtivo app now show them. This does not work in Expo Go." },
+    ],
+  },
+  {
+    version: '1.91.2', date: '2026-12-25', title: "See which playlist a source comes from",
+    intro: "Choose source now tells you where each version comes from.",
+    improved: [
+      { title: "Playlist name in Choose source", text: "When you pick a source yourself, every version shows the name you gave to that playlist or Jellyfin server. For the version at the top it is next to the year or episode, for the others it is below the picture and sound details. If you have several accounts, you can see at a glance which one you are about to use." },
+    ],
+  },
+  {
+    version: '1.91.1', date: '2026-12-25', title: "Clearer text for titles you cannot play",
+    intro: "A small change to the page of a film or series.",
+    improved: [
+      { title: "Not available", text: "If you open a film or series that is not in your playlists and not on your Jellyfin server either, the button now simply says “Niet beschikbaar” (not available)." },
+    ],
+  },
+  {
+    version: '1.91.0', date: '2026-12-25', title: "Connect your Jellyfin server",
+    intro: "Watch films and series from your own Jellyfin server next to your playlists, and choose whether you also want to see titles that are in none of your playlists.",
+    added: [
+      { title: "Jellyfin account", text: "Go to Settings, Connections, Add account and choose Jellyfin. Fill in the address of your server, your user name and your password. The films and series of your server then appear between everything else. Tap the account to change the details, switch it off or remove it." },
+      { title: "Versions from your server in Choose source", text: "If a film or episode is on your server, up to five versions of it are listed in Choose source, together with the ones from your playlists. This also works for titles you open from a playlist." },
+      { title: "Favourites and progress with your server", text: "For each Jellyfin account you choose whether favourites come over from the server, whether your favourites are placed on the server, and whether the point where you stopped watching is kept the same in both places." },
+      { title: "Titles outside your playlists", text: "Settings, Content, Films and series has a new switch: only show titles from my playlist. It is on, as before. Switch it off and the slideshow, all rows, streaming services and search show every film and series, including new ones. When you open such a title, Watchtivo looks for it on your Jellyfin server. If it is not there, the button says so." },
+      { title: "Hide the name on a streaming service", text: "Hold a service under Edit, Services, choose Edit and tap Show title to switch the name off or on. Handy when your own photo already contains a logo." },
+    ],
+    improved: [
+      { title: "Smoother opening", text: "When the app opened, the logo sometimes stuttered on its way up, because the app was still loading at that same moment. The logo now waits until everything is ready and moves up in one flowing motion, together with the profiles." },
+    ],
+  },
+  {
+    version: '1.90.2', date: '2026-12-25', title: "Streaming services show the right titles",
+    intro: "Films and series under a streaming service are now checked against what that service really offers.",
+    fixed: [
+      { title: "Wrong films and series under a service", text: "The app used to trust the folder names in your playlist: everything in a folder called Netflix was shown under Netflix, even when it cannot be watched there. Every title is now compared with the full range of that service in the Netherlands, or in its own country for services from abroad. Titles that do not belong there are left out. The folders of your playlist stay as they are. The first check runs in the background and can take a few minutes; after that it is repeated once a week." },
+      { title: "Two titles with the same name", text: "When two films or series share a name, the app could pick the wrong one. If your playlist says exactly which title it is, the app now uses that." },
+    ],
+  },
+  {
+    version: '1.90.1', date: '2026-12-25', title: "Pick a card with Verras me",
+    intro: "Verras me shows its choice in a calmer way.",
+    improved: [
+      { title: "Three cards instead of a wheel", text: "After the questions in Verras me, posters no longer rush past. Three closed cards are shuffled, one comes forward and turns over to show your film or series. The page then takes on the colours of that title. With the round arrow you shuffle again. The questions stay the same." },
+    ],
+  },
+  {
+    version: '1.90.0', date: '2026-12-25', title: "A page of its own for each streaming service",
+    intro: "Tap a service and you get a full page with rows, instead of one long list.",
+    added: [
+      { title: "Rows for each service", text: "Tap a tile in Streamingdiensten and you now see what is popular on that service, what was added last, the best rated titles, and a row for each genre such as Actie, Komedie and Drama. The button at the bottom opens every title in one list. Tap the name of a row to see all of it. You only see titles from your own playlist, and a genre appears when there are at least four." },
+      { title: "Search within a service", text: "Tap the magnifying glass at the top right of the page to search only in that service." },
+    ],
+  },
+  {
+    version: '1.89.2', date: '2026-12-25', title: "Choose services in one place",
+    intro: "You now only need Bewerken → Diensten to put streaming services on your page.",
+    improved: [
+      { title: "Streamingdiensten removed from Algemeen", text: "There were two switches for the same row. Now you only choose services in Bewerken → Diensten: select one and it appears in the row, deselect them all and the row is gone. The row is always below Verder kijken. You can still drag the services into the order you like." },
+    ],
+  },
+  {
+    version: '1.89.1', date: '2026-12-25', title: "White heart on Live",
+    intro: "Favourite channels now have the same heart as films and series.",
+    improved: [
+      { title: "White heart", text: "On Live, the heart next to a favourite channel is now filled and white instead of red, just like on the posters of films and series." },
+    ],
+  },
+  {
+    version: '1.89.0', date: '2026-12-25', title: "Only the streaming services you really have",
+    intro: "Watchtivo now looks in your playlist to see which streaming services are in it, and shows them together in one row.",
+    added: [
+      { title: "Services recognised from your playlist", text: "Next to Netflix, Prime Video, Disney+, Apple TV+, HBO Max, SkyShowtime and Paramount+ the app now knows Videoland, Viaplay, NPO Start, NLZIET, Discovery+, Crunchyroll, CANAL+, Streamz, VRT MAX, Hulu, Peacock and more than twenty others. It recognises a service by the folders in your playlist and by the titles that belong to it. A service that is not in your playlist is not shown, and a new one appears by itself." },
+    ],
+    improved: [
+      { title: "One row instead of many", text: "Streaming services no longer have a row of posters each. They are together in the row Streamingdiensten; tap a tile to see everything from that service. In Bewerken → Diensten you choose which services are in that row. Did you have rows of services on your page? Then the new row has taken their place." },
+      { title: "Nu op tv removed", text: "The row Nu op tv is gone from Films and Series. You still see what is on now on Live." },
+      { title: "JustWatch named as a source", text: "The information about which service has which title comes from JustWatch. You now find it in Settings → Over → Bronnen en licenties." },
+    ],
+  },
+  {
+    version: '1.88.0', date: '2026-12-25', title: "Eight new rows, and a quick start for your page",
+    intro: "There is much more to put on Films and Series, and the first time you tap Bewerken you can start with a ready-made layout.",
+    added: [
+      { title: "Nieuwe afleveringen", text: "On Series: new episodes of series you follow, meaning your favourites and what you have been watching. You only see an episode if it is in your playlist, came out in the last weeks and you have not watched it yet." },
+      { title: "Omdat je keek", text: "Titles that are like the last film or series you watched, with its poster next to the heading. What you have already seen is left out." },
+      { title: "Nu op tv", text: "What is on right now on your favourite channels, with a picture and how far the programme is. No favourite channels? Then you see the channels you watched last." },
+      { title: "Verras me", text: "Do not know what to watch? Choose how much time you have and what kind of evening it is, and a wheel with posters picks something from your own playlist. Play it right away or spin again." },
+      { title: "Hoogst gewaardeerd, Korte films and Filmreeksen", text: "The titles with the best scores, films of at most an hour and a half, and series of films such as Harry Potter with all parts together. Korte films and Filmreeksen are only on Films." },
+      { title: "Downloads", text: "Everything you have downloaded, straight on your page. It also plays without internet." },
+      { title: "Choose a layout to start with", text: "The first time you tap Bewerken on Films or Series, you can choose a ready-made layout: Rustig, Per genre, Per dienst or Gezin. It applies to Films and Series at once and replaces the layout you had. With Zelf samenstellen everything stays as it is. You see this once for each profile." },
+    ],
+    improved: [
+      { title: "Skipping by tapping twice", text: "When you tap twice on the left or right side of the player, you now see a small glass label with the seconds and three arrows, instead of the round button. Keep tapping and the seconds add up." },
+      { title: "Where to find the new rows", text: "All new rows are off until you turn them on: go to the bottom of Films or Series, tap Bewerken and choose Algemeen. There you can also drag them into the order you like." },
+    ],
+  },
+  {
+    version: '1.87.1', date: '2026-12-25', title: "Programme information back in the player",
+    intro: "While watching live TV you see again which programme is on, also when the app has been open for a long time.",
+    fixed: [
+      { title: "No programme information with live TV", text: "The player could say \"Geen programma-informatie\" while there was a TV guide. The app kept the guide for only 18 hours and refreshed it when you started the app. If the app stayed open in the background, the guide ran out. It now refreshes when you return to the app and the guide is older than 10 hours, and it keeps the programmes of the next 25 hours. If you chose to refresh the guide only by hand, that stays the same." },
+      { title: "The player looks further", text: "Is there still nothing in the guide for the channel you are watching? The player now asks your provider for the programmes of that channel. This takes a second or two." },
+      { title: "A failed update no longer empties the guide", text: "If your provider sent an empty guide, for example because the server was busy, it replaced the good one. Watchtivo now keeps the guide it already had." },
+    ],
+  },
+  {
+    version: '1.87.0', date: '2026-12-25', title: "Streaming services on your page",
+    intro: "Browse by streaming service with tiles that change picture by themselves, and go back to the top with one tap.",
+    added: [
+      { title: "Streamingdiensten", text: "A new row for Films and Series with a tile for each service: Netflix, Prime Video, Disney+, Apple TV+, HBO Max, SkyShowtime and Paramount+. Each tile shows a picture from a title of that service, with the name at the bottom left, and changes to another title every now and then. Tap a tile to see everything from that service in your playlist: only films on Films, only series on Series. A service without titles in your playlist is not shown. Turn the row on at the bottom of the page: Bewerken → Algemeen → Streamingdiensten. You can do this separately for Films and Series." },
+      { title: "Your own photo for a service", text: "Go to Bewerken → Diensten and hold a service without moving it. Tap Bewerken and choose Eigen foto kiezen to pick a photo from your iPhone. With Wisselende beelden the changing pictures come back. Holding and dragging still moves a service, and the row follows that order." },
+      { title: "Back to the top with one tap", text: "Have you scrolled down on Films, Series, Live or Instellingen? Tap the same button in the bar at the bottom again and the page scrolls back to the top." },
+    ],
+  },
+  {
+    version: '1.86.1', date: '2026-12-25', title: "A calmer reminder bell",
+    intro: "The bell on episodes you set a reminder for looks simpler.",
+    improved: [
+      { title: "Only the bell", text: "When you set a reminder for an episode that is not out yet, you now see just a white bell in the corner of that episode on the page of the series. The white circle behind it is gone, so it stands out less against the picture." },
+    ],
+  },
+  {
     version: '1.86.0', date: '2026-12-25', title: "Logos for films in the player",
     intro: "The player now shows the logo of a film, just like with series.",
     added: [

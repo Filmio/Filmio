@@ -211,23 +211,3 @@ export function chooseAndPlay(req: SourceRequest) {
 
 export const formatSize = (bytes?: number) =>
   bytes ? (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2).replace('.', ',')} GB` : `${Math.round(bytes / 1e6)} MB`) : undefined;
-
-/** Streamingdienst herkennen uit de categorie of naam in de playlist (bv. "Disney+", "NETFLIX FILMS"). */
-const STREAM_SERVICES: { name: string; color: string; test: RegExp }[] = [
-  { name: 'Netflix', color: '#E50914', test: /netflix|\bnf\b/i },
-  { name: 'Disney+', color: '#2C7BE5', test: /disney/i },
-  { name: 'Prime Video', color: '#00A8E1', test: /prime|amazon/i },
-  { name: 'HBO Max', color: '#8B5CF6', test: /hbo|\bmax\b/i },
-  { name: 'Apple TV+', color: '#F5F5F7', test: /apple/i },
-  { name: 'Paramount+', color: '#0064FF', test: /paramount/i },
-  { name: 'SkyShowtime', color: '#5B2BE0', test: /sky ?showtime|\bsky\b/i },
-  { name: 'Videoland', color: '#E4002B', test: /videoland/i },
-  { name: 'Viaplay', color: '#E5197E', test: /viaplay/i },
-  { name: 'Hulu', color: '#1CE783', test: /hulu/i },
-  { name: 'Peacock', color: '#F5F5F7', test: /peacock/i },
-];
-
-export function streamService(...texts: (string | undefined)[]) {
-  const all = texts.filter(Boolean).join(' ');
-  return STREAM_SERVICES.find((s) => s.test.test(all));
-}
