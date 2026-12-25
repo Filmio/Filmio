@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
-import { memo, type RefObject, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, type RefObject, startTransition, useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { Animated, FlatList, type GestureResponderEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
@@ -35,7 +35,7 @@ interface Picked { channel: Channel; programme?: Programme }
 interface Held extends Picked { anchor: MenuAnchor }
 
 /** Tv-gids: logo's blijven links staan, de tijdbalk en programma's schuiven samen opzij. */
-export function Guide({ channels, epg, now, opened }: { channels: Channel[]; epg: EPG; now: number; /** Verandert elke keer dat je Live opent */ opened: number }) {
+export function Guide({ channels, epg, now, opened, list }: { channels: Channel[]; epg: EPG; now: number; /** Verandert elke keer dat je Live opent */ opened: number; /** Om naar boven te kunnen gaan */ list: Ref<FlatList<Channel>> }) {
   const { width } = useWindowDimensions();
   const [height, setHeight] = useState(0);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -91,6 +91,7 @@ export function Guide({ channels, epg, now, opened }: { channels: Channel[]; epg
           <TimeBar origin={origin} track={track} width={width} bucket={bucket} now={minute} scrollX={scrollX} shift={shift} />
           {height > 0 ? (
             <FlatList
+              ref={list}
               data={channels}
               style={{ height: height - BAR }}
               keyExtractor={(c, i) => `${c.id}-${i}`}

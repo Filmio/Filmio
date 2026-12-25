@@ -11,10 +11,12 @@ export interface HomePage {
   hero: HeroEntry[];
   trending: PosterItem[];
   rows: { id: string; title: string; items: PosterItem[] }[];
+  /** Beelden bij Streamingdiensten */
+  services?: { id: string; images: string[] }[];
   /** De eerste rijen precies zoals ze in beeld stonden: die staan er meteen als je een profiel kiest */
   top?: TopRow[];
 }
-export interface TopRow { title: string; wide?: boolean; items: { id: string; image?: string; rank?: number; /** Alleen bij Verder kijken */ name?: string; logo?: string; line?: string; done?: number }[] }
+export interface TopRow { title: string; wide?: boolean; /** Streamingdiensten */ services?: boolean; items: { id: string; image?: string; rank?: number; /** Alleen bij Verder kijken */ name?: string; logo?: string; line?: string; done?: number }[] }
 
 const pages = new Map<string, HomePage>();
 let profile = 'default';

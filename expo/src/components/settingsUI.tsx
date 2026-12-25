@@ -12,6 +12,7 @@ import { getAmbientURL, subscribeAmbient } from '@/lib/utils';
 import { BlurredBackdrop } from './MediaHome';
 import { FadeIn } from './motion';
 import { Rise } from './TabEnter';
+import { useTabAgain } from '@/lib/activeTab';
 import { Theme } from './theme';
 import { Glass, GlassMenu, type MenuAnchor } from './ui';
 
@@ -29,10 +30,14 @@ export function useAmbientURL() {
 export function SettingsScreen({ title, children, showBack, ownKeyboard, backdrop, fit, enter }: { /** Hoofdpagina van een tabblad: de inhoud komt binnen als je het tabblad opent */ enter?: boolean; /** Past op één scherm: niet meeveren en geen extra ruimte onderaan */ fit?: boolean; /** Eigen achtergrond in plaats van de wazige sfeer */ backdrop?: ReactNode; title: string; children: ReactNode; showBack?: boolean; /** De pagina schuift zelf al op voor het toetsenbord */ ownKeyboard?: boolean }) {
   const insets = useSafeAreaInsets();
   const ambient = useAmbientURL();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const page = useRef<any>(null);
+  useTabAgain(enter ? 'settings' : undefined, () => page.current?.scrollTo({ y: 0, animated: true }));
   return (
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
       {backdrop ?? <BlurredBackdrop url={ambient} heroHeight={700} />}
       <ScrollView
+        ref={page}
         keyboardDismissMode="on-drag"
         // Het veld waarin je typt blijft boven het toetsenbord, en een knop werkt meteen bij de eerste tik
         automaticallyAdjustKeyboardInsets={!ownKeyboard}

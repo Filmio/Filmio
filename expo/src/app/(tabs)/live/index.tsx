@@ -11,7 +11,7 @@ import { Rise } from '@/components/TabEnter';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
 import { Glass, GlassMenu, type MenuAnchor } from '@/components/ui';
-import { useTabPlace, useTabVisible } from '@/lib/activeTab';
+import { useTabAgain, useTabPlace, useTabVisible } from '@/lib/activeTab';
 import { nowAndNext } from '@/lib/epg';
 import { allChannels, favoriteChannels, type LiveView, recentlyAdded, recentlyWatched, setLiveFolder, useLiveGroups, useLiveState, visibleChannels } from '@/lib/live';
 import { useFreeRotation } from '@/lib/orientation';
@@ -64,6 +64,9 @@ export default function LiveHome() {
   // De tv-gids mag gekanteld worden, lijst en grid niet
   const focused = useIsFocused();
   const onTop = useTabVisible('live');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const channelList = useRef<any>(null);
+  useTabAgain('live', () => { if (focused) channelList.current?.scrollToOffset({ offset: 0, animated: true }); });
   // Kom je van een ander tabblad of uit een andere app, dan begint de tv-gids weer bij nu
   const away = useTabPlace('live') === 'away';
   const [opened, setOpened] = useState(0);
@@ -138,13 +141,14 @@ export default function LiveHome() {
       <LiveHeader title={title} open={open} onMenu={view === 'guide' ? undefined : menu} onBack={view === 'guide' ? back : undefined} onTitle={view === 'list' ? menu : undefined}
         view={view} onSearch={() => router.push('/live/search')} onView={setViewMenu} />
       <Rise style={{ flex: 1 }}>
-        {view === 'guide' ? empty ?? <Guide key={`${id}|${guideFrom}`} channels={channels} epg={library.epg} now={now} opened={opened} /> : (
+        {view === 'guide' ? empty ?? <Guide key={`${id}|${guideFrom}`} channels={channels} epg={library.epg} now={now} opened={opened} list={channelList} /> : (
           <View style={{ flex: 1, overflow: 'hidden' }}>
             <Animated.View style={{ flex: 1, transform: [{ translateX: shift }] }}>
               <FadeIn key={`${view}-${id}`} distance={12} style={{ flex: 1 }}>
                 {empty ?? (list ? (
                   <FlatList
                     key="list"
+                    ref={channelList}
                     data={channels}
                     keyExtractor={(c, i) => `${c.id}-${i}`}
                     getItemLayout={(_, index) => ({ length: LIST_ROW, offset: LIST_ROW * index, index })}
@@ -156,6 +160,7 @@ export default function LiveHome() {
                 ) : (
                   <FlatList
                     key="grid"
+                    ref={channelList}
                     data={channels}
                     numColumns={2}
                     keyExtractor={(c, i) => `${c.id}-${i}`}

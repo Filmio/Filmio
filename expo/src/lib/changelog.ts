@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.87.0', date: '2026-12-25', title: "Streaming services on your page",
+    intro: "Browse by streaming service with tiles that change picture by themselves, and go back to the top with one tap.",
+    added: [
+      { title: "Streamingdiensten", text: "A new row for Films and Series with a tile for each service: Netflix, Prime Video, Disney+, Apple TV+, HBO Max, SkyShowtime and Paramount+. Each tile shows a picture from a title of that service, with the name at the bottom left, and changes to another title every now and then. Tap a tile to see everything from that service in your playlist: only films on Films, only series on Series. A service without titles in your playlist is not shown. Turn the row on at the bottom of the page: Bewerken → Algemeen → Streamingdiensten. You can do this separately for Films and Series." },
+      { title: "Your own photo for a service", text: "Go to Bewerken → Diensten and hold a service without moving it. Tap Bewerken and choose Eigen foto kiezen to pick a photo from your iPhone. With Wisselende beelden the changing pictures come back. Holding and dragging still moves a service, and the row follows that order." },
+      { title: "Back to the top with one tap", text: "Have you scrolled down on Films, Series, Live or Instellingen? Tap the same button in the bar at the bottom again and the page scrolls back to the top." },
+    ],
+  },
+  {
     version: '1.86.1', date: '2026-12-25', title: "A calmer reminder bell",
     intro: "The bell on episodes you set a reminder for looks simpler.",
     improved: [

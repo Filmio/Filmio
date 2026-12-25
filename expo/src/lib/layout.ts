@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react';
 import { GENRE_ROWS, PROVIDER_ROWS } from './discover';
 
 /** Welke rijen er op de Films- en Seriespagina staan (via de knop "Bewerken"). */
-export type FixedRowID = 'continue' | 'trending' | 'recentMovies' | 'recentSeries' | 'favorites';
+export type FixedRowID = 'continue' | 'services' | 'trending' | 'recentMovies' | 'recentSeries' | 'favorites';
 
 /** only: rij bestaat alleen op pagina's met dat soort titels. */
 export const FIXED_ROWS: { id: FixedRowID; title: string; icon: string; only?: 'movie' | 'series' }[] = [
   { id: 'continue', title: 'Verder kijken', icon: 'play-circle-outline' },
+  { id: 'services', title: 'Streamingdiensten', icon: 'apps-outline' },
   { id: 'trending', title: 'Trending', icon: 'flame-outline' },
   { id: 'recentMovies', title: 'Recente films', icon: 'time-outline', only: 'movie' },
   { id: 'recentSeries', title: 'Recente series', icon: 'albums-outline', only: 'series' },
@@ -23,10 +24,10 @@ export interface PageLayout {
 }
 export type LayoutGroup = 'fixed' | 'genres' | 'providers';
 
-/** Rijen in de volgorde van de gebruiker. Verder kijken staat altijd bovenaan. */
+/** Rijen in de volgorde van de gebruiker. Verder kijken staat altijd bovenaan; Streamingdiensten daaronder, tot je hem verschuift. */
 export function inOrder<T>(list: T[], keyOf: (x: T) => string, order?: string[]): T[] {
   const at = new Map(order?.map((k, i) => [k, i]));
-  const place = (x: T) => (keyOf(x) === 'continue' ? -1 : at.get(keyOf(x)) ?? Number.MAX_SAFE_INTEGER);
+  const place = (x: T) => (keyOf(x) === 'continue' ? -1 : at.get(keyOf(x)) ?? (keyOf(x) === 'services' ? -0.5 : Number.MAX_SAFE_INTEGER));
   return [...list].sort((a, b) => place(a) - place(b) || 0);
 }
 
@@ -35,7 +36,7 @@ const DEFAULT_PROVIDERS = ['netflix', 'prime', 'disney'];
 
 /** Voor profiel dat nooit iets heeft gekozen en van vóór startLayouts is: die houden de rijen die ze al zagen. */
 export const defaultLayout = (kind = 'movie'): PageLayout => ({
-  fixed: Object.fromEntries(FIXED_ROWS.map((r) => [r.id, true])),
+  fixed: Object.fromEntries(FIXED_ROWS.map((r) => [r.id, r.id !== 'services'])),
   genres: Object.fromEntries(GENRE_ROWS.map((g) => [g.title, kind !== 'all' && DEFAULT_GENRES.includes(g.title)])),
   providers: Object.fromEntries(PROVIDER_ROWS.map((p) => [p.id, kind !== 'all' && DEFAULT_PROVIDERS.includes(p.id)])),
 });

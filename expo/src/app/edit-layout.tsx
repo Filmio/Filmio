@@ -3,17 +3,21 @@ import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DragGrid } from '@/components/DragGrid';
 import { makeScroller } from '@/components/live/ReorderFolders';
 import { BlurredBackdrop } from '@/components/MediaHome';
+import { HoldMenu } from '@/components/HoldMenu';
 import { useAmbientURL } from '@/components/settingsUI';
+import type { MenuAnchor } from '@/components/ui';
 import { GENRE_ROWS, PROVIDER_ROWS } from '@/lib/discover';
 import { defaultLayout, FIXED_ROWS, inOrder, type LayoutGroup, saveLayout, usePageLayout } from '@/lib/layout';
+import { setServiceImage, useServiceImages } from '@/lib/serviceArt';
 import { discoverRaw, trendingOrEmpty } from '@/lib/tmdb';
 import { tmdbImage } from '@/lib/utils';
 import type { TMDBItem } from '@/lib/types';
@@ -98,6 +102,7 @@ function useFixedInfo(kind: Kind): Record<string, LiveInfo> {
       continue: cw.length
         ? { text: `${cw.length} bezig`, progress: first && first.duration > 0 ? Math.min(1, first.position / first.duration) : undefined }
         : { text: 'Niets bezig' },
+      services: { text: `${PROVIDER_ROWS.length} diensten` },
       trending: { text: trendingCount === undefined ? 'Laden…' : `${trendingCount.movies + trendingCount.series} in je playlist` },
       recentMovies: recentInfo(library.movies, library.recentMovies.length),
       recentSeries: recentInfo(library.series, library.recentSeries.length),
@@ -160,13 +165,29 @@ export default function EditLayoutScreen() {
   const toggleAll = () =>
     saveLayout(kind, { ...layout, [tab]: { ...values, ...Object.fromEntries(tiles.map((t) => [t.key, !allOn])) } });
 
+  const own = useServiceImages();
+  const [menu, setMenu] = useState<{ id: string; anchor: MenuAnchor }>();
+  // Eerst het menu weg: iOS opent niets boven een venster dat nog sluit
+  const change = (id: string, photo: boolean) => {
+    setMenu(undefined);
+    setTimeout(async () => {
+      try {
+        const picked = photo ? await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 }) : undefined;
+        if (photo && !picked?.assets?.[0]) return;
+        await setServiceImage(id, picked?.assets?.[0].uri);
+      } catch {
+        Alert.alert('Foto niet gelukt', 'Deze foto kon niet worden bewaard. Probeer het nog een keer of kies een andere.');
+      }
+    }, photo ? 350 : 0);
+  };
+
   const contentWidth = Math.min(width, 720) - 32;
   const columns = contentWidth > 520 ? 3 : 2;
   const tileWidth = (contentWidth - (columns - 1) * 12) / columns;
 
   const tile = (t: Tile) => {
     const on = !!values[t.key];
-    const url = images[`${CACHE_VERSION}-${kind}-${tab}-${t.key}`];
+    const url = (tab === 'providers' ? own[t.key] : undefined) ?? images[`${CACHE_VERSION}-${kind}-${tab}-${t.key}`];
     if (tab === 'fixed') {
       const info = fixedInfo[t.key];
       return (
@@ -175,7 +196,7 @@ export default function EditLayoutScreen() {
           <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.08)' }]} />
           <Ionicons name={t.icon} size={28} color="#fff" />
           <View>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>{t.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>{t.label}</Text>
             <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.65)', fontSize: 13, marginTop: 2 }}>{info?.text}</Text>
             {info?.progress !== undefined ? (
               <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)', marginTop: 6, overflow: 'hidden' }}>
@@ -240,10 +261,18 @@ export default function EditLayoutScreen() {
           </Pressable>
         </View>
         <DragGrid key={`${kind}-${tab}-${columns}-${Math.round(tileWidth)}`} ids={tiles.map((t) => t.key)} fixed={tiles[0]?.key === 'continue' ? 1 : 0} columns={columns} width={tileWidth} height={tileWidth * 0.62} gap={12} radius={16}
-          scroller={scroller} onDragging={setDragging} onTap={toggle} checked={(key) => !!values[key]} label={(key) => [byKey.get(key)?.label, tab === 'fixed' ? fixedInfo[key]?.text : undefined].filter(Boolean).join(', ')}
+          scroller={scroller} onDragging={setDragging} onTap={toggle} onMenu={tab === 'providers' ? (id, anchor) => setMenu({ id, anchor }) : undefined} checked={(key) => !!values[key]} label={(key) => [byKey.get(key)?.label, tab === 'fixed' ? fixedInfo[key]?.text : undefined].filter(Boolean).join(', ')}
           onChange={(keys) => saveLayout(kind, { ...layout, order: { ...layout.order, [tab]: keys } })} render={(key) => tile(byKey.get(key)!)} />
       </ScrollView>
-
+      {menu && byKey.has(menu.id) ? (
+        <HoldMenu anchor={menu.anchor} preview={tile(byKey.get(menu.id)!)} onClose={() => setMenu(undefined)} levels={{
+          main: { options: [{ id: 'edit', label: 'Bewerken', icon: <Ionicons name="create-outline" size={21} color="#fff" />, to: 'edit' }] },
+          edit: { title: 'Bewerken', icon: <Ionicons name="create-outline" size={21} color="#fff" />, options: [
+            { id: 'photo', label: own[menu.id] ? 'Andere foto kiezen' : 'Eigen foto kiezen', icon: <Ionicons name="image-outline" size={21} color="#fff" />, checked: !!own[menu.id], onPress: () => change(menu.id, true) },
+            { id: 'auto', label: 'Wisselende beelden', icon: <Ionicons name="film-outline" size={21} color="#fff" />, checked: !own[menu.id], onPress: () => change(menu.id, false) },
+          ] },
+        }} />
+      ) : null}
     </View>
   );
 }

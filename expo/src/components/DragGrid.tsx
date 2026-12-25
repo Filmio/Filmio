@@ -4,20 +4,23 @@ import { Animated, Easing, type GestureResponderEvent, PanResponder, StyleSheet,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Scroller } from './live/ReorderFolders';
 import { reduceMotion } from './motion';
+import type { MenuAnchor } from './ui';
 
 /** Zo lang vasthouden voordat een tegel loskomt; korter is gewoon tikken */
 const HOLD = 240;
 /** Verder bewogen dan dit: dan scrol je, of sleep je echt */
 const SLOP = 8;
+/** Opgepakt en zo lang stilgehouden: dan komt het menu, als de tegel dat heeft */
+const MENU = 420;
 const EDGE = 110;
 
 /**
  * Tegels die je vasthoudt en verschuift, zoals op het beginscherm van je iPhone: de tegel komt omhoog, de rest wiebelt en veert opzij.
  * De eerste `fixed` tegels staan vast: die kun je niet pakken en er kan niets voor.
  */
-export function DragGrid({ ids, fixed = 0, columns, width, height, gap, radius, scroller, render, label, checked, onTap, onDragging, onChange }: {
+export function DragGrid({ ids, fixed = 0, columns, width, height, gap, radius, scroller, render, label, checked, onTap, onMenu, onDragging, onChange }: {
   ids: string[]; fixed?: number; columns: number; width: number; height: number; gap: number; radius: number; scroller: Scroller;
-  render(id: string): ReactNode; label(id: string): string; checked(id: string): boolean; onTap(id: string): void; onDragging(v: boolean): void; onChange(ids: string[]): void;
+  render(id: string): ReactNode; label(id: string): string; checked(id: string): boolean; onTap(id: string): void; /** Vasthouden zonder te verschuiven */ onMenu?(id: string, anchor: MenuAnchor): void; onDragging(v: boolean): void; onChange(ids: string[]): void;
 }) {
   const insets = useSafeAreaInsets();
   const screenH = useWindowDimensions().height;
@@ -98,8 +101,15 @@ export function DragGrid({ ids, fixed = 0, columns, width, height, gap, radius, 
     if (order.current.join('\n') !== signature) onChange(order.current);
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const root = useRef<any>(null);
+  const menu = (id: string) => {
+    const at = slot(order.current.indexOf(id));
+    root.current?.measureInWindow((x: number, y: number) => onMenu?.(id, { x: x + at.x, y: y + at.y, width, height }));
+  };
+
   return (
-    <View style={{ height: Math.ceil(ids.length / columns) * (height + gap) - gap }}>
+    <View ref={root} collapsable={false} style={{ height: Math.ceil(ids.length / columns) * (height + gap) - gap }}>
       {active ? <Animated.View pointerEvents="none" style={{ position: 'absolute', width, height, borderRadius: radius, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.4)', opacity: lift, transform: target.getTranslateTransform() }} /> : null}
       {ids.map((id, i) => {
         const held = active === id;
@@ -110,7 +120,7 @@ export function DragGrid({ ids, fixed = 0, columns, width, height, gap, radius, 
           <Animated.View key={id} style={[{ position: 'absolute', width, height, zIndex: held ? 2 : 1, borderRadius: radius }, held && styles.held,
             { transform: [...spots.get(id)!.getTranslateTransform(), ...(held ? [{ scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] }) }, { rotate: lift.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-2deg'] }) }] : locked ? [] : [{ rotate: wiggle }])] }]}>
             <Tile label={label(id)} checked={checked(id)} onTap={() => onTap(id)} onStep={locked ? undefined : step} onHold={locked ? undefined : (at) => begin(id, at)}
-              onMove={(at) => { drag.at = at; place(); }} onEnd={end}>{render(id)}</Tile>
+              onMenu={onMenu ? () => menu(id) : undefined} onMove={(at) => { drag.at = at; place(); }} onEnd={end}>{render(id)}</Tile>
           </Animated.View>
         );
       })}
@@ -122,18 +132,24 @@ type Point = { x: number; y: number };
 const point = (e: GestureResponderEvent): Point => ({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
 
 /** Tikken, scrollen en vasthouden uit elkaar houden. */
-function Tile({ children, label, checked, ...handlers }: { children: ReactNode; label: string; checked: boolean; onTap(): void; onStep?(by: number): void; onHold?(at: Point): void; onMove(at: Point): void; onEnd(): void }) {
+function Tile({ children, label, checked, ...handlers }: { children: ReactNode; label: string; checked: boolean; onTap(): void; onStep?(by: number): void; onHold?(at: Point): void; onMenu?(): void; onMove(at: Point): void; onEnd(): void }) {
   const latest = useRef(handlers);
   latest.current = handlers;
   const press = useRef(new Animated.Value(1)).current;
-  const touch = useRef({ start: { x: 0, y: 0 }, moved: false, holding: false, timer: undefined as ReturnType<typeof setTimeout> | undefined }).current;
+  const touch = useRef({ start: { x: 0, y: 0 }, moved: false, holding: false, dragged: false, timer: undefined as ReturnType<typeof setTimeout> | undefined }).current;
   useEffect(() => () => clearTimeout(touch.timer), [touch]);
   const pan = useRef((() => {
     const squeeze = (toValue: number) => Animated.spring(press, { toValue, useNativeDriver: true, speed: 38, bounciness: 4 }).start();
+    const letGo = (menu: boolean) => {
+      touch.holding = false;
+      touch.moved = true; // loslaten telt hierna niet meer als tik
+      latest.current.onEnd();
+      if (menu && !touch.dragged) latest.current.onMenu?.();
+    };
     const stop = (tap: boolean) => {
       clearTimeout(touch.timer);
       squeeze(1);
-      if (touch.holding) { touch.holding = false; latest.current.onEnd(); } else if (tap && !touch.moved) latest.current.onTap();
+      if (touch.holding) letGo(tap); else if (tap && !touch.moved) latest.current.onTap();
     };
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -142,28 +158,30 @@ function Tile({ children, label, checked, ...handlers }: { children: ReactNode; 
       onPanResponderTerminationRequest: () => !touch.holding,
       onShouldBlockNativeResponder: () => false,
       onPanResponderGrant: (e) => {
-        Object.assign(touch, { start: point(e), moved: false, holding: false });
+        Object.assign(touch, { start: point(e), moved: false, holding: false, dragged: false });
         squeeze(0.97);
         touch.timer = setTimeout(() => {
           if (touch.moved || !latest.current.onHold) return;
           touch.holding = true;
           squeeze(1);
           latest.current.onHold(touch.start);
+          if (latest.current.onMenu) touch.timer = setTimeout(() => letGo(true), MENU);
         }, HOLD);
       },
       onPanResponderMove: (e) => {
         const at = point(e);
-        if (touch.holding) { latest.current.onMove(at); return; }
-        if (Math.hypot(at.x - touch.start.x, at.y - touch.start.y) > SLOP) { touch.moved = true; clearTimeout(touch.timer); squeeze(1); }
+        const far = Math.hypot(at.x - touch.start.x, at.y - touch.start.y) > SLOP;
+        if (touch.holding) { if (far && !touch.dragged) { touch.dragged = true; clearTimeout(touch.timer); } latest.current.onMove(at); return; }
+        if (far) { touch.moved = true; clearTimeout(touch.timer); squeeze(1); }
       },
       onPanResponderRelease: () => stop(true),
       onPanResponderTerminate: () => stop(false),
     });
   })()).current;
   return (
-    <Animated.View {...pan.panHandlers} accessible accessibilityRole="switch" accessibilityState={{ checked }} accessibilityLabel={label} accessibilityHint={handlers.onHold ? 'Houd vast om te verplaatsen' : undefined}
-      accessibilityActions={[{ name: 'activate' }, ...(handlers.onStep ? [{ name: 'voor', label: 'Naar voren' }, { name: 'na', label: 'Naar achteren' }] : [])]}
-      onAccessibilityAction={(e) => { const a = e.nativeEvent.actionName; if (a === 'activate') handlers.onTap(); else handlers.onStep?.(a === 'voor' ? -1 : 1); }}
+    <Animated.View {...pan.panHandlers} accessible accessibilityRole="switch" accessibilityState={{ checked }} accessibilityLabel={label} accessibilityHint={handlers.onHold ? handlers.onMenu ? 'Houd vast om te bewerken of te verplaatsen' : 'Houd vast om te verplaatsen' : undefined}
+      accessibilityActions={[{ name: 'activate' }, ...(handlers.onStep ? [{ name: 'voor', label: 'Naar voren' }, { name: 'na', label: 'Naar achteren' }] : []), ...(handlers.onMenu ? [{ name: 'bewerken', label: 'Bewerken' }] : [])]}
+      onAccessibilityAction={(e) => { const a = e.nativeEvent.actionName; if (a === 'activate') handlers.onTap(); else if (a === 'bewerken') handlers.onMenu?.(); else handlers.onStep?.(a === 'voor' ? -1 : 1); }}
       style={{ flex: 1, transform: [{ scale: press }] }}>
       {children}
     </Animated.View>
