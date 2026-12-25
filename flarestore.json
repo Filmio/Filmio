@@ -19,19 +19,19 @@
       "tintColor": "#1B2A6B",
       "category": "entertainment",
       "screenshotURLs": [],
-      "version": "1.86.0",
-      "versionDate": "2026-12-25T01:08:28Z",
-      "versionDescription": "- Logo of the film",
-      "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.86.0/Watchtivo.ipa",
-      "size": 47386212,
+      "version": "1.91.4",
+      "versionDate": "2026-12-25T12:55:33Z",
+      "versionDescription": "- Languages behind the information button",
+      "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.91.4/Watchtivo.ipa",
+      "size": 47494870,
       "versions": [
         {
-          "version": "1.86.0",
+          "version": "1.91.4",
           "buildVersion": "1",
-          "date": "2026-12-25T01:08:28Z",
-          "localizedDescription": "- Logo of the film",
-          "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.86.0/Watchtivo.ipa",
-          "size": 47386212,
+          "date": "2026-12-25T12:55:33Z",
+          "localizedDescription": "- Languages behind the information button",
+          "downloadURL": "https://github.com/Watchtivo/Watchtivo/releases/download/v1.91.4/Watchtivo.ipa",
+          "size": 47494870,
           "minOSVersion": "17.4"
         }
       ],
@@ -40,7 +40,7 @@
         "privacy": {
           "NSCameraUsageDescription": "Allow Watchtivo to access your camera",
           "NSFaceIDUsageDescription": "Allow Watchtivo to access your Face ID biometric data.",
-          "NSLocalNetworkUsageDescription": "Watchtivo zoekt op je wifi naar tv's met Chromecast.",
+          "NSLocalNetworkUsageDescription": "Watchtivo zoekt op je wifi naar tv's met Chromecast en speelt films en series van je eigen mediaserver af.",
           "NSMicrophoneUsageDescription": "Allow Watchtivo to access your microphone",
           "NSPhotoLibraryUsageDescription": "Allow Watchtivo to access your photos"
         }
