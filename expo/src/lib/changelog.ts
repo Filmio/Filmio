@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.86.1', date: '2026-12-25', title: "A calmer reminder bell",
+    intro: "The bell on episodes you set a reminder for looks simpler.",
+    improved: [
+      { title: "Only the bell", text: "When you set a reminder for an episode that is not out yet, you now see just a white bell in the corner of that episode on the page of the series. The white circle behind it is gone, so it stands out less against the picture." },
+    ],
+  },
+  {
     version: '1.86.0', date: '2026-12-25', title: "Logos for films in the player",
     intro: "The player now shows the logo of a film, just like with series.",
     added: [

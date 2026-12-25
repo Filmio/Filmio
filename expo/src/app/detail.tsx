@@ -51,9 +51,7 @@ function SoonCard({ logoURL, title, label, date, reminded, onHold }: { logoURL?:
       <View ref={card} collapsable={false} style={{ width: 274, height: 154, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.1)' }}>
         <View style={{ opacity: 0.55 }}><TitleLogo logoURL={logoURL} title={title} maxWidth={246} maxHeight={96} /></View>
         {reminded ? (
-          <View style={{ position: 'absolute', right: 8, top: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="notifications" size={16} color="#000" />
-          </View>
+          <Ionicons name="notifications" size={20} color="#fff" style={{ position: 'absolute', right: 12, top: 12 }} />
         ) : null}
       </View>
       <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.6)', fontSize: 17, fontWeight: '600', marginTop: 4 }}>{label}</Text>
