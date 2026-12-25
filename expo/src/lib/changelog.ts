@@ -26,6 +26,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.92.0', date: '2026-12-25', title: "Smoother opening",
+    intro: "The app starts more calmly and a few loose ends are solved.",
+    improved: [
+      { title: "The logo glides up", text: "The movement of the logo when you open the app still stuttered, because the wall of posters behind it was redrawn all the time and the app was sometimes building its pages at that very moment. The posters now stand still for that short moment and everything heavy waits until the logo has arrived. The same goes for the moment you choose a profile." },
+      { title: "Jellyfin has its own icon", text: "Under Settings, Connections and under Add account you now recognise your Jellyfin server by its own icon." },
+    ],
+    fixed: [
+      { title: "Finished films in Continue watching", text: "A film that you finished on another device through your Jellyfin server could stay in Continue watching. It now disappears by itself." },
+      { title: "Play button", text: "If something went wrong while looking for sources, the ring in the play button could keep spinning. It now always stops, and you can simply try again." },
+    ],
+  },
+  {
     version: '1.91.8', date: '2026-12-25', title: "The play button stays in place",
     intro: "Looking for sources is now shown inside the button.",
     improved: [

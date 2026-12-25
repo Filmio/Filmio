@@ -13,6 +13,7 @@ import { NotificationsPage } from '@/components/settings/NotificationsPage';
 import { StoragePage, WatchStatePage } from '@/components/settings/OtherPages';
 import { ButtonsPage, LanguagePage, PicturePage, PlayerPage, SubtitlesPage } from '@/components/settings/PlayerPages';
 import type { AccountInfo, Playlist } from '@/lib/types';
+import { JELLYFIN_ICON } from '@/components/PlaylistForm';
 import { SettingsCard, SettingsRow, SettingsScreen, SettingsSwitch } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
 import { ProfileAvatar } from '@/components/ui';
@@ -68,7 +69,7 @@ function Connections() {
     <>
       <SettingsCard title="Accounts">
         {library.playlists.map((p) => (
-          <SettingsRow key={p.id} icon={{ ion: 'person-circle-outline' }} label={p.name} subtitle={accountStatusLine(p, infos[p.id])}
+          <SettingsRow key={p.id} icon={p.kind === 'jellyfin' ? JELLYFIN_ICON : { ion: 'person-circle-outline' }} label={p.name} subtitle={accountStatusLine(p, infos[p.id])}
             onPress={() => router.push({ pathname: '/account', params: { id: p.id } })} />
         ))}
         <SettingsRow icon={{ ion: 'add-circle-outline' }} label="Account toevoegen" onPress={() => router.push('/add-account')} last />

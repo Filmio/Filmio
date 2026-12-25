@@ -8,6 +8,7 @@ import { AppState } from 'react-native';
 import { type EPG, loadEPG, tidy } from '@/lib/epg';
 import { forgetJellyfin, jellyfin, type ServerTitle, type SourceVersion } from '@/lib/jellyfin';
 import { engineAvailable } from '@/components/player/engines';
+import { whenStill } from '@/lib/calm';
 import { loadM3U, XtreamClient } from '@/lib/playlist';
 import { detailsOrUndefined, setMdblistMetadataKey } from '@/lib/tmdb';
 import { simklLink } from '@/lib/simkl';
@@ -513,7 +514,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       setSnapshots(cached);
       setReady(true);
       // Tv-gids van de vorige keer tonen tot de nieuwe binnen is
-      readEPG(settings.activeProfileID).then((old) => { if (old) setEPG((cur) => (Object.keys(cur).length ? cur : old)); });
+      whenStill().then(() => readEPG(settings.activeProfileID)).then(async (old) => { await whenStill(); if (old) setEPG((cur) => (Object.keys(cur).length ? cur : old)); });
       // Pas vernieuwen nadat bij "Wie kijkt er?" een profiel is gekozen
       if (settings.showWhoOnStart) await waitForWho(); else markWhoDone();
       if (!mounted.current) return; // ander profiel gekozen: die bibliotheek vernieuwt zelf

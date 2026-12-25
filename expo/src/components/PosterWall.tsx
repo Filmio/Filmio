@@ -40,8 +40,11 @@ async function fetchPosters() {
   }
 }
 
-/** Schuine wand met posters van populaire films en series, die langzaam naar beneden schuift. */
-export function PosterWall() {
+/**
+ * Schuine wand met posters van populaire films en series, die langzaam naar beneden schuift.
+ * frozen: even stil, als één plaatje. Dan hoeft het toestel niet elk beeldje alle posters opnieuw te tekenen terwijl er iets anders beweegt.
+ */
+export function PosterWall({ frozen = false }: { frozen?: boolean }) {
   const { width, height } = useWindowDimensions();
   const [posters, setPosters] = useState<string[]>(known);
   useEffect(() => {
@@ -56,10 +59,10 @@ export function PosterWall() {
   const columns = Math.ceil((width * 1.5) / (w + GAP)) + 1;
   const rows = Math.ceil((height * 1.35) / (h + GAP));
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View pointerEvents="none" shouldRasterizeIOS={frozen} renderToHardwareTextureAndroid={frozen} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={{ position: 'absolute', flexDirection: 'row', gap: GAP, left: (width - columns * (w + GAP)) / 2, top: -height * 0.24, transform: [{ rotate: TILT }] }}>
         {Array.from({ length: columns }, (_, c) => (
-          <Column key={c} seconds={SECONDS[c % SECONDS.length]} span={rows * (h + GAP)}
+          <Column key={c} frozen={frozen} seconds={SECONDS[c % SECONDS.length]} span={rows * (h + GAP)}
             // Elke kolom andere titels; de reeks staat er twee keer, zodat hij zonder sprong doorloopt
             items={Array.from({ length: rows }, (_, r) => ({ url: posters.length ? posters[(c * rows + r) % posters.length] : undefined, color: EMPTY[(c * 3 + r) % EMPTY.length] }))} w={w} h={h} />
         ))}
@@ -68,14 +71,18 @@ export function PosterWall() {
   );
 }
 
-function Column({ items, seconds, span, w, h }: { items: { url?: string; color: string }[]; seconds: number; span: number; w: number; h: number }) {
+function Column({ items, seconds, span, w, h, frozen }: { frozen: boolean; items: { url?: string; color: string }[]; seconds: number; span: number; w: number; h: number }) {
   const v = useRef(new Animated.Value(0)).current;
+  const at = useRef(0);
   useEffect(() => {
-    if (reduceMotion()) return;
-    const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: seconds * 1000, easing: Easing.linear, useNativeDriver: true }));
-    loop.start();
-    return () => loop.stop();
-  }, [v, seconds]);
+    if (reduceMotion() || frozen) return;
+    let alive = true;
+    // Verder vanaf waar hij stond; aan het eind weer vooraan, want de reeks staat er twee keer
+    const run = (from: number) => Animated.timing(v, { toValue: 1, duration: seconds * 1000 * (1 - from), easing: Easing.linear, useNativeDriver: true })
+      .start(({ finished }) => { if (!finished || !alive) return; v.setValue(0); at.current = 0; run(0); });
+    run(at.current);
+    return () => { alive = false; v.stopAnimation((x) => { at.current = x % 1; }); };
+  }, [v, seconds, frozen]);
   return (
     <Animated.View style={{ gap: GAP, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-span, 0] }) }] }}>
       {[...items, ...items].map((p, i) => (
