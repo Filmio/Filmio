@@ -106,7 +106,7 @@ function useFixedInfo(kind: Kind): Record<string, LiveInfo> {
       recentSeries: recentInfo(library.series, library.recentSeries.length),
       newEpisodes: { text: 'Van series die je volgt' },
       because: { text: 'Wat hierop lijkt' },
-      surprise: { text: 'Laat het rad kiezen' },
+      surprise: { text: 'Laat de kaarten kiezen' },
       topRated: { text: 'De beste scores' },
       short: { text: 'Tot 1,5 uur' },
       collections: { text: 'Alle delen bij elkaar' },

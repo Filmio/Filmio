@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.90.1', date: '2026-12-25', title: "Pick a card with Verras me",
+    intro: "Verras me shows its choice in a calmer way.",
+    improved: [
+      { title: "Three cards instead of a wheel", text: "After the questions in Verras me, posters no longer rush past. Three closed cards are shuffled, one comes forward and turns over to show your film or series. The page then takes on the colours of that title. With the round arrow you shuffle again. The questions stay the same." },
+    ],
+  },
+  {
     version: '1.90.0', date: '2026-12-25', title: "A page of its own for each streaming service",
     intro: "Tap a service and you get a full page with rows, instead of one long list.",
     added: [

@@ -77,7 +77,7 @@ export function DownloadsRow({ list }: { list: Download[] }) {
   );
 }
 
-/** Verras me: opent de pagina met een paar vragen en het posterrad. */
+/** Verras me: opent de pagina met een paar vragen en de drie kaarten. */
 export function SurpriseCard({ kind, posters }: { kind: 'all' | 'movie' | 'series'; posters: string[] }) {
   return (
     <View style={{ paddingHorizontal: Theme.pad }}>
