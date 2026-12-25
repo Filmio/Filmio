@@ -80,6 +80,8 @@ export interface SourceOption {
   /** Derde regel: categorie of bestandstype */
   detail?: string;
   tech?: StreamTech;
+  /** De gegevens zijn al bekend: meteen tonen, en intussen aanvullen uit het bestand */
+  known?: boolean;
   loadTech?: () => Promise<StreamTech | undefined>;
   play(): void;
 }
@@ -176,7 +178,9 @@ function distinct(options: SourceOption[]): SourceOption[] {
   const seen = new Set<string>();
   return options.filter((o) => {
     const file = o.tech?.sizeBytes && o.tech.duration ? `${o.tech.sizeBytes}|${o.tech.duration}` : undefined;
-    const keys = [o.url?.split(/[?#]/)[0], file].filter((k): k is string => !!k);
+    // Op een Jellyfin-server hebben alle versies hetzelfde adres, met de versie erachter
+    const version = o.url?.match(/[?&]mediaSourceId=[^&]+/i)?.[0] ?? '';
+    const keys = [o.url && o.url.split(/[?#]/)[0] + version, file].filter((k): k is string => !!k);
     if (keys.some((k) => seen.has(k))) return false;
     keys.forEach((k) => seen.add(k));
     return true;

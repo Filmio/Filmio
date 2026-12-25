@@ -327,7 +327,7 @@ export default function DetailScreen() {
     // Reageert de server niet, dan gewoon proberen wat hij zelf als eerste geeft
     const list = await inTime(library.versions(playlistID, serverID).catch(() => undefined), others ? 15_000 : 40_000, undefined);
     if (!list) return standard ? [{ id: serverID, playlistName: name, rawName: title, episode, play: () => start(standard) }] : [];
-    return list.map((x) => ({ id: x.id, playlistName: name, rawName: x.name, episode, detail: name, tech: x.tech, play: () => start(x.url) }));
+    return list.map((x) => ({ id: x.id, playlistName: name, rawName: x.name, episode, detail: name, tech: x.tech, known: !!x.tech?.resolution, url: x.tech?.sure?.audio && x.tech.sure.subtitles ? undefined : x.url, play: () => start(x.url) }));
   };
   const nothing = () => Alert.alert('Geen bron gevonden', 'Er is op dit moment niets om af te spelen voor deze titel.');
 

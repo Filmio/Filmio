@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.91.4', date: '2026-12-25', title: "Sound and subtitles of Jellyfin versions",
+    intro: "The information button in Choose source now tells you just as much about your server as about your playlists.",
+    improved: [
+      { title: "Languages behind the information button", text: "Tap the i next to a version from your Jellyfin server to see which spoken languages and which subtitles are in it. If you chose a preferred language in the settings, a tick or a cross shows whether it is there. When the server does not know for certain, Watchtivo also looks at the file itself." },
+    ],
+  },
+  {
     version: '1.91.3', date: '2026-12-25', title: "Playlist and Jellyfin side by side",
     intro: "Using a playlist together with a Jellyfin server could make some pages look wrong. That is solved, and subtitles in large 4K files now work in the Watchtivo app.",
     fixed: [
