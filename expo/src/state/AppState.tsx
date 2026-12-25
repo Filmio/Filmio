@@ -4,6 +4,7 @@ import { setPlayerProfile } from '@/lib/playerSession';
 import { setSourceProfile } from '@/lib/sources';
 import { channelCleaner, cleanCategories } from '@/lib/cleanNames';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import { type EPG, loadEPG, tidy } from '@/lib/epg';
 import { loadM3U, XtreamClient } from '@/lib/playlist';
 import { setMdblistMetadataKey } from '@/lib/tmdb';
@@ -102,6 +103,8 @@ function keepIncomplete(next: LibrarySnapshot, old: LibrarySnapshot | undefined)
   }
 }
 
+/** Zo oud mag de tv-gids hooguit worden als de app open blijft */
+const GUIDE_MAX = 10 * 3600_000;
 const refreshMS = (v?: PlaylistRefresh) => PLAYLIST_REFRESH.find((r) => r.value === v)?.ms ?? 0;
 
 /** Algemene vernieuwinstelling (van vroeger; geldt nog voor playlists zonder eigen keuze). */
@@ -303,6 +306,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
   const loadAllEPG = useCallback(async (show: (detail: string, f: number) => void, skip?: Set<string>): Promise<boolean> => {
     const result: EPG = {};
     let loaded = false;
+    let empty = false;
     // Alle bronnen verzamelen: per playlist de provider-EPG (tenzij uit) en de aangepaste bronnen
     const jobs: { url: string; ids: Set<string>; replay: Set<string>; playlist: string }[] = [];
     const done = new Set<string>();
@@ -325,12 +329,18 @@ function LibraryProvider({ children }: { children: ReactNode }) {
           new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 90_000)),
         ]);
         // Eerdere bronnen gaan voor; latere vullen alleen ontbrekende zenders aan
-        if (part) { for (const [k, v] of Object.entries(part)) if (!result[k]?.length) result[k] = v; loaded = true; done.add(jobs[i].playlist); }
+        // Een lege tv-gids (server druk of even stuk) mag de goede van de vorige keer niet wissen
+        if (part && !Object.keys(part).length) { empty = true; done.add(jobs[i].playlist); }
+        else if (part) { for (const [k, v] of Object.entries(part)) if (!result[k]?.length) result[k] = v; loaded = true; done.add(jobs[i].playlist); }
       } catch {
         // Tv-gids is optioneel
       } finally {
         active = false;
       }
+    }
+    if (done.size) {
+      for (const id of done) epgTimes.current[id] = Date.now();
+      writeString(profileKey(EPG_TIMES, profileRef.current), JSON.stringify(epgTimes.current));
     }
     if (loaded) {
       // Overgeslagen playlists houden hun eerder opgehaalde tv-gids
@@ -342,12 +352,10 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       epgAtRef.current = Date.now();
       setEPGAt(epgAtRef.current);
       writeString(profileKey(EPG_AT, profileRef.current), String(epgAtRef.current));
-      for (const id of done) epgTimes.current[id] = epgAtRef.current;
-      writeString(profileKey(EPG_TIMES, profileRef.current), JSON.stringify(epgTimes.current));
       show('Tv-gids vernieuwen · EPG', 1);
       await new Promise((r) => setTimeout(r, 350));
     }
-    return loaded || !jobs.length;
+    return loaded || empty || !jobs.length;
   }, []);
 
   /** Alle playlists behalve deze: hun tv-gids blijft zoals hij was. */
@@ -435,7 +443,9 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     if (p.enabled === false || p.showLive === false) return false;
     const ms = refreshMS(p.epgRefresh);
     if (ms < 0) return false; // handmatig
-    return ms === 0 ? startup : Date.now() - (epgTimes.current[p.id] ?? epgAtRef.current) >= ms;
+    const age = Date.now() - (epgTimes.current[p.id] ?? epgAtRef.current);
+    // "Bij opstarten": blijft de app dagen open staan, dan is de tv-gids op een gegeven moment op
+    return ms === 0 ? startup || age >= GUIDE_MAX : age >= ms;
   };
   const isDue = (p: Playlist, startup: boolean) => {
     if (p.enabled === false) return false;
@@ -488,13 +498,17 @@ function LibraryProvider({ children }: { children: ReactNode }) {
 
   // Elke 4/6/8/12/24 uur: zolang de app open is periodiek controleren.
   useEffect(() => {
-    const timer = setInterval(() => {
+    const check = () => {
+      if (!snapshotsRef.current || !Object.keys(snapshotsRef.current).length) return;
       const due = playlistsRef.current.filter((p) => policyMS(p) > 0 && isDue(p, false));
       const guides = playlistsRef.current.filter((p) => isGuideDue(p, false));
       if (due.length) refreshPlaylists(due, guides);
       else if (guides.length && !loadingRef.current) loadAllEPG(() => {}, others(guides));
-    }, 5 * 60_000);
-    return () => clearInterval(timer);
+    };
+    const timer = setInterval(check, 5 * 60_000);
+    // Terug in de app: meteen kijken, want op de achtergrond loopt er niets
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') check(); });
+    return () => { clearInterval(timer); sub.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshPlaylists]);
 

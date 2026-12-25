@@ -74,13 +74,13 @@ export function tidy(programmes: Programme[]): Programme[] {
 }
 
 /**
- * Haalt de tv-gids op en bewaart alleen programma's van 2 uur (terugkijken: een dag) terug tot 18 uur vooruit voor zenders
+ * Haalt de tv-gids op en bewaart alleen programma's van 2 uur (terugkijken: een dag) terug tot 25 uur vooruit voor zenders
  * uit de playlist. Snelle verwerking met indexOf (geen zware regex) in kleine stukjes.
  */
 export async function loadEPG(url: string, channelIDs: Set<string>, replayIDs: Set<string>, onProgress: (fraction: number) => void, onText?: (text: string) => void, /** false = niet meer nodig, bijvoorbeeld na een time-out */ isActive: () => boolean = () => true): Promise<EPG> {
   const text = await downloadText(url, (f) => onProgress(f * 0.8), 60000, 150 * 1024 * 1024);
   const now = Date.now();
-  const horizon = now + 18 * 3600_000;
+  const horizon = now + 25 * 3600_000;
   const epg: EPG = {};
   let pos = 0;
   let count = 0;

@@ -216,6 +216,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     reviving.current = undefined;
     wantsPlay.current = true;
     chosenTracks.current = { audio: false, subtitles: false };
+    wantedSubtitle.current = { tries: 0 };
     setStatus('loading'); setErrorText(undefined); setStarted(false); setPlaying(true); setCue(''); setTracks(NO_TRACKS);
     stalls.current = [];
     lag.current = undefined;
@@ -282,7 +283,18 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const groups = useLiveGroups(library.snapshot, live ? library.playlists : []);
   const channel = useMemo(() => (live ? library.snapshot.channels.find((c) => c.id === request.itemID) : undefined), [live, library.snapshot, request.itemID]);
   const folder = useMemo(() => (channel ? groups.flatMap((g) => g.folders).find((f) => f.channels.some((c) => c.id === channel.id)) : undefined), [groups, channel]);
-  const programmes = channel?.epgID ? library.epg[channel.epgID] : undefined;
+  const kept = channel?.epgID ? library.epg[channel.epgID] : undefined;
+  // Staat er in de tv-gids van de app niets (meer) voor nu, dan bij de aanbieder zelf kijken
+  const [asked, setAsked] = useState<{ channel: string; list: Programme[] }>();
+  const missing = !!channel && !nowAndNext(kept, now).now;
+  useEffect(() => {
+    if (!channel || !missing) return;
+    let alive = true;
+    const t = setTimeout(() => { library.channelGuide(channel).then((list) => { if (alive) setAsked({ channel: channel.id, list }); }).catch(() => {}); }, 1200);
+    return () => { alive = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channel?.id, missing]);
+  const programmes = missing && asked?.channel === channel?.id && asked?.list.length ? asked.list : kept;
   const guide = nowAndNext(programmes, now);
   // Terugkijken: de tv-gids van die dag erbij zoeken, voor het programma van toen en wat erna kwam
   const aired = request.aired;
@@ -469,6 +481,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
 
   // MARK: Taal van geluid en ondertiteling (Instellingen → Speler)
   const chosenTracks = useRef({ audio: false, subtitles: false });
+  /** De ondertitel die aan hoort te staan. Een groot bestand is soms nog aan het openen en vergeet de keuze: dan nog eens vragen */
+  const wantedSubtitle = useRef<{ id?: string; tries: number }>({ tries: 0 });
+  const selectSubtitle = (id?: string) => { wantedSubtitle.current = { id, tries: 0 }; surface.current?.selectSubtitle(id); };
   const onTracks = (t: TrackState) => {
     const next = { ...t };
     // AetherEngine meldt de sporen soms voordat hij weet welk er speelt; te vroeg kiezen laat hem de zender opnieuw laden
@@ -482,8 +497,14 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       const wanted = choices.subtitles === 'always' || choices.subtitles === (live ? 'live' : 'vod');
       const pick = (wanted ? findTrack(t.subtitles, choices.subtitleLang) : undefined)
         ?? (choices.forced ? findTrack(t.subtitles, choices.subtitleLang || 'nl', true) : undefined);
-      if (pick && pick.id !== t.subtitleID) { surface.current?.selectSubtitle(pick.id); next.subtitleID = pick.id; }
-      else if (!pick && !wanted && t.subtitleID) { surface.current?.selectSubtitle(undefined); next.subtitleID = undefined; }
+      if (pick && pick.id !== t.subtitleID) { selectSubtitle(pick.id); next.subtitleID = pick.id; }
+      else if (!pick && !wanted && t.subtitleID) { selectSubtitle(undefined); next.subtitleID = undefined; }
+    } else {
+      const want = wantedSubtitle.current;
+      if (want.id && want.id !== t.subtitleID && t.subtitles.some((x) => x.id === want.id)) {
+        if (want.tries < 3) { want.tries += 1; surface.current?.selectSubtitle(want.id); }
+        next.subtitleID = want.id;
+      }
     }
     setTracks(next);
   };
@@ -585,7 +606,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     if (live) {
       const difference = Date.now() / 1000 - position;
       lag.current = shift ? shift.from / 1000 : Math.min(lag.current ?? difference, difference);
-      const late = Math.max(0, Math.round(difference - lag.current));
+      let late = Math.max(0, Math.round(difference - lag.current));
+      // Verder achter dan de zender openstaat kan niet: dan begon de speler opnieuw te tellen
+      if (!shift && openedAt.current && late > (Date.now() - openedAt.current) / 1000 + 30) { lag.current = difference; late = 0; }
       const from = resumed.current;
       if (from && !shift) {
         const since = (Date.now() - from.at) / 1000;
@@ -709,8 +732,8 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   ];
   const menuItems: MenuItem[] = menu?.kind === 'cast' ? castItems : menu?.kind === 'subtitles'
     ? [
-        { key: 'off', label: 'Uit', checked: !tracks.subtitleID, onPress: () => { surface.current?.selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
-        ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { surface.current?.selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
+        { key: 'off', label: 'Uit', checked: !tracks.subtitleID, onPress: () => { selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
+        ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
       ]
     : menu?.kind === 'audio'
       ? tracks.audio.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.audioID === t.id, onPress: () => { surface.current?.selectAudio(t.id); setTracks((x) => ({ ...x, audioID: t.id })); } }))

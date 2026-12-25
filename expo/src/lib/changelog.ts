@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.87.1', date: '2026-12-25', title: "Programme information back in the player",
+    intro: "While watching live TV you see again which programme is on, also when the app has been open for a long time.",
+    fixed: [
+      { title: "No programme information with live TV", text: "The player could say \"Geen programma-informatie\" while there was a TV guide. The app kept the guide for only 18 hours and refreshed it when you started the app. If the app stayed open in the background, the guide ran out. It now refreshes when you return to the app and the guide is older than 10 hours, and it keeps the programmes of the next 25 hours. If you chose to refresh the guide only by hand, that stays the same." },
+      { title: "The player looks further", text: "Is there still nothing in the guide for the channel you are watching? The player now asks your provider for the programmes of that channel. This takes a second or two." },
+      { title: "A failed update no longer empties the guide", text: "If your provider sent an empty guide, for example because the server was busy, it replaced the good one. Watchtivo now keeps the guide it already had." },
+    ],
+  },
+  {
     version: '1.87.0', date: '2026-12-25', title: "Streaming services on your page",
     intro: "Browse by streaming service with tiles that change picture by themselves, and go back to the top with one tap.",
     added: [

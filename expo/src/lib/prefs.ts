@@ -217,12 +217,12 @@ const REGIONAL: Record<string, RegExp> = {
 const EXTRA = /\b(sdh|cc|hi)\b|slechthorend|hearing|commenta/i;
 
 /** Beste spoor in deze taal; geforceerde ondertitels (alleen voor anderstalige stukjes) tellen apart. */
-export function findTrack<T extends { label: string; language?: string }>(tracks: T[], code: string, forced = false): T | undefined {
+export function findTrack<T extends { label: string; language?: string; picture?: string }>(tracks: T[], code: string, forced = false): T | undefined {
   const test = LANGUAGES.find((l) => l.code === code)?.test;
   if (!test) return undefined;
   const same = tracks.filter((t) => isForced(t.label) === forced && ((t.language && test.test(t.language)) || test.test(t.label)));
-  // Liefst de gewone versie: Vlaams, Braziliaans enz. of met beschrijving van geluiden alleen als er niets anders is
-  const odd = (t: T) => (REGIONAL[code]?.test(`${t.language ?? ''} ${t.label}`) ? 2 : 0) + (EXTRA.test(t.label) ? 1 : 0);
+  // Liefst tekst (die volgt je eigen stijl) en de gewone versie: een plaatje, Vlaams, Braziliaans enz. of met beschrijving van geluiden alleen als er niets anders is
+  const odd = (t: T) => (REGIONAL[code]?.test(`${t.language ?? ''} ${t.label}`) ? 2 : 0) + (EXTRA.test(t.label) ? 1 : 0) + (t.picture ? 0.5 : 0);
   return same.reduce<T | undefined>((best, t) => (!best || odd(t) < odd(best) ? t : best), undefined);
 }
 
