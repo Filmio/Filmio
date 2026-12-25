@@ -13,7 +13,7 @@ private final class SafeOptions: KSOptions {
         if deinterlace { super.process(assetTrack: assetTrack) }
     }
 
-    /// Live tv met de buffer op automatisch: snel beginnen, en na een hapering steeds wat meer voorraad opbouwen
+    /// Buffer op automatisch: snel beginnen, en na een hapering steeds wat meer voorraad opbouwen
     var adaptive = false
     private var running = false
 
@@ -106,7 +106,8 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
         if let buffer = options["buffer"] as? Double, buffer > 0 {
             ks.preferredForwardBufferDuration = buffer
             ks.maxBufferDuration = max(buffer * 2, 30)
-        } else if isLive {
+        } else {
+            // Ook films en series: beginnen zodra er een seconde binnen is. De voorraad groeit daarna vanzelf door tot het maximum
             ks.adaptive = true
             ks.preferredForwardBufferDuration = 1
             ks.maxBufferDuration = 45

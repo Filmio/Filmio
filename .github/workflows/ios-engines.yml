@@ -36,6 +36,7 @@ env:
   EXPO_PUBLIC_TRAKT_ID: ${{ secrets.TRAKT_ID }}
   EXPO_PUBLIC_SIMKL_ID: ${{ secrets.SIMKL_ID }}
   EXPO_PUBLIC_TVDB_KEY: ${{ secrets.TVDB_KEY }}
+  EXPO_PUBLIC_OPENSUBTITLES_KEY: ${{ secrets.OPENSUBTITLES_KEY }}
   FILTER: "error:|warning: unre|BUILD|TEST|Resolved|@ [0-9]|MELDING|GELUKT|INFO|Test Case|XCTAssert|failed"
 
 jobs:
