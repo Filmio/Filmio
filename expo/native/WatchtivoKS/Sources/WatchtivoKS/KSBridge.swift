@@ -71,6 +71,9 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
     private weak var container: UIView?
     private var isLive = false
     private var startAt = 0.0
+    private var address = ""
+    /// Haalt beelden uit de film voor boven de tijdbalk. Zit bij AetherEngine; ontbreekt die, dan alleen de tijd
+    private var stills: NSObject?
     private var gravity = UIView.ContentMode.scaleAspectFit
     private var lastSent = 0.0
     private var lastCue = ""
@@ -86,6 +89,7 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
             return
         }
         self.container = container
+        address = text
         isLive = options["live"] as? Bool ?? false
         startAt = isLive ? 0 : options["startAt"] as? Double ?? 0
 
@@ -122,8 +126,8 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
             ks.formatContextOptions["seg_max_retry"] = 3
         }
         if startAt > 5 { ks.startPlayTime = startAt }
-        // Live tv speelt vanzelf in een klein venster verder als je naar je beginscherm gaat; films en series niet
-        ks.canStartPictureInPictureAutomaticallyFromInline = isLive
+        // Ga je naar je beginscherm, dan speelt het vanzelf in het venster van de iPhone verder
+        ks.canStartPictureInPictureAutomaticallyFromInline = true
         send(["type": "status", "status": "loading"])
         let layer = KSPlayerLayer(url: url, isAutoPlay: true, options: ks, delegate: self)
         self.layer = layer
@@ -159,7 +163,7 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
             if !chapters.isEmpty { send(["type": "chapters", "chapters": chapters.map { ["title": $0.title, "start": $0.start, "end": $0.end] as [String: Any] }]) }
         case .bufferFinished:
             // KSPlayer kan het venster tussendoor opnieuw aanmaken, en dan is deze keuze weg
-            layer.player.pipController?.canStartPictureInPictureAutomaticallyFromInline = isLive
+            layer.player.pipController?.canStartPictureInPictureAutomaticallyFromInline = true
             send(["type": "status", "status": "ready"])
             send(["type": "playing", "playing": true])
         case .paused:
@@ -256,12 +260,23 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
             pictures.items = []
             if value.length == 0 { lastCue = ""; send(["type": "cue", "text": ""]) }
             sendTracks()
+        case "still": still(value as String)
         case "aspect":
             gravity = value == "cover" ? .scaleAspectFill : value == "fill" ? .scaleToFill : .scaleAspectFit
             layer.player.contentMode = gravity
             pictures.gravity = gravity
         default: break
         }
+    }
+
+    /// "nummer|seconden|1 als er een tweede verbinding open mag". KSPlayer zelf kan dit niet zonder die verbinding.
+    private func still(_ question: String) {
+        if question.hasSuffix("|1"), stills == nil { stills = (NSClassFromString("WatchtivoStills") as? NSObject.Type)?.init() }
+        guard question.hasSuffix("|1"), let stills else {
+            send(["type": "still", "id": String(question.prefix { $0 != "|" }), "image": ""])
+            return
+        }
+        _ = stills.perform(NSSelectorFromString("ask:"), with: ["url": address, "question": question, "sender": self] as NSDictionary)
     }
 
     @objc public func streamInfo() -> NSDictionary {
@@ -288,6 +303,8 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
     @objc public func stop() {
         guard let layer else { return }
         self.layer = nil
+        _ = stills?.perform(NSSelectorFromString("stop"))
+        stills = nil
         layer.delegate = nil
         layer.pause()
         layer.stop()

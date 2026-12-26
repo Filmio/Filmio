@@ -51,6 +51,9 @@ final class PlaybackTests: XCTestCase {
         }
         bridge.command("seek", value: "15")
         try await wait("springen") { position > 15.5 && position < 25 }
+        // Zonder AetherEngine erbij komt er een leeg antwoord
+        bridge.command("still", value: "1|30|1")
+        try await wait("antwoord zonder beeld") { last("still")?["id"] as? String == "1" }
         bridge.command("pause", value: "")
         try await wait("pauze") { last("playing")?["playing"] as? Bool == false }
         bridge.command("play", value: "")

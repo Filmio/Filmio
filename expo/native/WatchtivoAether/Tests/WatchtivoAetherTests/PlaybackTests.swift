@@ -51,6 +51,12 @@ final class PlaybackTests: XCTestCase {
             bridge.command("subtitle", value: id as NSString)
             try await wait("ondertitel") { last("cue")?["text"] as? String == "Watchtivo ondertitel" }
         }
+        // Beeld voor boven de tijdbalk
+        for n in 1...40 where (last("still")?["image"] as? String ?? "").isEmpty {
+            bridge.command("still", value: "\(n)|30|1" as NSString)
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        XCTAssertTrue((last("still")?["image"] as? String ?? "").hasPrefix("data:image/jpeg"))
         bridge.command("pause", value: "")
         try await wait("pauze") { last("playing")?["playing"] as? Bool == false }
         bridge.command("play", value: "")

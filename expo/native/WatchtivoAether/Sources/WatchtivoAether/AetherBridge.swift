@@ -25,9 +25,11 @@ public final class AetherBridge: NSObject {
     /// Gekozen ondertitel. Kiest de app die terwijl een groot bestand nog opent, dan bij het eerste beeld nog eens
     private var earlySubtitle: Int?
     private var started = false
-    /// Klein venster buiten de app, alleen bij live tv
+    /// Klein venster buiten de app
     private var pip: AVPictureInPictureController?
     private weak var pipLayer: AVPlayerLayer?
+    /// Beelden voor boven de tijdbalk, via een tweede verbinding; alleen als de app dat goedvindt
+    private var frames: FrameExtractor?
 
     @objc public override init() { super.init() }
 
@@ -157,10 +159,10 @@ public final class AetherBridge: NSObject {
         engine.$subtitleTracks.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.sendTracks() }.store(in: &subscriptions)
     }
 
-    /// Live tv speelt vanzelf in een klein venster verder als je naar je beginscherm gaat; films en series niet.
+    /// Ga je naar je beginscherm, dan speelt het vanzelf in het venster van de iPhone verder.
     /// AetherEngine toont beeld op twee manieren (via de speler van Apple of zelf getekend), elk met een eigen venster.
     private func preparePip(software source: SoftwarePiPSource?) {
-        guard isLive, Self.owner === self, let engine, AVPictureInPictureController.isPictureInPictureSupported() else { return }
+        guard Self.owner === self, let engine, AVPictureInPictureController.isPictureInPictureSupported() else { return }
         if let source {
             pipLayer = nil
             pip = source.makePictureInPictureController()
@@ -247,10 +249,26 @@ public final class AetherBridge: NSObject {
             shownPictures = []
             pictures.items = []
             if value.length == 0 { engine.clearSubtitle() } else { engine.selectSubtitleTrack(index: value.integerValue) }
+        case "still": still(value as String)
+        case "stillsDone": Task { await engine.releaseScrubPreviewDecoders() }
         case "aspect":
             engine.videoGravity = value == "cover" ? .resizeAspectFill : value == "fill" ? .resize : .resizeAspect
             pictures.gravity = value == "cover" ? .scaleAspectFill : value == "fill" ? .scaleToFill : .scaleAspectFit
         default: break
+        }
+    }
+
+    /// "nummer|seconden|1 als er een tweede verbinding open mag". Eerst wat de speler al binnen heeft.
+    private func still(_ question: String) {
+        guard let ask = StillQuestion(question), let engine else { return }
+        Task { [weak self] in
+            var image = await engine.scrubThumbnail(atSeconds: ask.seconds, maxWidth: 400)
+            if image == nil, ask.extra, let self, Self.owner === self {
+                if self.frames == nil { self.frames = engine.makeFrameExtractor() }
+                image = await self.frames?.thumbnail(at: ask.seconds, maxWidth: 400)
+            }
+            guard let self, Self.owner === self else { return }
+            self.send(ask.answer(image))
         }
     }
 
@@ -282,6 +300,8 @@ public final class AetherBridge: NSObject {
             if Self.owner === self { engine?.pictureInPictureActive = false }
         }
         pip = nil
+        if let frames { Task { await frames.shutdown() } }
+        frames = nil
         if let engine {
             engine.unbind(view: surface)
             if Self.owner === self { engine.stop(); Self.owner = nil }
