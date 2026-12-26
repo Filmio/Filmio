@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.113.1',
+    date: '2026-12-26',
+    title: 'Playlist instead of IPTV',
+    intro: 'A clearer name for your playlists in Instellingen.',
+    improved: [
+      { title: 'New heading: Playlist', text: 'Under Instellingen → Bronnen, the heading above your playlists is now Playlist instead of IPTV. You see the same heading when you add an account.' },
+    ],
+  },
+  {
     version: '1.113.0',
     date: '2026-12-26',
     title: 'Watchtivo for iPad',

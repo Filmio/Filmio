@@ -21,7 +21,7 @@ function state(p: Playlist, info: Info): { color: string; spoken: string; /** St
   return { color: '#34C759', spoken: 'online' };
 }
 
-/** Verbindingen: IPTV en mediaservers onder elkaar, met een stipje dat laat zien of ze werken. */
+/** Verbindingen: playlists en mediaservers onder elkaar, met een stipje dat laat zien of ze werken. */
 export function AccountsPage() {
   const library = useLibrary();
   const [infos, setInfos] = useState<Record<string, AccountInfo | null>>({});
@@ -37,7 +37,7 @@ export function AccountsPage() {
   }, [library.playlists]);
 
   const groups = [
-    { title: 'IPTV', list: library.playlists.filter((p) => p.kind !== 'jellyfin') },
+    { title: 'Playlist', list: library.playlists.filter((p) => p.kind !== 'jellyfin') },
     { title: 'Mediaserver', list: library.playlists.filter((p) => p.kind === 'jellyfin') },
   ].filter((g) => g.list.length);
 

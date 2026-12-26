@@ -6,7 +6,7 @@ import { SettingsCard, SettingsRow, SettingsScreen } from '@/components/settings
 export default function AddAccountScreen() {
   return (
     <SettingsScreen title="Account toevoegen" showBack>
-      <SettingsCard title="IPTV">
+      <SettingsCard title="Playlist">
         <SettingsRow icon={KIND_ICONS.xtream} label="Xtream" onPress={() => router.push({ pathname: '/add-playlist', params: { kind: 'xtream' } })} />
         <SettingsRow icon={KIND_ICONS.m3u} label="M3U" onPress={() => router.push({ pathname: '/add-playlist', params: { kind: 'm3u' } })} last />
       </SettingsCard>
