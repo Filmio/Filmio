@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { Text, type TextStyle, View, type ViewStyle } from 'react-native';
-import type { SubtitleStyle } from '@/lib/prefs';
+import { SUBTITLE_DEFAULT, type SubtitleStyle } from '@/lib/prefs';
 
 export const FONTS: { value: string; label: string; family?: string }[] = [
   { value: 'system', label: 'Systeem' }, { value: 'helvetica', label: 'Helvetica', family: 'Helvetica Neue' }, { value: 'avenir', label: 'Avenir', family: 'Avenir Next' },
@@ -15,7 +15,8 @@ export const SubtitleStage = ({ align = 'flex-end', children }: { align?: ViewSt
 );
 
 /** Ondertitel in de stijl uit Instellingen → Ondertitels; ook gebruikt voor het voorbeeld daar. */
-export function SubtitleText({ text, style: s }: { text: string; style: SubtitleStyle }) {
+export function SubtitleText({ text, style: chosen }: { text: string; style: SubtitleStyle }) {
+  const s = chosen.system ? SUBTITLE_DEFAULT : chosen;
   const base: TextStyle = {
     color: s.color, fontSize: s.size, lineHeight: s.size * 1.28, textAlign: 'center', fontFamily: FONTS.find((f) => f.value === s.font)?.family,
     fontWeight: s.bold ? '700' : '500', fontStyle: s.italic ? 'italic' : 'normal',
