@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.102.0', date: '2026-12-26', title: "A new image for every streaming service, every day",
+    intro: "The row with streaming services on Films and Series is calmer, and the images now really belong to the service.",
+    improved: [
+      { title: "One image a day", text: "The tiles under Streamingdiensten used to change image every few seconds. Each service now keeps the same image all day, and gets a different one the next day. It takes at least ten days before the same title comes back, unless a service only has a few." },
+      { title: "Images from the service itself", text: "The image now comes from a series the service made itself, preferably without any text in it. If a service does not make its own series, you see a well-known title from what it offers. Two services never show the same title on the same day." },
+      { title: "Your own photo still goes first", text: "Did you choose your own photo for a service? That stays. You can change it in Bewerken, Diensten: hold a service to choose a photo, or choose Elke dag een ander beeld to go back." },
+    ],
+  },
+  {
     version: '1.101.1', date: '2026-12-26', title: "Episode below the title",
     intro: "Small changes in the player and on the Tracking page.",
     improved: [

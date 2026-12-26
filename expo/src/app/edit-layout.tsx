@@ -21,6 +21,7 @@ import { Glass, type MenuAnchor } from '@/components/ui';
 import { GENRE_ROWS } from '@/lib/discover';
 import { defaultLayout, FIXED_ROWS, inOrder, layoutIntroSeen, type LayoutGroup, needsLayoutIntro, rowOn, saveLayout, usePageLayout } from '@/lib/layout';
 import { useDownloads } from '@/lib/downloads';
+import { useServiceDay } from '@/lib/serviceDay';
 import { type FoundService, useServices } from '@/lib/services';
 import { setServiceImage, setServiceTitle, useServiceImages, useUntitledServices } from '@/lib/serviceArt';
 import { discoverRaw, trendingOrEmpty } from '@/lib/tmdb';
@@ -135,6 +136,7 @@ function EditLayout({ kind }: { kind: Kind }) {
   const [tab, setTab] = useState<Group>('genres');
   const order = layout.order?.[tab];
   const services = useServices(kind, true);
+  const serviceDay = useServiceDay(services.list);
   const tiles = useMemo(() => inOrder(tilesFor(kind, tab, services.list), (t) => t.key, order), [kind, tab, order, services.list]);
   const byKey = useMemo(() => new Map(tiles.map((t) => [t.key, t])), [tiles]);
   const [images, setImages] = useState<Record<string, string | null>>({});
@@ -213,7 +215,7 @@ function EditLayout({ kind }: { kind: Kind }) {
 
   const tile = (t: Tile) => {
     const on = !!values[t.key];
-    const url = (tab === 'providers' ? own[t.key] ?? t.image : undefined) ?? images[`${CACHE_VERSION}-${kind}-${tab}-${t.key}`];
+    const url = (tab === 'providers' ? own[t.key] ?? serviceDay[t.key] ?? t.image : undefined) ?? images[`${CACHE_VERSION}-${kind}-${tab}-${t.key}`];
     // Zonder beeld blijft de naam staan, anders weet je niet welke dienst het is
     const named = tab !== 'providers' || !untitled.has(t.key) || !url;
     if (tab === 'fixed') {
@@ -293,7 +295,7 @@ function EditLayout({ kind }: { kind: Kind }) {
           main: { options: [{ id: 'edit', label: 'Bewerken', icon: <Ionicons name="create-outline" size={21} color="#fff" />, to: 'edit' }] },
           edit: { title: 'Bewerken', icon: <Ionicons name="create-outline" size={21} color="#fff" />, options: [
             { id: 'photo', label: own[menu.id] ? 'Andere foto kiezen' : 'Eigen foto kiezen', icon: <Ionicons name="image-outline" size={21} color="#fff" />, checked: !!own[menu.id], onPress: () => change(menu.id, true) },
-            { id: 'auto', label: 'Wisselende beelden', icon: <Ionicons name="film-outline" size={21} color="#fff" />, checked: !own[menu.id], onPress: () => change(menu.id, false) },
+            { id: 'auto', label: 'Elke dag een ander beeld', icon: <Ionicons name="film-outline" size={21} color="#fff" />, checked: !own[menu.id], onPress: () => change(menu.id, false) },
             { id: 'title', label: 'Titel tonen', icon: <Text style={{ color: '#fff', fontSize: 17, fontWeight: '500' }}>Aa</Text>, checked: !untitled.has(menu.id), onPress: () => { Haptics.selectionAsync().catch(() => {}); setServiceTitle(menu.id, untitled.has(menu.id)); } },
           ] },
         }} />

@@ -5,7 +5,7 @@ import { buildRow, type Matcher, runLimited, toPosters } from './discover';
 import { loadCatalogue, saveCatalogue } from './catalogue';
 import { cachedHome, saveHome } from './homeCache';
 import { sortPosters } from './sortTitles';
-import { discoverRaw, lookUp, providerIDs } from './tmdb';
+import { discoverRaw, lookUp, networksOf, providerIDs } from './tmdb';
 import type { Movie, PosterItem, Series, TMDBItem } from './types';
 import { posterFromMovie, posterFromSeries, tmdbImage } from './utils';
 
@@ -175,6 +175,31 @@ export async function popularOf({ id, kind, items }: ServicePage, m: Pick<Matche
   }));
   const own = new Set(items.map((x) => x.id));
   return Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.map((l) => l[i])).flat().filter((x) => !!x && own.has(x.id));
+}
+
+/** Zoveel stemmen heeft een titel op zijn minst, zodat je hem waarschijnlijk herkent */
+const KNOWN = '200';
+/**
+ * Titels die echt bij een dienst horen, met een beeld erbij: liefst series die de dienst zelf heeft gemaakt.
+ * makers zijn de nummers waaronder dat gebeurt; die hoeven maar één keer te worden opgezocht.
+ */
+export async function serviceFaces(id: string, makers?: number[]): Promise<{ titles: TMDBItem[]; makers: number[] }> {
+  const s = SERVICES.find((x) => x.id === id);
+  if (!s) return { titles: [], makers: [] };
+  const offered = async (kind: 'movie' | 'series') => {
+    const ids = await numbersOf(kind, s);
+    return ids ? discoverRaw(kind, { with_watch_providers: ids, watch_region: s.region ?? 'NL', sort_by: 'popularity.desc' }) : [];
+  };
+  const shows = makers?.length ? [] : await offered('series');
+  const by = new Set(makers);
+  if (!by.size) await runLimited(shows.slice(0, 14).map((x) => () => networksOf(x.id)), 4, (_, list) => list.forEach((n) => { if (s.folder.test(n.name)) by.add(n.id); }));
+  const own = async (extra: Record<string, string>) => (by.size ? (await discoverRaw('series', { with_networks: [...by].join('|'), sort_by: 'popularity.desc', ...extra })).filter((x) => x.backdropPath) : []);
+  let titles = await own({ 'vote_count.gte': KNOWN });
+  // Een kleine dienst heeft weinig series met veel stemmen
+  if (titles.length < 6) titles = [...titles, ...(await own({})).filter((x) => !titles.some((y) => y.id === x.id))];
+  // Maakt de dienst zelf niets, dan iets bekends uit het aanbod
+  if (titles.length < 3) titles = [...titles, ...shows, ...await offered('movie')].filter((x) => x.backdropPath);
+  return { titles, makers: [...by] };
 }
 
 /** Per pagina wat er het laatst is gevonden, met alle titels erbij */

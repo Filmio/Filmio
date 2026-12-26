@@ -26,6 +26,7 @@ import { learnGenres } from '@/lib/genres';
 import { cachedHome, type Extras, type Opening, saveHome, type TopRow } from '@/lib/homeCache';
 import { useDownloads } from '@/lib/downloads';
 import { loadBecause, loadNewEpisodes } from '@/lib/homeExtras';
+import { useServiceDay } from '@/lib/serviceDay';
 import { type ServicePage, useServices } from '@/lib/services';
 import { posterNow } from '@/lib/posters';
 import { sortTitles } from '@/lib/sortTitles';
@@ -305,6 +306,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   }, [library.homeReady, library.contentKey, kind]);
   const [genreRows, setGenreRows] = useState<{ id: string; title: string; items: PosterItem[] }[]>(saved?.rows ?? []);
   const services = useServices(kind, library.homeReady && show('services'));
+  const serviceDay = useServiceDay(services.list, library.homeReady && show('services'));
   useEffect(() => {
     let cancelled = false;
     const matcher = {
@@ -437,7 +439,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       ) });
     },
     services: () => {
-      const list = inOrder(services.list, (s) => s.id, layout?.order?.providers).filter((s) => layout?.providers[s.id] !== false);
+      const list = inOrder(services.list, (s) => s.id, layout?.order?.providers).filter((s) => layout?.providers[s.id] !== false).map((s) => ({ ...s, images: serviceDay[s.id] ? [serviceDay[s.id]] : s.images.slice(0, 1) }));
       if (!list.length) return;
       inShort.push(() => ({ title: 'Streamingdiensten', services: true, items: list.slice(0, 3).map((s) => ({ id: s.id, image: s.images[0], name: untitled.has(s.id) ? undefined : s.title })) }));
       sections.push({ key: 'services', node: <ServiceRow heading="Streamingdiensten" services={list} live={active && onTop} onOpen={(s) => { services.titles(s.id).then((items) => router.push({ pathname: '/service', params: { key: stash({ id: s.id, title: s.title, kind, items } satisfies ServicePage) } })).catch(() => {}); }} /> });
@@ -486,7 +488,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       saveHome(kind, { top: (end < 0 ? top : top.slice(0, end)) as TopRow[] });
     }, 1500);
     return () => clearTimeout(timer);
-  }, [kind, library.homeReady, trendingAll, continueWatching, recentMovies, recentSeries, favoriteRow, genreRows, services.list, extras, layout, settings.showPosterTitles]);
+  }, [kind, library.homeReady, trendingAll, continueWatching, recentMovies, recentSeries, favoriteRow, genreRows, services.list, serviceDay, extras, layout, settings.showPosterTitles]);
 
   return (
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
