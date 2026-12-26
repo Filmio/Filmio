@@ -174,6 +174,11 @@ export const GENRE_ROWS = MOVIE_GENRES.filter(([title]) => title !== 'Kerst').ma
 
 const rowCache = new Map<string, PosterItem[]>();
 let rowCacheKey = '';
+/** Andere inhoud of een andere taal: dan gelden de bewaarde rijen niet meer */
+function freshRows(libraryKey: string) {
+  const now = `${libraryKey}|${getPrefs().metaLang}`;
+  if (rowCacheKey !== now) { rowCache.clear(); rowCacheKey = now; }
+}
 
 const ROW_MAX = 240;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -192,8 +197,7 @@ async function rowCandidates(kind: 'movie' | 'series', filter: Record<string, st
 
 /** Een rij vullen: titels van TMDB plus alles uit de playlist waarvan we weten dat het erbij hoort, in de gekozen volgorde. */
 export async function buildRow(kind: 'movie' | 'series', key: string, filter: Record<string, string>, fits: (x: Movie | Series, category?: string) => boolean, m: Matcher, libraryKey: string, sort: TitleSort, max = ROW_MAX): Promise<PosterItem[]> {
-  const now = `${libraryKey}|${getPrefs().metaLang}`;
-  if (rowCacheKey !== now) { rowCache.clear(); rowCacheKey = now; }
+  freshRows(libraryKey);
   const id = `${kind}-${key}-${sort}`;
   const cached = rowCache.get(id);
   if (cached) return cached;
@@ -208,23 +212,37 @@ export async function buildRow(kind: 'movie' | 'series', key: string, filter: Re
   return items;
 }
 
-/** version: hoeveel keer er nieuwe genres bekend zijn geworden (zie genres.ts). */
-export async function resolveGenreRow(kind: 'movie' | 'series', row: (typeof GENRE_ROWS)[number], m: Matcher, libraryKey: string, sort: TitleSort, version: number): Promise<PosterItem[]> {
+/** Zijn er minder bekende titels dan dit, dan vult je eigen playlist de rij aan */
+const FEW_POPULAR = 12;
+
+/**
+ * Een categorie op Films of Series: eerst wat deze week trending is in dat genre, daarna de populairste.
+ * version: hoeveel keer er nieuwe genres bekend zijn geworden (zie genres.ts).
+ */
+export async function resolveGenreRow(kind: 'movie' | 'series', row: (typeof GENRE_ROWS)[number], m: Matcher, libraryKey: string, version: number): Promise<PosterItem[]> {
   const genre = kind === 'movie' ? row.movieGenre : row.tvGenre;
   if (!genre) return [];
+  const id = `${kind}-${row.title}`;
+  freshRows(libraryKey);
+  const cached = rowCache.get(id);
+  if (cached) return cached;
+  const [week, popular] = await Promise.all([TMDB.trendingOrEmpty(kind), pagesOf(kind, 10, { with_genres: String(genre), sort_by: 'popularity.desc', 'vote_count.gte': '20' })]);
+  const found = toPosters([...week.filter((t) => t.genreIDs?.includes(genre)), ...popular], m).slice(0, ROW_MAX);
+  if (found.length >= FEW_POPULAR) { rowCache.set(id, found); return found; }
   await genresLoaded;
-  return buildRow(kind, `${row.title}-${version}`, { with_genres: String(genre) }, (x, category) => hasGenre(x, genre, row.keywords) || (!!category && matches(category, row.keywords)), m, libraryKey, sort);
+  return buildRow(kind, `${row.title}-${version}`, { with_genres: String(genre) }, (x, category) => hasGenre(x, genre, row.keywords) || (!!category && matches(category, row.keywords)), m, libraryKey, 'rating')
+    .then((rest) => uniqueBy([...found, ...rest], (p) => p.id));
 }
 
-/** Alles van een genre- of studiotegel in de gekozen volgorde, met ook de nieuwste titels waarvan het genre bekend is. */
-export function tileItems(def: TileDef, items: PosterItem[], library: { movies: Movie[]; series: Series[] }, sort: TitleSort): PosterItem[] {
+/** Alles van een genretegel: de bekendste titels voorop, en daarachter wat er verder in je playlist bij hoort. */
+export function tileItems(def: TileDef, items: PosterItem[], library: { movies: Movie[]; series: Series[] }): PosterItem[] {
   const src = def.source;
-  if (def.section !== 'genres' && def.section !== 'studios') return items;
-  const more = src.kind !== 'genre' ? [] : [
+  if (src.kind !== 'genre') return items;
+  return uniqueBy([
+    ...items,
     ...(src.movieGenre ? library.movies.filter((x) => hasGenre(x, src.movieGenre!, src.keywords)).map((x) => posterFromMovie(x)) : []),
     ...(src.tvGenre ? library.series.filter((x) => hasGenre(x, src.tvGenre!, src.keywords)).map((x) => posterFromSeries(x)) : []),
-  ];
-  return sortPosters(uniqueBy([...items, ...more], (p) => p.id), sort, library);
+  ], (p) => p.id);
 }
 
 const pagesOf = async (kind: 'movie' | 'series', pages: number, params: Record<string, string>) =>

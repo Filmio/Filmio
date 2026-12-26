@@ -63,6 +63,8 @@ export interface ProgressInput {
   before: ReadonlySet<string>;
   /** Wat de dienst de vorige keer echt liet zien, met de tijd erbij */
   shown: Record<string, number>;
+  /** Hoe ver je volgens de dienst toen was */
+  shownPercent?: Record<string, number>;
   /** Hier uit Verder kijken gehaald of gewist, en wanneer */
   removed: Map<string, number>;
   /** Wanneer er voor het laatst is gesynchroniseerd (0 = nog nooit) */
@@ -73,8 +75,10 @@ export interface ProgressInput {
 }
 
 /** Kijkvoortgang: de laatste keer kijken telt, en weghalen aan de ene kant is weghalen aan de andere kant. */
-export function planProgress({ local, remote, before, shown, removed, since, keeps, now = Date.now() }: ProgressInput): ProgressPlan {
+export function planProgress({ local, remote, before, shown, shownPercent = {}, removed, since, keeps, now = Date.now() }: ProgressInput): ProgressPlan {
   const plan: ProgressPlan = { push: [], pull: [], clear: [], drop: [] };
+  /** Liet de dienst precies zien waar jij nu bent? Anders kende hij deze plek nog niet, en is er ook niets weggehaald */
+  const same = (key: string, l: Position) => key in shownPercent && Math.abs(shownPercent[key] - l.percent) < 2;
   const expired = (key: string) => !!keeps && now - shown[key] > (keeps - 1) * 86_400_000;
   for (const [key, l] of local) {
     const r = remote.get(key);
@@ -82,7 +86,7 @@ export function planProgress({ local, remote, before, shown, removed, since, kee
     if (r && r.at > l.at) plan.pull.push(key);
     else if (r) plan.push.push(key);
     // Stond er de vorige keer nog, en sindsdien keek je hier niet verder: dan is hij daar weggehaald
-    else if (key in shown && l.at <= since) { if (!expired(key)) plan.drop.push(key); }
+    else if (key in shown && l.at <= since) { if (same(key, l) && !expired(key)) plan.drop.push(key); }
     else if (!before.has(key) || l.at > since) plan.push.push(key);
   }
   for (const [key, r] of remote) {

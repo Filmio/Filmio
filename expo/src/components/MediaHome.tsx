@@ -329,7 +329,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     const libraryKey = library.contentKey;
     // Gekozen categorieën, in de volgorde van Bewerken
     const rows = inOrder(GENRE_ROWS, (r) => r.title, layout.order?.genres).filter((r) => (kind === 'all' || (kind === 'movie' ? r.movieGenre : r.tvGenre)) && layout.genres[r.title])
-        .map((r) => ({ id: `genre-${r.title}`, title: r.title, load: () => both((k) => resolveGenreRow(k, r, matcher, libraryKey, prefs.titleSort, genreVersion)) }));
+        .map((r) => ({ id: `genre-${r.title}`, title: r.title, load: () => both((k) => resolveGenreRow(k, r, matcher, libraryKey, genreVersion)) }));
     const found: Record<number, PosterItem[]> = {};
     // Rijen die nog laden, houden zolang hun vorige titels
     const merge = (prev: { id: string; items: PosterItem[] }[]) =>
@@ -341,7 +341,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     }));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, library.snapshot.movies, library.showOutside, layout, prefs.titleSort, prefs.metaLang, genreVersion]);
+  }, [kind, library.snapshot.movies, library.showOutside, layout, prefs.metaLang, genreVersion]);
 
   // Rijen die je zelf aanzet bij Bewerken → Algemeen; ze laden pas als de rest van de pagina staat
   const [extras, setExtras] = useState<Extras>(saved?.extras ?? {});

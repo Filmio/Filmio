@@ -17,7 +17,6 @@ import { Theme } from '@/components/theme';
 import { Glass, openDetail, openList, PosterCard, setSearchOpen } from '@/components/ui';
 import { tileItems, SECTIONS, TILES, type TileDef, type TileResult } from '@/lib/discover';
 import { useLiveGroups } from '@/lib/live';
-import { getPrefs } from '@/lib/prefs';
 import { prepareSearch, tileImages, useSearchHome } from '@/lib/searchHome';
 import * as TMDB from '@/lib/tmdb';
 import type { Channel, Movie, PosterItem, Series, TMDBItem } from '@/lib/types';
@@ -338,7 +337,7 @@ function SectionTitle({ icon, title }: { icon: string; title: string }) {
 function Tile({ def, result, imageURL, width }: { def: TileDef; result: TileResult; imageURL?: string; width: number }) {
   const height = width * 0.56;
   const library = useLibrary();
-  const open = () => openList(def.title, tileItems(def, result.items, library, getPrefs().titleSort));
+  const open = () => openList(def.title, tileItems(def, result.items, library));
   const titleStyle = def.style === 'serif'
     ? { fontFamily: 'Georgia', fontSize: 22, fontWeight: '700' as const, color: '#F6EBD2', textAlign: 'center' as const }
     : def.style === 'script'

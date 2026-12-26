@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
-import { startTransition, useEffect, useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PosterGrid } from '@/components/LibraryBrowser';
@@ -10,9 +10,9 @@ import { Theme } from '@/components/theme';
 import { Glass, openList, PageHeader, PosterRow } from '@/components/ui';
 import { GENRE_ROWS } from '@/lib/discover';
 import { hasGenre } from '@/lib/genres';
-import { popularOf, type ServicePage, wholeOffer } from '@/lib/services';
+import { type ServiceList, type ServicePage, serviceRows, wholeOffer } from '@/lib/services';
 import { sortPosters } from '@/lib/sortTitles';
-import type { PosterItem } from '@/lib/types';
+import { spreadRows } from '@/lib/spreadRows';
 import { normalize, tmdbBackdrop, unstash } from '@/lib/utils';
 import { useLibrary } from '@/state/AppState';
 
@@ -21,7 +21,7 @@ const LEAST = 4;
 /** Zoveel staan er in een rij; de pijl opent de hele lijst */
 const IN_ROW = 30;
 
-/** Streamingdienst met een eigen pagina: Populair, Nieuw toegevoegd, Hoogst gewaardeerd en een rij per genre. */
+/** Streamingdienst met een eigen pagina: wat er nu populair is, wat er net is uitgekomen, de beste scores en een rij per genre. */
 export default function ServiceScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const [page] = useState(() => unstash<ServicePage>(key));
@@ -29,7 +29,9 @@ export default function ServiceScreen() {
   const library = useLibrary();
   /** Leeg = niet aan het zoeken */
   const [query, setQuery] = useState<string>();
-  const [popular, setPopular] = useState<PosterItem[]>([]);
+  const [found, setFound] = useState<ServiceList[]>([]);
+  /** Alle rijen zijn opgezocht */
+  const [searched, setSearched] = useState(false);
   const [titles, setTitles] = useState(page?.items ?? []);
   // Staat "Alleen uit mijn playlist" uit, dan hoort hier alles wat de dienst heeft
   useEffect(() => {
@@ -42,27 +44,36 @@ export default function ServiceScreen() {
   useEffect(() => {
     if (!page) return;
     let alive = true;
-    popularOf(page, library).then((list) => { if (alive) setPopular(list); }).catch(() => {});
+    const rows: ServiceList[] = [];
+    serviceRows(page, library, ({ at, ...row }) => { if (!alive) return; rows[at] = row; startTransition(() => setFound(rows.filter((r) => !!r))); })
+      .catch(() => {}).finally(() => { if (alive) setSearched(true); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
-  const image = useMemo(() => tmdbBackdrop((popular.length ? popular : titles).find((p) => p.subject.tmdb?.backdropPath)?.subject.tmdb), [popular, titles]);
+  const image = useMemo(() => tmdbBackdrop((found[0]?.items.length ? found[0].items : titles).find((p) => p.subject.tmdb?.backdropPath)?.subject.tmdb), [found, titles]);
 
+  const before = useRef<ServiceList[]>([]);
   const rows = useMemo(() => {
     const inGenre = (g: (typeof GENRE_ROWS)[number]) => titles.filter((p) => {
-      const { movie, series, tmdb } = p.subject;
+      const { movie, series } = p.subject;
       const own = movie ?? series;
       const genre = movie ? g.movieGenre : g.tvGenre;
-      return !!genre && (!!tmdb?.genreIDs?.includes(genre) || (!!own && hasGenre(own, genre, g.keywords)));
+      return !!genre && !!own && hasGenre(own, genre, g.keywords);
     });
-    return [
-      { title: `Populair op ${page?.title}`, all: popular },
-      { title: 'Nieuw toegevoegd', all: sortPosters(titles, 'recent', library) },
-      { title: 'Hoogst gewaardeerd', all: titles.filter((p) => (p.subject.tmdb?.voteAverage ?? 0) >= 7).sort((a, b) => b.subject.tmdb!.voteAverage - a.subject.tmdb!.voteAverage) },
-      ...GENRE_ROWS.map((g) => ({ title: g.title, all: inGenre(g) })),
-    ].filter((r) => r.all.length >= LEAST).map((r) => ({ ...r, shown: r.all.slice(0, IN_ROW) }));
+    // Kent TMDB deze dienst niet, dan de titels uit je playlist zelf, de best gewaardeerde voorop
+    const known = found.some((r) => r.items.length);
+    const all = known || !searched ? found : [
+      { id: 'top', title: 'Hoogst gewaardeerd', items: sortPosters(titles, 'rating', library) },
+      { id: 'new', title: 'Nieuwste', items: sortPosters(titles, 'year', library) },
+      ...GENRE_ROWS.map((g) => ({ id: `genre-${g.title}`, title: g.title, items: sortPosters(inGenre(g), 'rating', library) })),
+    ];
+    const filled = all.filter((r) => r.items.length >= LEAST);
+    // Een titel staat maar in één genre; de rijen erboven mogen hem wel ook tonen
+    const genres = filled.filter((r) => r.id.startsWith('genre-'));
+    const spread = before.current = spreadRows(genres, [], before.current);
+    return filled.map((r) => ({ ...r, shown: (spread.find((x) => x.id === r.id)?.items ?? r.items).slice(0, IN_ROW) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, titles, popular, library.contentKey]);
+  }, [found, searched, titles, library.contentKey]);
 
   const hits = useMemo(() => {
     const q = normalize(query ?? '');
@@ -95,8 +106,8 @@ export default function ServiceScreen() {
       <BlurredBackdrop url={image} heroHeight={700} />
       <FlatList
         data={rows}
-        keyExtractor={(r) => r.title}
-        renderItem={({ item }) => <PosterRow title={item.title} items={item.shown} onSeeAll={() => openList(item.title, item.all)} />}
+        keyExtractor={(r) => r.id}
+        renderItem={({ item }) => <PosterRow title={item.title} items={item.shown} onSeeAll={() => openList(item.title, item.items)} />}
         ItemSeparatorComponent={() => <View style={{ height: 30 }} />}
         initialNumToRender={4}
         windowSize={5}

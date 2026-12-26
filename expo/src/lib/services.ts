@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getPrefs, usePref } from '@/lib/prefs';
 import { useLibrary } from '@/state/AppState';
-import { buildRow, type Matcher, runLimited, toPosters } from './discover';
+import { buildRow, GENRE_ROWS, type Matcher, runLimited, toPosters } from './discover';
 import { loadCatalogue, saveCatalogue } from './catalogue';
 import { cachedHome, saveHome } from './homeCache';
 import { sortPosters } from './sortTitles';
@@ -169,19 +169,41 @@ export async function wholeOffer({ id, kind }: ServicePage, m: Matcher, libraryK
   const lists = await Promise.all((kind === 'all' ? ['movie', 'series'] as const : [kind]).map((k) => checkedTitles(k, s, m, libraryKey, true)));
   return lists.every((l) => !!l) ? lists.flat() : undefined;
 }
-/** Titels van een dienst op volgorde van hoe populair ze nu zijn. */
-export async function popularOf({ id, kind, items }: ServicePage, m: Pick<Matcher, 'matchMovie' | 'matchSeries'>): Promise<PosterItem[]> {
+export interface ServiceList { id: string; title: string; items: PosterItem[] }
+const daysAgo = (days: number) => new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+/** Zoveel stemmen maken dat je een titel waarschijnlijk kent */
+const HEARD_OF = '20';
+
+/**
+ * De rijen op de pagina van een dienst, op volgorde van wat nu het meest wordt bekeken: Populair, Nieuw (echt net uitgekomen),
+ * Hoogst gewaardeerd, eigen series van de dienst en daarna de genres. m bepaalt of ook titels van buiten je playlist meedoen.
+ * onRow komt per rij, zodra die binnen is. Kent TMDB de dienst niet, dan komt er niets.
+ */
+export async function serviceRows({ id, title, kind }: ServicePage, m: Pick<Matcher, 'matchMovie' | 'matchSeries'>, onRow: (row: ServiceList & { at: number }) => void): Promise<void> {
   const s = SERVICES.find((x) => x.id === id);
-  if (!s) return [];
+  if (!s) return;
   const region = s.region ?? 'NL';
-  const lists = await Promise.all((kind === 'all' ? ['movie', 'series'] as const : [kind]).map(async (k) => {
-    const ids = await numbersOf(k, s);
-    if (!ids) return [];
-    const pages = await Promise.all(['1', '2', '3', '4', '5'].map((page) => discoverRaw(k, { with_watch_providers: ids, watch_region: region, sort_by: 'popularity.desc', page })));
-    return toPosters(pages.flat(), m);
-  }));
-  const own = new Set(items.map((x) => x.id));
-  return Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.map((l) => l[i])).flat().filter((x) => !!x && own.has(x.id));
+  const kinds = kind === 'all' ? ['movie', 'series'] as const : [kind];
+  const numbers = await Promise.all(kinds.map((k) => numbersOf(k, s)));
+  const mix = (lists: TMDBItem[][]) => toPosters(Array.from({ length: Math.max(0, ...lists.map((l) => l.length)) }, (_, i) => lists.map((l) => l[i])).flat().filter((x) => !!x), m);
+  const ask = (k: 'movie' | 'series', pages: number, params: Record<string, string>) => {
+    const ids = numbers[kinds.indexOf(k as never)];
+    return !ids ? Promise.resolve([] as TMDBItem[]) : Promise.all(Array.from({ length: pages }, (_, i) => discoverRaw(k, { with_watch_providers: ids, watch_region: region, sort_by: 'popularity.desc', ...params, page: String(i + 1) }))).then((l) => l.flat());
+  };
+  const each = async (load: (k: 'movie' | 'series') => Promise<TMDBItem[]>) => mix(await Promise.all(kinds.map(load)));
+  /** Uitgekomen in de laatste zoveel dagen: eerst kijken wat ervan bekend is, dan de nieuwste voorop */
+  const released = (days: number) => each(async (k) => {
+    const date = k === 'movie' ? 'primary_release_date' : 'first_air_date';
+    return (await ask(k, 4, { [`${date}.gte`]: daysAgo(days), [`${date}.lte`]: daysAgo(0), 'vote_count.gte': '5' })).sort((a, b) => (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''));
+  });
+  const rows: { id: string; title: string; load(): Promise<PosterItem[]> }[] = [
+    { id: 'popular', title: `Populair op ${title}`, load: () => each((k) => ask(k, 5, {})) },
+    { id: 'new', title: kind === 'movie' ? 'Nieuwe films' : kind === 'series' ? 'Nieuwe series' : 'Nieuw', load: async () => { const year = await released(365); return year.length >= 6 ? year : released(730); } },
+    { id: 'top', title: 'Hoogst gewaardeerd', load: () => each((k) => ask(k, 4, { sort_by: 'vote_average.desc', 'vote_count.gte': k === 'movie' ? '700' : '250' })) },
+    ...(kind === 'movie' ? [] : [{ id: 'own', title: `Gemaakt door ${title}`, load: async () => { const f = await serviceFaces(id); return f.makers.length ? toPosters(f.titles, m) : []; } }]),
+    ...GENRE_ROWS.map((g) => ({ id: `genre-${g.title}`, title: g.title, load: () => each((k) => { const genre = k === 'movie' ? g.movieGenre : g.tvGenre; return genre ? ask(k, 3, { with_genres: String(genre), 'vote_count.gte': HEARD_OF }) : Promise.resolve([]); }) })),
+  ];
+  await runLimited(rows.map((r) => r.load), 3, (at, items) => onRow({ at, id: rows[at].id, title: rows[at].title, items }));
 }
 
 /** Zoveel stemmen heeft een titel op zijn minst, zodat je hem waarschijnlijk herkent */
