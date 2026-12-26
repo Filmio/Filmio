@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { BigButton } from '@/components/settings/LinkedService';
 import { Text } from '@/components/Text';
-import { ServerOptions } from '@/components/PlaylistForm';
 import { PickerRow, SettingsCard, SettingsField, type SettingsIcon, SettingsRow, SettingsScreen, SettingsSwitch } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
 import { customEPGSources, PLAYLIST_REFRESH, type Playlist } from '@/lib/types';
@@ -103,8 +102,6 @@ export default function AccountScreen() {
         {server ? null : <ToggleRow icon={{ ion: 'tv-outline' }} label="Live tv" value={draft.showLive !== false} disabled={!enabled} onChange={(v) => set({ showLive: v })} />}
         {server ? null : <ToggleRow icon={{ ion: 'film-outline' }} label="Films en series" value={draft.showVOD !== false} disabled={!enabled} onChange={(v) => set({ showVOD: v })} last />}
       </SettingsCard>
-
-      {server ? <ServerOptions value={draft} onChange={set} /> : null}
 
       <SettingsCard title="Automatisch vernieuwen">
         <PickerRow icon={{ ion: 'sync-outline' }} label="Inhoud" last={server} value={draft.refresh && draft.refresh !== 'general' ? draft.refresh : refreshPolicy} options={PLAYLIST_REFRESH} onChange={(refresh) => set({ refresh })} />

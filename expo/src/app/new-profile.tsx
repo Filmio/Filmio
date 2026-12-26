@@ -182,7 +182,6 @@ export default function NewProfileScreen() {
       onSkip={shared.length ? undefined : () => create()} onBack={() => go(shared.length ? 'playlist' : 'who', -1)}>
       {form.kinds}
       <SettingsCard>{form.fields}</SettingsCard>
-      {form.options}
       {form.warning}
     </SetupStep>
   );

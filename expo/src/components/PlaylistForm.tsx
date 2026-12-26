@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/Text';
-import { SettingsCard, SettingsField, type SettingsIcon, SwitchRow } from '@/components/settingsUI';
+import { SettingsField, type SettingsIcon } from '@/components/settingsUI';
 import { Segments } from '@/components/SetupStep';
 import type { Playlist, PlaylistKind } from '@/lib/types';
 
@@ -13,23 +13,12 @@ export const KIND_ICONS: Record<PlaylistKind, SettingsIcon> = {
   xtream: { ion: 'person-circle-outline' }, m3u: { ion: 'list-outline' }, jellyfin: { mci: 'play-box-multiple-outline' },
 };
 
-/** Kijkvoortgang van een Jellyfin-account: bij toevoegen en bij bewerken. */
-export function ServerOptions({ value, onChange }: { value: Pick<Playlist, 'syncProgress'>; onChange(patch: Partial<Playlist>): void }) {
-  return (
-    <SettingsCard>
-      <SwitchRow icon={{ ion: 'sync-outline' }} label="Kijkvoortgang synchroniseren" value={value.syncProgress !== false} onChange={(syncProgress) => onChange({ syncProgress })} last />
-    </SettingsCard>
-  );
-}
-
 /** De gegevens van een nieuwe playlist invullen: gebruikt bij de eerste keer, bij een nieuw profiel en in Instellingen. */
 export function usePlaylistForm(startKind: PlaylistKind = 'xtream') {
   const [kind, setKind] = useState<PlaylistKind>(startKind);
   const [server, setServer] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  /** Alleen bij Jellyfin */
-  const [options, setOptions] = useState<Partial<Playlist>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const valid = server.trim().length > 0 && (kind === 'm3u' || (username.trim().length > 0 && (kind === 'jellyfin' || password.length > 0)));
@@ -41,7 +30,7 @@ export function usePlaylistForm(startKind: PlaylistKind = 'xtream') {
     setError(undefined);
     const host = server.trim().match(/^(?:https?:\/\/)?([^/:?#]+)/i)?.[1] ?? KIND_NAMES[kind];
     try {
-      await submit({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: name.trim() || host, kind, server: server.trim(), username: username.trim(), ...(kind === 'jellyfin' ? { showLive: false, ...options } : {}) }, password);
+      await submit({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: name.trim() || host, kind, server: server.trim(), username: username.trim(), ...(kind === 'jellyfin' ? { showLive: false } : {}) }, password);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -51,7 +40,6 @@ export function usePlaylistForm(startKind: PlaylistKind = 'xtream') {
   return {
     kind, valid, busy, connect,
     kinds: <Segments value={kind} options={[{ value: 'xtream', label: 'Xtream' }, { value: 'm3u', label: 'M3U' }, { value: 'jellyfin', label: 'Jellyfin' }]} onChange={setKind} />,
-    options: kind === 'jellyfin' ? <ServerOptions value={options} onChange={(patch) => setOptions((o) => ({ ...o, ...patch }))} /> : null,
     fields: kind !== 'm3u' ? (
       <>
         <SettingsField placeholder={kind === 'jellyfin' ? 'Server-URL, bijv. http://server:8096' : 'Server-URL, bijv. http://server.tv:8080'} value={server} onChangeText={setServer} keyboardType="url" />

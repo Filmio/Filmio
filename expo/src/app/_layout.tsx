@@ -1,5 +1,4 @@
 import { Stack, usePathname } from 'expo-router';
-import { JellyfinSync } from '@/components/JellyfinSync';
 import { ProfileIntroHost } from '@/components/ProfileIntro';
 import { CastBar, castBarShown } from '@/components/player/CastBar';
 import { MiniPlayer } from '@/components/player/MiniPlayer';
@@ -15,6 +14,7 @@ import { mdbSync, simklSync, traktSync } from '@/lib/syncs';
 import { keepUpright } from '@/lib/orientation';
 import { usePref } from '@/lib/prefs';
 import { prepareSearch } from '@/lib/searchHome';
+import { limitImages, tidyCache } from '@/lib/storageInfo';
 import { traktReady } from '@/lib/trakt';
 import { AppProviders, useLibrary, useUserData, useWhoDone } from '@/state/AppState';
 
@@ -24,6 +24,10 @@ export default function RootLayout() {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(Theme.background).catch(() => {});
     keepUpright();
+    limitImages();
+    // Pas als de app rustig draait
+    const tidy = setTimeout(() => { tidyCache().catch(() => {}); }, 20_000);
+    return () => clearTimeout(tidy);
   }, []);
 
   return (
@@ -76,7 +80,6 @@ export default function RootLayout() {
       <GlobalToast />
       <EpisodeAlerts />
       <SearchPrepare />
-      <JellyfinSync />
       <mdbSync.Sync />
       {traktReady ? <traktSync.Sync /> : null}
       {simklReady ? <simklSync.Sync /> : null}

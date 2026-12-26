@@ -1,22 +1,66 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { Bouncy, FadeIn } from '@/components/motion';
 import { SettingsCard } from '@/components/settingsUI';
+import { Theme } from '@/components/theme';
 import { ProgressBar } from '@/components/ui';
 import { type Download, localFile, removeDownload, startDownload, useDownloads } from '@/lib/downloads';
 import { play } from '@/lib/player';
-import { megabytes } from '@/lib/storageInfo';
+import { megabytes, readStorage, type StorageInfo } from '@/lib/storageInfo';
 import { posterFromSeries } from '@/lib/utils';
 import { useLibrary, useUserData } from '@/state/AppState';
 
 const active = (d: Download) => d.state === 'busy' || d.state === 'wait';
 const total = (list: Download[]) => list.reduce((n, d) => n + d.bytes, 0);
 
-/** Downloads (ontwerp C): bovenaan groot wat nu binnenkomt, daaronder wat klaar is. */
+/** Wat ruimte inneemt, van wit naar grijs: dezelfde tint in de balk en voor de naam */
+const PARTS: { label: string; shade: string; size(i: StorageInfo): number }[] = [
+  { label: 'Downloads', shade: 'rgba(255,255,255,1)', size: (i) => i.downloads },
+  { label: 'Cache', shade: 'rgba(255,255,255,0.55)', size: (i) => i.images + i.info + i.web + i.other },
+  { label: 'Bibliotheek', shade: 'rgba(255,255,255,0.28)', size: (i) => i.library },
+];
+
+/** Hoeveel ruimte Watchtivo gebruikt, en waarvoor. */
+function Storage({ downloads }: { /** Verandert het aantal, dan opnieuw meten */ downloads: number }) {
+  const [info, setInfo] = useState<StorageInfo>();
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    // Een verwijderd bestand is niet meteen weg
+    const t = setTimeout(() => { readStorage().then((x) => { if (alive) setInfo(x); }).catch(() => {}); }, 250);
+    return () => { alive = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [downloads]));
+  const parts = info ? PARTS.map((p) => ({ ...p, bytes: p.size(info) })).filter((p) => p.bytes > 0) : [];
+  const sum = parts.reduce((n, p) => n + p.bytes, 0);
+  return (
+    <SettingsCard>
+      <View style={{ paddingHorizontal: 18, paddingTop: 11, paddingBottom: 13, gap: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+          <Text style={{ color: '#fff', fontSize: 32, fontWeight: '700', letterSpacing: -0.8 }}>{info ? megabytes(sum) : '…'}</Text>
+          {info?.free ? <Text style={{ color: Theme.secondaryText, fontSize: 16 }}>{`${megabytes(info.free)} vrij`}</Text> : null}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 3, height: 14, borderRadius: 7, overflow: 'hidden', backgroundColor: sum ? 'transparent' : 'rgba(255,255,255,0.12)' }}>
+          {parts.map((p) => <View key={p.label} style={{ flexGrow: p.bytes / sum, flexBasis: 0, minWidth: 9, backgroundColor: p.shade }} />)}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 7, minHeight: 18 }}>
+          {parts.map((p) => (
+            <View key={p.label} accessible accessibilityLabel={`${p.label}, ${megabytes(p.bytes)}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.shade }} />
+              <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14 }}>{p.label}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    </SettingsCard>
+  );
+}
+
+/** Downloads: bovenaan hoeveel ruimte alles inneemt, dan wat nu binnenkomt en wat klaar is. */
 export function DownloadsPage() {
   const list = useDownloads();
   const library = useLibrary();
@@ -32,15 +76,6 @@ export function DownloadsPage() {
     ]);
   };
   const label = (d: Download) => [d.request.title, d.request.subtitle].filter(Boolean).join(' · ');
-
-  if (!list.length) {
-    return (
-      <View style={{ alignItems: 'center', gap: 14, paddingTop: 130 }}>
-        <Ionicons name="download-outline" size={54} color="rgba(255,255,255,0.35)" />
-        <Text style={{ color: '#fff', fontSize: 21, fontWeight: '700' }}>Geen downloads</Text>
-      </View>
-    );
-  }
 
   const busy = list.find((d) => d.state === 'busy');
   // De oudste in de wachtrij is als eerste aan de beurt
@@ -79,6 +114,15 @@ export function DownloadsPage() {
 
   return (
     <>
+      <Storage downloads={ready.length} />
+      {!list.length ? (
+        <SettingsCard>
+          <View style={{ height: 150, alignItems: 'center', justifyContent: 'center', gap: 11 }}>
+            <Ionicons name="download-outline" size={38} color="rgba(255,255,255,0.45)" />
+            <Text style={{ color: '#fff', fontSize: 18, fontWeight: '600' }}>Geen downloads</Text>
+          </View>
+        </SettingsCard>
+      ) : null}
       {busy ? (
         <FadeIn distance={10}>
           <View style={{ height: 230, borderRadius: 28, overflow: 'hidden', backgroundColor: '#34506B' }}>
@@ -115,7 +159,7 @@ export function DownloadsPage() {
       ) : null}
 
       {ready.length ? (
-            <SettingsCard title={`Klaar · ${megabytes(total(ready))}`} action={edit}>
+            <SettingsCard title="Klaar" action={edit}>
               {[...groups].map(([key, items], g) => {
                 const lastGroup = g === groups.size - 1;
                 const d = items[0];

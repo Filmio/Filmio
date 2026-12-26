@@ -29,7 +29,6 @@ export default function AddPlaylistScreen() {
       })}>
       {form.kinds}
       <SettingsCard>{form.fields}</SettingsCard>
-      {form.options}
       {form.warning}
     </SetupStep>
   );
@@ -50,8 +49,6 @@ export default function AddPlaylistScreen() {
           <SettingsField placeholder="Naam (optioneel)" value={name} onChangeText={setName} autoCapitalize="words" />
           {form.fields}
         </SettingsCard>
-
-        {form.options}
 
         {form.warning}
 

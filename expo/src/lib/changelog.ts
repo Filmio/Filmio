@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.101.0', date: '2026-12-26', title: "Storage and downloads together",
+    intro: "Your downloads and the space they use are now on one page, and the app keeps its own cache tidy.",
+    improved: [
+      { title: "One page for downloads and storage", text: "Open Settings, Downloads. At the top you see how much space Watchtivo uses, how much is still free on your iPhone, and how it is divided over downloads, cache and your library. Your downloads are right below. The separate page Opslagbeheer is gone from Settings." },
+      { title: "The cache cleans itself", text: "The button to clear the cache is gone, because you no longer need it. Every 30 days the app removes saved images and film details by itself, and images never take up more than about 1 GB. They are fetched again when you need them. Without an internet connection the app waits, so you never end up without posters. Your downloads, sources, profiles, favourites and viewing progress are never touched." },
+      { title: "Watch progress no longer goes through Jellyfin", text: "The option to sync watch progress is gone from Jellyfin accounts, and Watchtivo no longer exchanges what you watch with that server. Your progress stays in the app, and Trakt, Simkl and MDBList keep it in sync if you linked one of them in Settings, Tracking." },
+    ],
+  },
+  {
     version: '1.100.0', date: '2026-12-26', title: "One style for all settings",
     intro: "Every settings page now looks and works the same, from the main page to the smallest page inside it.",
     improved: [

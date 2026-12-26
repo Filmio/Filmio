@@ -28,7 +28,7 @@ import { useLibrary, useUserData } from '@/state/AppState';
 import { AppleSurface } from './AppleSurface';
 import { useFreeRotation } from '@/lib/orientation';
 import { serverItem, withoutVersion } from '@/lib/jellyfin';
-import { useScrobble, useServerReport } from '@/lib/scrobble';
+import { useScrobble } from '@/lib/scrobble';
 import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
@@ -487,7 +487,6 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
 
 
   // MARK: Trakt en Simkl: doorgeven wat je kijkt, terwijl je kijkt
-  useServerReport({ url: request.url, active: vod && known, playing, position: time.position });
   useScrobble({
     item: `${request.itemID}|${episode?.id ?? ''}`, active: vod && known && (!request.seriesID || !!episode), playing,
     percent: time.duration > 0 ? (time.position / time.duration) * 100 : 0, finished: (percent) => percent > 93,

@@ -168,8 +168,6 @@ export interface Playlist {
   epgProvider?: boolean;
   /** Extra (aangepaste) EPG-bronnen. */
   epgSources?: EPGSource[];
-  /** Jellyfin: kijkvoortgang gelijk houden (standaard aan) */
-  syncProgress?: boolean;
 }
 
 export interface EPGSource {

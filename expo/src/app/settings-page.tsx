@@ -12,7 +12,7 @@ import { DownloadsPage } from '@/components/settings/DownloadsPage';
 import { MdbListPage } from '@/components/settings/MdbListPage';
 import { SimklPage, TraktPage } from '@/components/settings/CodePage';
 import { NotificationsPage } from '@/components/settings/NotificationsPage';
-import { StoragePage, WatchStatePage } from '@/components/settings/OtherPages';
+import { WatchStatePage } from '@/components/settings/OtherPages';
 import { ButtonsPage, LanguagePage, PicturePage, PlayerPage, SubtitlesPage } from '@/components/settings/PlayerPages';
 import { SettingsCard, SettingsScreen, SwitchRow } from '@/components/settingsUI';
 import { BigButton } from '@/components/settings/LinkedService';
@@ -22,7 +22,7 @@ import { type Profile, useSettings } from '@/state/AppState';
 
 const PAGES: Record<string, [title: string, page: ComponentType]> = {
   verbindingen: ['Bronnen', AccountsPage], inhoud: ['Synchroniseren', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
-  downloads: ['Downloads', DownloadsPage], opslag: ['Opslagbeheer', StoragePage],
+  downloads: ['Downloads', DownloadsPage],
   speler: ['Videospeler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], sorteren: ['Versies sorteren', SortPage], ondertitels: ['Ondertiteling', SubtitlesPage],
   kijkstatus: ['Tracking', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', TraktPage], simkl: ['Simkl', SimklPage], profielen: ['Profielen', Profiles],
   uiterlijk: ['Weergave', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk', TabsPage], labels: ['Labels verbergen', LabelsPage], meldingen: ['Herinneringen', NotificationsPage],
