@@ -15,14 +15,13 @@ type TileStyle = 'plain' | 'serif' | 'script' | 'heavy';
 export interface TileDef {
   id: string;
   title: string;
-  section: 'awards' | 'genres' | 'collections' | 'studios';
+  section: 'awards' | 'collections' | 'studios';
   style?: TileStyle;
   /** Bron bij TMDB */
   source:
     | { kind: 'discover'; media: 'movie' | 'series'; params: Record<string, string>; pages?: number }
     | { kind: 'collection'; id: number }
-    | { kind: 'list'; id: number }
-    | { kind: 'genre'; movieGenre?: number; tvGenre?: number; keywords: string[] };
+    | { kind: 'list'; id: number };
 }
 
 export interface TileResult {
@@ -32,7 +31,7 @@ export interface TileResult {
   images: string[];
 }
 
-const MOVIE_GENRES: [string, number | undefined, number | undefined, string[]][] = [
+const GENRES: [string, number | undefined, number | undefined, string[]][] = [
   ['Actie', 28, 10759, ['actie', 'action']],
   ['Avontuur', 12, 10759, ['avontuur', 'adventure']],
   ['Komedie', 35, 35, ['komedie', 'comedy', 'comedie']],
@@ -47,7 +46,6 @@ const MOVIE_GENRES: [string, number | undefined, number | undefined, string[]][]
   ['Animatie', 16, 16, ['animatie', 'animation', 'tekenfilm']],
   ['Familie', 10751, 10751, ['familie', 'family', 'kids', 'kinderen']],
   ['Documentaire', 99, 99, ['documentaire', 'documentary']],
-  ['Kerst', undefined, undefined, ['kerst', 'christmas', 'xmas']],
 ];
 
 const COLLECTIONS: [string, number][] = [
@@ -70,12 +68,6 @@ export const TILES: TileDef[] = [
   { id: 'classics', title: 'Oude klassiekers', section: 'awards', style: 'serif', source: { kind: 'discover', media: 'movie', params: { 'primary_release_date.lte': '1975-12-31', sort_by: 'vote_count.desc' }, pages: 5 } },
   { id: '80s', title: "80's", section: 'awards', style: 'script', source: { kind: 'discover', media: 'movie', params: { 'primary_release_date.gte': '1980-01-01', 'primary_release_date.lte': '1989-12-31', sort_by: 'vote_count.desc' }, pages: 5 } },
   { id: '90s', title: "90's", section: 'awards', style: 'heavy', source: { kind: 'discover', media: 'movie', params: { 'primary_release_date.gte': '1990-01-01', 'primary_release_date.lte': '1999-12-31', sort_by: 'vote_count.desc' }, pages: 5 } },
-  ...MOVIE_GENRES.map(([title, movieGenre, tvGenre, keywords]): TileDef => ({
-    id: `genre-${normalize(title)}`, title, section: 'genres',
-    source: title === 'Kerst'
-      ? { kind: 'discover', media: 'movie', params: { with_keywords: '207317', sort_by: 'popularity.desc' }, pages: 5 }
-      : { kind: 'genre', movieGenre, tvGenre, keywords },
-  })),
   ...COLLECTIONS.map(([title, id]): TileDef => ({ id: `col-${id}`, title, section: 'collections', source: { kind: 'collection', id } })),
   ...STUDIOS.map(([title, ids]): TileDef => ({
     id: `studio-${normalize(title)}`, title, section: 'studios',
@@ -85,7 +77,6 @@ export const TILES: TileDef[] = [
 
 export const SECTIONS: { id: TileDef['section']; title: string; icon: string }[] = [
   { id: 'awards', title: 'Awards & klassiekers', icon: 'trophy-outline' },
-  { id: 'genres', title: 'Genres', icon: 'grid-outline' },
   { id: 'collections', title: 'Filmreeksen', icon: 'film-outline' },
   { id: 'studios', title: "Studio's", icon: 'business-outline' },
 ];
@@ -128,13 +119,8 @@ async function candidates(def: TileDef): Promise<TMDBItem[]> {
   const src = def.source;
   if (src.kind === 'collection') return (await TMDB.collectionParts(src.id)) ?? [];
   if (src.kind === 'list') return TMDB.listItems(src.id);
-  if (src.kind === 'discover') {
-    const pages = await Promise.all(Array.from({ length: src.pages ?? 3 }, (_, i) => TMDB.discoverRaw(src.media, { ...src.params, page: String(i + 1) })));
-    return pages.flat();
-  }
-  const [films, shows] = await Promise.all([src.movieGenre ? popularIn('movie', src.movieGenre) : [], src.tvGenre ? popularIn('series', src.tvGenre) : []]);
-  // Films en series om en om, de populairste voorop
-  return Array.from({ length: Math.max(films.length, shows.length) }, (_, i) => [films[i], shows[i]]).flat().filter((t) => !!t);
+  const pages = await Promise.all(Array.from({ length: src.pages ?? 3 }, (_, i) => TMDB.discoverRaw(src.media, { ...src.params, page: String(i + 1) })));
+  return pages.flat();
 }
 
 /** Vult één tegel met titels uit de playlist. */
@@ -144,21 +130,7 @@ export async function resolveTile(def: TileDef, m: Matcher, libraryKey: string):
   const cached = cache.get(def.id);
   if (cached) return cached;
 
-  let items = toPosters(await candidates(def), m);
-
-  // Genres: vul aan met playlist-categorieën die die naam dragen (bijv. "NL | Actie").
-  // Staan ook titels van buiten je playlists aan, dan zijn er al genoeg bekende.
-  if (def.source.kind === 'genre' && !m.outside) {
-    const keys = def.source.keywords.map(normalize);
-    // Eerst de (paar honderd) categorienamen controleren, daarna snel filteren op ID.
-    const cats = new Set(m.categories.filter((c) => { const n = normalize(c.raw ?? c.name); return keys.some((k) => n.includes(k)); }).map((c) => c.id));
-    const byCategory: PosterItem[] = [];
-    if (cats.size) {
-      for (const x of m.movies) { if (x.categoryID && cats.has(x.categoryID)) { byCategory.push(posterFromMovie(x)); } }
-      for (const x of m.series) { if (x.categoryID && cats.has(x.categoryID)) { byCategory.push(posterFromSeries(x)); } }
-    }
-    items = uniqueBy([...items, ...byCategory], (p) => p.id);
-  }
+  const items = toPosters(await candidates(def), m);
   const images = items.map((p) => tmdbBackdrop(p.subject.tmdb)).filter((u): u is string => !!u).slice(0, 15);
   const result: TileResult = { items, imageURL: images[0] ?? items[0]?.posterURL, images: images.length ? images : items.slice(0, 5).map((p) => p.posterURL).filter((u): u is string => !!u) };
   cache.set(def.id, result);
@@ -182,7 +154,7 @@ export async function runLimited<T>(tasks: (() => Promise<T>)[], limit: number, 
 }
 
 /** Eigen genre-rijen voor de Films- en Seriespagina (geen playlist-mappen). */
-export const GENRE_ROWS = MOVIE_GENRES.filter(([title]) => title !== 'Kerst').map(([title, movieGenre, tvGenre, keywords]) => ({ title, movieGenre, tvGenre, keywords: keywords.map(normalize) }));
+export const GENRE_ROWS = GENRES.map(([title, movieGenre, tvGenre, keywords]) => ({ title, movieGenre, tvGenre, keywords: keywords.map(normalize) }));
 
 const rowCache = new Map<string, PosterItem[]>();
 let rowCacheKey = '';
@@ -243,17 +215,6 @@ export async function resolveGenreRow(kind: 'movie' | 'series', row: (typeof GEN
   await genresLoaded;
   return buildRow(kind, `${row.title}-${version}`, { with_genres: String(genre) }, (x, category) => hasGenre(x, genre, row.keywords) || (!!category && matches(category, row.keywords)), m, libraryKey, 'rating')
     .then((rest) => uniqueBy([...found, ...rest], (p) => p.id));
-}
-
-/** Alles van een genretegel: de bekendste titels voorop, en daarachter wat er verder in je playlist bij hoort. */
-export function tileItems(def: TileDef, items: PosterItem[], library: { movies: Movie[]; series: Series[]; showOutside: boolean }): PosterItem[] {
-  const src = def.source;
-  if (src.kind !== 'genre' || library.showOutside) return items;
-  return uniqueBy([
-    ...items,
-    ...(src.movieGenre ? library.movies.filter((x) => hasGenre(x, src.movieGenre!, src.keywords)).map((x) => posterFromMovie(x)) : []),
-    ...(src.tvGenre ? library.series.filter((x) => hasGenre(x, src.tvGenre!, src.keywords)).map((x) => posterFromSeries(x)) : []),
-  ], (p) => p.id);
 }
 
 const pagesOf = async (kind: 'movie' | 'series', pages: number, params: Record<string, string>) =>

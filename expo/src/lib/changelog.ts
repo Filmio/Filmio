@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.112.2',
+    date: '2026-12-26',
+    title: 'Search without genres',
+    intro: 'The Search page is shorter and calmer.',
+    improved: [
+      { title: 'Genres removed from Search', text: 'The tiles with genres, such as Actie and Komedie, are gone from the Search page. Award winners and classics, film collections and studios are still there. You can still have rows per genre on Films and Series: choose them with Bewerken at the bottom of the page, under Categorieën.' },
+    ],
+  },
+  {
     version: '1.112.1',
     date: '2026-12-26',
     title: 'Pictures above the time bar',
