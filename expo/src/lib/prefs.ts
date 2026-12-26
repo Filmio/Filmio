@@ -14,14 +14,11 @@ export interface SubtitleStyle {
   color: string;
   background: 'none' | 'half' | 'full';
   edge: 'off' | 'shadow' | 'thin' | 'thick';
-  edgeColor: string;
-  position: 'bottom' | 'middle' | 'top';
+  /** Afstand tot de onderkant */
   margin: number;
-  bold: boolean;
-  italic: boolean;
 }
 export const SUBTITLE_DEFAULT: SubtitleStyle = {
-  system: false, font: 'system', size: 30, color: '#FFFFFF', background: 'none', edge: 'shadow', edgeColor: '#000000', position: 'bottom', margin: 0, bold: false, italic: false,
+  system: false, font: 'system', size: 30, color: '#FFFFFF', background: 'none', edge: 'shadow', margin: 0,
 };
 export const TOOLS_DEFAULT: ToolID[] = ['episodes', 'subtitles', 'audio', 'more', 'rotate'];
 export const TABS_DEFAULT: TabID[] = ['films', 'series', 'live'];
@@ -139,7 +136,9 @@ export async function loadPrefs(id: string) {
     // De knop Afleveringen stond eerst altijd vooraan en is nu ook te verplaatsen
     if (saved.tools && !saved.tools.includes('episodes')) saved.tools = ['episodes', ...saved.tools];
     if (saved.tabs) { saved.tabs = saved.tabs.filter((t) => t !== 'index'); if (!saved.tabs.length) delete saved.tabs; }
-    next = { ...DEFAULTS, ...saved, subtitleStyle: { ...SUBTITLE_DEFAULT, ...saved.subtitleStyle } };
+    // Plek, randkleur, vet en cursief zijn geen keuze meer: wat daarvan nog bewaard is, valt hier weg
+    const style = Object.fromEntries(Object.entries(saved.subtitleStyle ?? {}).filter(([k]) => k in SUBTITLE_DEFAULT));
+    next = { ...DEFAULTS, ...saved, subtitleStyle: { ...SUBTITLE_DEFAULT, ...style } };
   } catch { /* standaard */ }
   if (profile !== id) return;
   state = next;

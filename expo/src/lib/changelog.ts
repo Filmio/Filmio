@@ -26,10 +26,10 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    version: '1.106.1', date: '2026-12-26', title: "The subtitles page is back as it was",
-    intro: "The page where you choose how subtitles look has its familiar layout again.",
+    version: '1.106.2', date: '2026-12-26', title: "Fewer choices for subtitles",
+    intro: "The page where you choose how subtitles look is shorter, because the things you never need to change are gone.",
     improved: [
-      { title: "Familiar subtitles page", text: "In Settings, Ondertiteling, all choices are in one list again, below the example. The cards from version 1.106.0 that you had to open first are gone, and the switch Standaardstijl gebruiken is back. What you had chosen stays as it is." },
+      { title: "A shorter subtitles page", text: "In Settings, Ondertiteling, you now choose the font, size, text colour, background, outline and the distance to the edge. Position, outline colour, bold and italic are gone. Subtitles are always at the bottom of the picture, and an outline or shadow is always black. If you had chosen something else for one of these, it now follows these rules." },
     ],
   },
   {

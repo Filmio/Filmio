@@ -133,11 +133,10 @@ export function SubtitlesPage() {
   const prefs = usePrefs();
   const s = prefs.subtitleStyle;
   const off = s.system;
-  const align = s.position === 'top' ? 'flex-start' : s.position === 'middle' ? 'center' : 'flex-end';
   return (
     <>
-      <SubtitleStage align={align}>
-        <View style={{ transform: [{ translateY: s.system || s.position === 'middle' ? 0 : (s.position === 'top' ? 1 : -1) * Math.max(-12, s.margin * 0.6) }] }}><SubtitleText text={'Voorbeeld van de\nondertiteling'} style={s} /></View>
+      <SubtitleStage>
+        <View style={{ transform: [{ translateY: off ? 0 : -Math.max(-12, s.margin * 0.6) }] }}><SubtitleText text={'Voorbeeld van de\nondertiteling'} style={s} /></View>
       </SubtitleStage>
       <SettingsCard title="Weergave">
         <SwitchRow icon={{ ion: 'sparkles-outline' }} label="Standaardstijl gebruiken" subtitle="Eenvoudige witte letters met een schaduw." value={s.system} onChange={(system) => setSubtitleStyle({ system })} />
@@ -146,13 +145,9 @@ export function SubtitlesPage() {
         <PickerRow icon={{ ion: 'color-palette-outline' }} label="Tekstkleur" value={s.color} options={COLORS} disabled={off} onChange={(color) => setSubtitleStyle({ color })} />
         <PickerRow icon={{ ion: 'square-outline' }} label="Achtergrond" value={s.background} disabled={off} onChange={(background) => setSubtitleStyle({ background })} options={[{ value: 'none', label: 'Geen' }, { value: 'half', label: 'Doorzichtig zwart' }, { value: 'full', label: 'Zwart' }]} />
         <PickerRow icon={{ ion: 'scan-outline' }} label="Rand" value={s.edge} disabled={off} onChange={(edge) => setSubtitleStyle({ edge })} options={[{ value: 'off', label: 'Uit' }, { value: 'shadow', label: 'Schaduw' }, { value: 'thin', label: 'Dun' }, { value: 'thick', label: 'Dik' }]} />
-        <PickerRow icon={{ ion: 'color-fill-outline' }} label="Randkleur" value={s.edgeColor} options={COLORS} disabled={off || s.edge === 'off'} onChange={(edgeColor) => setSubtitleStyle({ edgeColor })} />
-        <PickerRow icon={{ ion: 'move-outline' }} label="Positie" value={s.position} disabled={off} onChange={(position) => setSubtitleStyle({ position })} options={[{ value: 'bottom', label: 'Onderaan' }, { value: 'middle', label: 'Midden' }, { value: 'top', label: 'Bovenaan' }]} />
-        <StepperRow icon={{ ion: 'swap-vertical-outline' }} label="Marge tot rand" text={`${s.margin} px`} disabled={off || s.position === 'middle'} onMinus={s.margin > -20 ? () => setSubtitleStyle({ margin: s.margin - 5 }) : undefined} onPlus={s.margin < 120 ? () => setSubtitleStyle({ margin: s.margin + 5 }) : undefined} last />
+        <StepperRow icon={{ ion: 'swap-vertical-outline' }} label="Marge tot rand" text={`${s.margin} px`} disabled={off} onMinus={s.margin > -20 ? () => setSubtitleStyle({ margin: s.margin - 5 }) : undefined} onPlus={s.margin < 120 ? () => setSubtitleStyle({ margin: s.margin + 5 }) : undefined} last />
       </SettingsCard>
-      <SettingsCard title="Stijl">
-        <SwitchRow icon={{ mci: 'format-bold' }} label="Vetgedrukt" value={s.bold} disabled={off} onChange={(bold) => setSubtitleStyle({ bold })} />
-        <SwitchRow icon={{ mci: 'format-italic' }} label="Cursief" value={s.italic} disabled={off} onChange={(italic) => setSubtitleStyle({ italic })} />
+      <SettingsCard>
         <SettingsRow icon={{ ion: 'refresh-outline' }} label="Standaard herstellen" chevron={false} last onPress={() => Alert.alert('Standaard herstellen?', 'De ondertitels krijgen weer hun oorspronkelijke uiterlijk.', [{ text: 'Annuleren', style: 'cancel' }, { text: 'Herstellen', onPress: () => setPrefs({ subtitleStyle: SUBTITLE_DEFAULT }) }])} />
       </SettingsCard>
     </>
