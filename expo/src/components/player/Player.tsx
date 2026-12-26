@@ -1024,18 +1024,17 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const cueShift = useRef(new Animated.Value(0)).current;
   /** Rechtop staat de aflevering op een eigen regel; wat boven de knoppen hangt, schuift dan mee */
   const extra = !landscape && !live && subtitle ? 22 : 0;
-  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 + extra : 0) + (card ? CARD_HEIGHT + 12 : skipButton ? 52 : 0));
+  const cueTo = -((controls ? 106 + extra : 0) + (card ? CARD_HEIGHT + 12 : skipButton ? 52 : 0));
   useEffect(() => { Animated.timing(cueShift, { toValue: cueTo, duration: reduceMotion() ? 0 : 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [cueTo, cueShift]);
   const shownCue = mine ? onlineCue : cue;
-  const cueStyle = choices.subtitleStyle.system ? { position: 'bottom' as const, margin: 0 } : choices.subtitleStyle;
+  const cueMargin = choices.subtitleStyle.system ? 0 : choices.subtitleStyle.margin;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <StatusBar hidden animated />
       {status !== 'error' && !held ? (casting ? <CastSurface key={surfaceKey} request={request} {...surfaceProps} /> : engine === 'apple' ? <AppleSurface key={surfaceKey} {...surfaceProps} /> : <NativeSurface key={surfaceKey} engine={engine} {...surfaceProps} />) : null}
       {shownCue && !resting ? (
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: insets.left + 24, right: insets.right + 24, alignItems: 'center' }, cueStyle.position !== 'middle' && { transform: [{ translateY: cueShift }] }, cueStyle.position === 'middle' ? { top: 0, bottom: 0, justifyContent: 'center' }
-          : cueStyle.position === 'top' ? { top: insets.top + 16 + cueStyle.margin } : { bottom: insets.bottom + 24 + cueStyle.margin }]}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: insets.left + 24, right: insets.right + 24, bottom: insets.bottom + 24 + cueMargin, alignItems: 'center', transform: [{ translateY: cueShift }] }}>
           <SubtitleText text={shownCue} style={choices.subtitleStyle} />
         </Animated.View>
       ) : null}
