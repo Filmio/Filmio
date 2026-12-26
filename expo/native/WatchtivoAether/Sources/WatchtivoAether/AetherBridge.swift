@@ -199,7 +199,7 @@ public final class AetherBridge: NSObject {
         guard Self.owner === self, let engine else { return }
         send([
             "type": "tracks",
-            "audio": engine.audioTracks.map { ["id": String($0.id), "label": label($0), "language": $0.language ?? ""] },
+            "audio": engine.audioTracks.map { ["id": String($0.id), "label": label($0), "language": $0.language ?? "", "codec": $0.codec, "channels": String($0.channels), "extra": $0.isAtmos ? "atmos" : $0.isDTSX ? "dtsx" : ""] },
             "subtitles": engine.subtitleTracks.map { ["id": String($0.id), "label": label($0), "language": $0.language ?? "", "picture": isPicture($0) ? "1" : ""] },
             "audioID": engine.activeAudioTrackIndex.map(String.init) ?? "",
             "subtitleID": engine.isSubtitleActive ? engine.activeSubtitleTrackIndex.map(String.init) ?? "" : "",

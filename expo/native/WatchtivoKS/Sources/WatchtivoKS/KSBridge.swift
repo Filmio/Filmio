@@ -224,12 +224,21 @@ public final class KSBridge: NSObject, KSPlayerLayerDelegate {
         return name.isEmpty ? "Spoor \(track.trackID)" : name
     }
 
+    /// "eac3 (…), 48000Hz, …" wordt "eac3"
+    private func codec(_ track: any MediaPlayerTrack) -> String {
+        String(track.description.prefix { $0.isLetter || $0.isNumber || $0 == "_" })
+    }
+    private func channels(_ track: any MediaPlayerTrack) -> String {
+        guard let format = track.formatDescription, let basic = CMAudioFormatDescriptionGetStreamBasicDescription(format) else { return "" }
+        return String(basic.pointee.mChannelsPerFrame)
+    }
+
     private func sendTracks() {
         guard let layer else { return }
         let audio = layer.player.tracks(mediaType: .audio)
         send([
             "type": "tracks",
-            "audio": audio.map { ["id": String($0.trackID), "label": label($0), "language": $0.languageCode ?? ""] },
+            "audio": audio.map { ["id": String($0.trackID), "label": label($0), "language": $0.languageCode ?? "", "codec": codec($0), "channels": channels($0)] },
             "subtitles": subtitles.subtitleInfos.map { info in ["id": info.subtitleID, "label": (info as? any MediaPlayerTrack).map(label) ?? info.name, "language": (info as? any MediaPlayerTrack)?.languageCode ?? "", "picture": (info as? any MediaPlayerTrack)?.isImageSubtitle == true ? "1" : ""] },
             "audioID": audio.first { $0.isEnabled }.map { String($0.trackID) } ?? "",
             "subtitleID": subtitles.selectedSubtitleInfo?.subtitleID ?? "",

@@ -41,6 +41,8 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(duration, 60, accuracy: 1.5)
         let tracks = last("tracks")
         XCTAssertEqual((tracks?["audio"] as? [Any])?.count, 2)
+        XCTAssertEqual((tracks?["audio"] as? [[String: String]])?.first?["codec"], "ac3")
+        print("INFO geluid", tracks?["audio"] ?? "")
         let subtitles = tracks?["subtitles"] as? [[String: String]] ?? []
         XCTAssertEqual(subtitles.count, 1)
         print("INFO", bridge.streamInfo())
