@@ -20,7 +20,7 @@ const NEXT = [0, 10, 15, 20, 30, 45, 60, 90, 120, 180];
 /** Vorige of volgende waarde uit een lijst; ontbreekt aan het begin en einde. */
 const step = (list: number[], value: number, by: 1 | -1, apply: (v: number) => void) => { const v = list[list.indexOf(value) + by]; return v === undefined ? undefined : () => apply(v); };
 
-const engines = (): { value: EngineChoice; label: string; disabled?: boolean }[] => [
+export const engines = (): { value: EngineChoice; label: string; disabled?: boolean }[] => [
   { value: 'auto', label: 'Automatisch' },
   { value: 'aether', label: 'AetherEngine', disabled: !engineAvailable('aether') },
   { value: 'ksplayer', label: 'KSPlayer', disabled: !engineAvailable('ksplayer') },
@@ -33,20 +33,20 @@ export function PlayerPage() {
   return (
     <>
       <SettingsCard title="Afspelen">
-        <PickerRow icon={{ ion: 'tv-outline' }} label="Speler live tv" value={prefs.engineLive} options={engines()} onChange={set('engineLive')} />
-        <PickerRow icon={{ ion: 'film-outline' }} label="Speler films" value={prefs.engineVOD} options={engines()} onChange={set('engineVOD')} />
-        <SettingsRow icon={{ ion: 'volume-high-outline' }} label="Audiotaal" value={languageName(prefs.audioLang) ?? 'Standaard'} onPress={() => openLanguage('audioLang')} />
-        <PickerRow icon={{ ion: 'chatbox-ellipses-outline' }} label="Ondertitels" value={prefs.subtitles} onChange={set('subtitles')} options={[{ value: 'off', label: 'Uit' }, { value: 'vod', label: 'Films & series' }]} />
-        <SettingsRow icon={{ ion: 'language-outline' }} label="Ondertiteltaal" value={languageName(prefs.subtitleLang) ?? 'Geen'} onPress={() => openLanguage('subtitleLang')} />
-        <SwitchRow icon={{ ion: 'chatbox-outline' }} label="Geforceerde ondertiteling" subtitle="Alleen vertaling bij stukjes in een andere taal." value={prefs.forced} onChange={set('forced')} last />
+        <PickerRow icon={{ ion: 'film-outline' }} label="Speler" value={prefs.engineVOD} options={engines()} onChange={set('engineVOD')} />
+        <SettingsRow icon={{ ion: 'volume-high-outline' }} label="Audiotaal" value={languageName(prefs.audioLang) ?? 'Standaard'} onPress={() => openLanguage('audioLang')} last />
       </SettingsCard>
       <SettingsCard title="Versies">
         <PickerRow icon={{ ion: 'git-branch-outline' }} label="Bronkeuze" value={sources.mode} options={SOURCE_MODES} onChange={(mode) => setSourcePrefs({ mode })} />
         <SettingsRow icon={{ ion: 'swap-vertical-outline' }} label="Sorteren" value={SOURCE_SORTS.find((x) => x.value === sources.sort)?.label} onPress={() => openSettingsPage('sorteren')} />
         <SwitchRow icon={{ ion: 'refresh-outline' }} label="Laatste bron hervatten" value={sources.resumeLast} onChange={(resumeLast) => setSourcePrefs({ resumeLast })} last />
       </SettingsCard>
-      <SettingsCard title="Beeld"><SettingsRow icon={{ ion: 'options-outline' }} label="Geavanceerd" onPress={() => openSettingsPage('beeld')} last /></SettingsCard>
-      <SettingsCard title="Besturing"><SettingsRow icon={{ ion: 'apps-outline' }} label="Knoppenvolgorde" onPress={() => openSettingsPage('knoppen')} last /></SettingsCard>
+      <SettingsCard title="Besturing">
+        <StepperRow icon={{ ion: 'play-back-outline' }} label="Terugspoelen" text={`${prefs.back} s`} onMinus={step(STEPS, prefs.back, -1, set('back'))} onPlus={step(STEPS, prefs.back, 1, set('back'))} />
+        <StepperRow icon={{ ion: 'play-forward-outline' }} label="Vooruitspoelen" text={`${prefs.forward} s`} onMinus={step(STEPS, prefs.forward, -1, set('forward'))} onPlus={step(STEPS, prefs.forward, 1, set('forward'))} />
+        <SettingsRow icon={{ ion: 'apps-outline' }} label="Knoppenvolgorde" onPress={() => openSettingsPage('knoppen')} />
+        <SettingsRow icon={{ ion: 'options-outline' }} label="Beeld geavanceerd" onPress={() => openSettingsPage('beeld')} last />
+      </SettingsCard>
       <SettingsCard title="Afleveringen">
         <SwitchRow icon={{ ion: 'play-skip-forward-outline' }} label="Volgende automatisch" value={prefs.autoNext} onChange={set('autoNext')} />
         <SwitchRow icon={{ ion: 'eye-outline' }} label="Knop Volgende tonen" value={prefs.nextButton} onChange={set('nextButton')} />
@@ -54,15 +54,6 @@ export function PlayerPage() {
         <SwitchRow icon={{ ion: 'musical-notes-outline' }} label="Intro overslaan" value={prefs.skipIntro} onChange={set('skipIntro')} />
         <SwitchRow icon={{ ion: 'flash-outline' }} label="Intro automatisch overslaan" value={prefs.autoSkipIntro} onChange={set('autoSkipIntro')} disabled={!prefs.skipIntro} />
         <SwitchRow icon={{ ion: 'reader-outline' }} label="Samenvatting automatisch overslaan" value={prefs.autoSkipRecap} onChange={set('autoSkipRecap')} disabled={!prefs.skipIntro} last />
-      </SettingsCard>
-      <SettingsCard title="Spoelen bij films en series">
-        <StepperRow icon={{ ion: 'play-back-outline' }} label="Terugspoelen" text={`${prefs.back} s`} onMinus={step(STEPS, prefs.back, -1, set('back'))} onPlus={step(STEPS, prefs.back, 1, set('back'))} />
-        <StepperRow icon={{ ion: 'play-forward-outline' }} label="Vooruitspoelen" text={`${prefs.forward} s`} onMinus={step(STEPS, prefs.forward, -1, set('forward'))} onPlus={step(STEPS, prefs.forward, 1, set('forward'))} last />
-      </SettingsCard>
-      <SettingsCard title="Live tv">
-        <SwitchRow icon={{ ion: 'pause-circle-outline' }} label="Pauzeren en terugspoelen" value={prefs.liveRewind} onChange={set('liveRewind')} />
-        <PickerRow icon={{ ion: 'hourglass-outline' }} label="Maximaal" value={String(prefs.liveWindow)} disabled={!prefs.liveRewind} onChange={(v) => setPrefs({ liveWindow: Number(v) })} options={[10, 30, 60, 90, 120].map((m) => ({ value: String(m), label: `${m} minuten` }))} />
-        <PickerRow icon={{ ion: 'play-back-outline' }} label="Spoelstap" value={String(prefs.liveStep)} disabled={!prefs.liveRewind} onChange={(v) => setPrefs({ liveStep: Number(v) })} options={[10, 15, 30, 60].map((m) => ({ value: String(m), label: `${m} seconden` }))} last />
       </SettingsCard>
     </>
   );
@@ -139,6 +130,11 @@ export function SubtitlesPage() {
       <SubtitleStage>
         <View style={{ transform: [{ translateY: off ? 0 : -Math.max(-12, s.margin * 0.6) }] }}><SubtitleText text={'Voorbeeld van de\nondertiteling'} style={s} /></View>
       </SubtitleStage>
+      <SettingsCard title="Taal">
+        <PickerRow icon={{ ion: 'chatbox-ellipses-outline' }} label="Ondertitels" value={prefs.subtitles} onChange={set('subtitles')} options={[{ value: 'off', label: 'Uit' }, { value: 'vod', label: 'Films & series' }]} />
+        <SettingsRow icon={{ ion: 'language-outline' }} label="Ondertiteltaal" value={languageName(prefs.subtitleLang) ?? 'Geen'} onPress={() => openLanguage('subtitleLang')} />
+        <SwitchRow icon={{ ion: 'chatbox-outline' }} label="Geforceerde ondertiteling" subtitle="Alleen vertaling bij stukjes in een andere taal." value={prefs.forced} onChange={set('forced')} last />
+      </SettingsCard>
       <SettingsCard title="Weergave">
         <SwitchRow icon={{ ion: 'sparkles-outline' }} label="Standaardstijl gebruiken" subtitle="Eenvoudige witte letters met een schaduw." value={s.system} onChange={(system) => setSubtitleStyle({ system })} />
         <PickerRow icon={{ ion: 'text-outline' }} label="Lettertype" value={s.font} options={FONTS} disabled={off} onChange={(font) => setSubtitleStyle({ font })} />

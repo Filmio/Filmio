@@ -256,8 +256,8 @@ export function sameSource<T extends { name: string; tech?: StreamTech }>(key: s
   return list.find((x) => x.name === l.name) ?? list.find((x) => !!l.size && x.tech?.sizeBytes === l.size) ?? list.find((x) => plain(x.name) === plain(l.name));
 }
 
-/** Afspelen volgens Instellingen → Speler → Bronnen: direct, of eerst het scherm "Kies bron". Is er maar één bron, dan altijd direct. */
-export function chooseAndPlay(req: SourceRequest) {
+/** Afspelen volgens Instellingen → Speler → Bronnen: direct, of eerst het scherm "Kies bron". Is er maar één bron, dan altijd direct. Klaar zodra het afspelen begint. */
+export async function chooseAndPlay(req: SourceRequest): Promise<void> {
   if (!req.options.length && !req.later) return;
   const options = distinct(req.options);
   const playOption = (o: SourceOption) => { rememberSource(req.key, o); o.play(); };
@@ -270,7 +270,7 @@ export function chooseAndPlay(req: SourceRequest) {
     choosing = true;
     const known = options.map((o) => ({ ...o }));
     const load = Promise.all(known.map(async (o) => { o.tech ??= await o.loadTech?.().catch(() => undefined); }));
-    Promise.race([load, new Promise((done) => setTimeout(done, KNOW_WITHIN))])
+    await Promise.race([load, new Promise((done) => setTimeout(done, KNOW_WITHIN))])
       .then(() => playOption(sortSources(known)[0]))
       .finally(() => { choosing = false; });
     return;

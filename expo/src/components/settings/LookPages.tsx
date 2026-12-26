@@ -3,55 +3,35 @@ import * as Haptics from 'expo-haptics';
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, AppState, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Loader } from '@/components/Loader';
-import { tvdbReady } from '@/lib/tvdb';
 import { Text } from '@/components/Text';
 import { DragRow } from '@/components/DragRow';
 import { openSettingsPage, PickerRow, SettingsCard, SettingsHeading, SettingsRow, SwitchRow } from '@/components/settingsUI';
 import { channelCleaner, cleanCategories, loadHints, readyHints } from '@/lib/cleanNames';
 import type { LibrarySnapshot, MediaCategory } from '@/lib/types';
-import { setLiveView, useLiveState } from '@/lib/live';
-import { getPrefs, META_LANGUAGES, type Prefs, setPrefs, type TabID, TABS_DEFAULT, usePrefs } from '@/lib/prefs';
-import { clearTitles } from '@/lib/posters';
+import { getPrefs, type Prefs, setPrefs, type TabID, TABS_DEFAULT, usePrefs } from '@/lib/prefs';
 import { ALL_TABS, TAB_ITEMS } from '@/lib/tabs';
-import { clearMetadata } from '@/lib/tmdb';
 import { useLibrary, useSettings } from '@/state/AppState';
 import { Segments } from '@/components/SetupStep';
 import { BigButton } from './LinkedService';
 
 const set = <K extends keyof Prefs>(key: K) => (value: Prefs[K]) => setPrefs({ [key]: value });
 export function LookPage() {
-  usePreparedHints();
   const prefs = usePrefs();
   const settings = useSettings();
-  const { view } = useLiveState();
   return (
     <>
       <SettingsCard title="Algemeen">
         <PickerRow icon={{ ion: 'language-outline' }} label="App-taal" value="nl" options={[{ value: 'nl', label: 'Nederlands' }]} onChange={() => {}} />
-        <PickerRow icon={{ ion: 'globe-outline' }} label="Metadata-taal" value={prefs.metaLang} options={META_LANGUAGES} onChange={(metaLang) => { if (metaLang === prefs.metaLang) return; setPrefs({ metaLang }); clearMetadata(); clearTitles(); }} />
-        <PickerRow icon={{ ion: 'server-outline' }} label="Metadata-bron" value={prefs.posterSource} onChange={set('posterSource')} options={[{ value: 'tmdb', label: 'TMDB' }, { value: 'playlist', label: 'Provider' }]} />
-        <PickerRow icon={{ ion: 'albums-outline' }} label="Afleveringen" value={tvdbReady ? prefs.episodeSource : 'tmdb'} onChange={(episodeSource) => { if (episodeSource === prefs.episodeSource) return; setPrefs({ episodeSource }); clearMetadata(); }}
-          options={[{ value: 'tmdb', label: 'TMDB' }, ...(tvdbReady ? [{ value: 'tvdb' as const, label: 'TVDB' }] : [])]} />
         <PickerRow icon={{ ion: 'home-outline' }} label="Opstartpagina" value={prefs.tabs.includes(prefs.startPage) ? prefs.startPage : prefs.tabs[0]} onChange={set('startPage')} options={prefs.tabs.map((t) => ({ value: t, label: TAB_ITEMS[t].label }))} />
         <PickerRow icon={{ ion: 'time-outline' }} label="Tijdnotatie" value={prefs.clock} onChange={set('clock')} last options={[{ value: '24', label: '24-uurs (13:00)' }, { value: '12', label: '12-uurs (1:00 pm)' }]} />
       </SettingsCard>
-      <SettingsCard title="Thema's">
-        <SettingsRow icon={{ mci: 'layers-outline' }} label="Kleurthema" value="Frosted glass" onPress={() => openSettingsPage('thema')} last />
+      <SettingsCard title="Uiterlijk">
+        <SettingsRow icon={{ mci: 'layers-outline' }} label="Kleurthema" value="Frosted glass" onPress={() => openSettingsPage('thema')} />
+        <SettingsRow icon={{ mci: 'dock-bottom' }} label="Tabbalk" value={prefs.tabs.map((t) => TAB_ITEMS[t].label).join(', ')} onPress={() => openSettingsPage('tabbalk')} last />
       </SettingsCard>
-      <SettingsCard title="Tabbalk">
-        <SettingsRow icon={{ mci: 'dock-bottom' }} label="Indeling" value={prefs.tabs.map((t) => TAB_ITEMS[t].label).join(', ')} onPress={() => openSettingsPage('tabbalk')} last />
-      </SettingsCard>
-      <SettingsCard title="Live tv">
-        <PickerRow icon={{ ion: 'tv-outline' }} label="Startweergave" value={view} onChange={(v) => { setLiveView(v); }} options={[{ value: 'list', label: 'Lijst' }, { value: 'grid', label: 'Grid' }, { value: 'guide', label: 'TV-gids' }]} />
-        <SwitchRow icon={{ ion: 'eye-off-outline' }} label="Kanaalnamen verbergen" value={prefs.hideChannelNames} onChange={set('hideChannelNames')} />
-        <SwitchRow icon={{ ion: 'image-outline' }} label="Originele logo's" value={prefs.rawLogos} onChange={set('rawLogos')} last />
-      </SettingsCard>
-      <SettingsCard title="Posterweergave">
+      <SettingsCard title="Posters">
         <SwitchRow icon={{ ion: 'text-outline' }} label="Titel tonen" value={settings.showPosterTitles} onChange={settings.setShowPosterTitles} />
         <PickerRow icon={{ ion: 'star-outline' }} label="Score" value={prefs.posterScore} onChange={set('posterScore')} last options={[{ value: 'none', label: 'Geen' }, { value: 'imdb', label: 'IMDb' }, { value: 'tmdb', label: 'TMDB' }, { value: 'rt', label: 'Rotten Tomatoes' }]} />
-      </SettingsCard>
-      <SettingsCard title="Opgeschoonde titels">
-        <SettingsRow icon={{ ion: 'pricetag-outline' }} label="Labels verbergen" onPress={() => openSettingsPage('labels')} last />
       </SettingsCard>
     </>
   );
@@ -87,7 +67,7 @@ function examples(list: { from: string; to: string }[]): { from: string; to: str
 type LabelTab = 'channels' | 'folders';
 const labelNames = (snapshot: LibrarySnapshot, tab: LabelTab) => () => (tab === 'folders' ? snapshot.categories : snapshot.channels).map((x) => x.raw ?? x.name);
 /** Alvast rekenen als Uiterlijk opengaat, dan staan de suggesties klaar. */
-function usePreparedHints() {
+export function usePreparedHints() {
   const { snapshot, contentKey } = useLibrary();
   useEffect(() => {
     const t = setTimeout(() => { loadHints(`folders|${contentKey}`, labelNames(snapshot, 'folders'), false); loadHints(`channels|${contentKey}`, labelNames(snapshot, 'channels'), true); }, 500);

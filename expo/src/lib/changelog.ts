@@ -26,6 +26,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.116.0',
+    date: '2026-12-26',
+    title: 'Clearer settings and a livelier play button',
+    intro: 'Settings that belong together are now on the same page, and the play button shows when Watchtivo is choosing a version for you. Everything you had chosen stays the same.',
+    added: [
+      { title: 'A page for Live tv', text: 'Everything about channels is now in Instellingen under Live tv: the view you start with, channel names and logos, the player, pausing and rewinding, and the order of channels, favourites and categories. Before, this was spread over three pages.' },
+      { title: 'Play button that moves along', text: 'When Bronkeuze is set to Automatisch (Instellingen, Videospeler), three dots now bounce in the play button while Watchtivo looks for the best version. They stay until the film or episode starts, so you can see that your tap worked.' },
+    ],
+    improved: [
+      { title: 'Subtitles in one place', text: 'Turning subtitles on or off, their language and forced subtitles are now under Ondertiteling, next to the font and colours. They used to be under Videospeler.' },
+      { title: 'Where titles come from', text: 'The language and source of titles, descriptions and episodes, and hiding labels such as HD and 4K, are now under Inhoud. They used to be under Weergave.' },
+      { title: 'Controls together', text: 'Under Videospeler, the steps for skipping back and forward, the order of the buttons and the advanced picture settings now form one group called Besturing.' },
+      { title: 'Smaller channel picture on the iPad', text: 'In the list and the TV guide of Live, the picture at the top right is now smaller. You see more channels at once.' },
+      { title: 'Herinneringen is now Meldingen', text: 'The page also covers new episodes, so it now has a name that fits.' },
+    ],
+  },
+  {
     version: '1.115.0',
     date: '2026-12-26',
     title: 'A new Live for the iPad',

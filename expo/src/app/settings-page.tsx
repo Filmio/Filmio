@@ -8,6 +8,7 @@ import { AccountsPage } from '@/components/settings/AccountsPage';
 import { AboutPage, SourcesPage } from '@/components/settings/AboutPages';
 import { ContentPage, LayoutPages } from '@/components/settings/ContentPages';
 import { LabelsPage, LookPage, TabsPage, ThemePage } from '@/components/settings/LookPages';
+import { LivePage } from '@/components/settings/LivePage';
 import { DownloadsPage } from '@/components/settings/DownloadsPage';
 import { MdbListPage } from '@/components/settings/MdbListPage';
 import { SimklPage, TraktPage } from '@/components/settings/CodePage';
@@ -21,11 +22,11 @@ import { ProfileAvatar } from '@/components/ui';
 import { type Profile, useSettings } from '@/state/AppState';
 
 export const PAGES: Record<string, [title: string, page: ComponentType]> = {
-  verbindingen: ['Bronnen', AccountsPage], inhoud: ['Inhoud', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
+  verbindingen: ['Bronnen', AccountsPage], inhoud: ['Inhoud', ContentPage], livetv: ['Live tv', LivePage], overzicht: ['Overzicht bewerken', LayoutPages],
   downloads: ['Downloads', DownloadsPage],
   speler: ['Videospeler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], sorteren: ['Versies sorteren', SortPage], ondertitels: ['Ondertiteling', SubtitlesPage],
   kijkstatus: ['Tracking', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', TraktPage], simkl: ['Simkl', SimklPage], profielen: ['Profielen', Profiles],
-  uiterlijk: ['Weergave', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk', TabsPage], labels: ['Labels verbergen', LabelsPage], meldingen: ['Herinneringen', NotificationsPage],
+  uiterlijk: ['Weergave', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk', TabsPage], labels: ['Labels verbergen', LabelsPage], meldingen: ['Meldingen', NotificationsPage],
   taal: ['Taal', LanguagePage], over: ['', AboutPage], bronnen: ['Bronnen en licenties', SourcesPage],
 };
 const LANGUAGE_TITLES: Record<string, string> = { audioLang: 'Audiotaal', subtitleLang: 'Ondertiteltaal' };

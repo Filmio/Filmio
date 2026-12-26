@@ -150,7 +150,7 @@ const byName = (a: { name: string }, b: { name: string }) => collator.compare(a.
 type FolderSort = Prefs['channelFolderSort'];
 const sortFolders = <T extends { name: string }>(list: T[], sort: FolderSort) => (sort === 'manual' || sort === 'default' ? list : [...list].sort(sort === 'az' ? byName : (a, b) => byName(b, a)));
 
-/** Zenders in de gekozen volgorde (Instellingen → Inhoud). Overal hetzelfde: lijst, grid, tv-gids en zappen. */
+/** Zenders in de gekozen volgorde (Instellingen → Live tv). Overal hetzelfde: lijst, grid, tv-gids en zappen. */
 function sortChannels(list: Channel[], sort: Prefs['channelSort']): Channel[] {
   if (sort === 'manual') return list;
   if (sort === 'number') return [...list].sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9));

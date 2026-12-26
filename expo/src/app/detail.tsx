@@ -6,13 +6,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentType, type ReactElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated, Alert, Linking, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
+  Animated, Alert, Easing, Linking, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurredBackdrop } from '@/components/MediaHome';
-import { Bouncy, Pop } from '@/components/motion';
+import { Bouncy, Pop, reduceMotion } from '@/components/motion';
 import { DownloadButton, tapDownload } from '@/components/DownloadButton';
 import { EpisodeCard } from '@/components/EpisodeCard';
 import { MENU_ROW, MorphBar, MorphRow } from '@/components/MorphBar';
@@ -229,7 +229,7 @@ export default function DetailScreen() {
       Alert.alert('Meldingen staan uit', `Sta meldingen toe in de instellingen van je ${DEVICE} om een herinnering te krijgen.`, [
         { text: 'Annuleren', style: 'cancel' }, { text: 'Instellingen', onPress: () => { Linking.openSettings().catch(() => {}); } },
       ]);
-    } else if (result === 'disabled') Alert.alert('Herinneringen staan uit', 'Zet ze aan bij Instellingen → Herinneringen.');
+    } else if (result === 'disabled') Alert.alert('Herinneringen staan uit', 'Zet ze aan bij Instellingen → Meldingen.');
     else if (result === 'failed') Alert.alert('Herinnering niet gelukt', 'Probeer het nog een keer.');
   };
   const itemID = subjectID(subject);
@@ -338,20 +338,20 @@ export default function DetailScreen() {
    * Start de film zonder keuze (automatisch, of verder met de vorige bron), dan wacht hij op genoeg om goed te kiezen.
    */
   const open = async (request: Omit<SourceRequest, 'options' | 'later'>, own: SourceOption[], finders: Promise<Finder[]>, otherwise: () => void) => {
-    const go = (options: SourceOption[], later?: SourceRequest['later'], none?: () => void) => { if (!left.current) chooseAndPlay({ ...request, options, later, none }); };
-    if (request.resuming && lastSource(request.key, own)) { go(own); return; }
+    const go = async (options: SourceOption[], later?: SourceRequest['later'], none?: () => void) => { if (!left.current) await chooseAndPlay({ ...request, options, later, none }); };
+    if (request.resuming && lastSource(request.key, own)) { await go(own); return; }
     const manual = sourcePrefs.mode === 'manual';
     // De pagina zocht je servers al af bij het openen; meestal is dit er dus meteen
     const known = await inTime(finders, own.length ? 1200 : manual ? 300 : 25_000, undefined);
-    if (known && !known.length) { if (own.length) go(own); else if (!left.current) otherwise(); return; }
+    if (known && !known.length) { if (own.length) await go(own); else if (!left.current) otherwise(); return; }
     const all = async (list: Finder[], ms: number) => (await Promise.all(list.map((f) => inTime(f.find(false), ms, [])))).flat();
     if (!manual) {
       const theirs = await all(known ?? [], own.length ? 5000 : 60_000);
-      if (own.length || theirs.length) go([...own, ...theirs]); else if (!left.current) otherwise();
+      if (own.length || theirs.length) await go([...own, ...theirs]); else if (!left.current) otherwise();
       return;
     }
     // Zelf kiezen: de pagina met bronnen meteen openen. Wat een server nog moet opzoeken, komt er daar bij
-    go(own, async (put) => {
+    await go(own, async (put) => {
       const list = known ?? await finders;
       await Promise.all(list.map(async (f) => {
         const first = await f.find(false);
@@ -518,7 +518,7 @@ export default function DetailScreen() {
           {/* Knoppen */}
           <View style={{ paddingHorizontal: PAD, gap: 12 }}>
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', maxWidth: roomy ? 400 : undefined }}>
-              <PlayButton title={primaryTitle} progress={primaryProgress} busy={preparing || asked} disabled={!canPlay && !seeking} onPress={() => { if (seeking) setAsked(true); else playPrimary(); }} />
+              <PlayButton title={primaryTitle} progress={primaryProgress} busy={preparing || asked} dots={asked || (preparing && sourcePrefs.mode === 'auto')} disabled={!canPlay && !seeking} onPress={() => { if (seeking) setAsked(true); else playPrimary(); }} />
               <CircleButton icon={isFavorite ? 'heart' : 'heart-outline'} color={isFavorite ? '#F0524C' : '#fff'} label={isFavorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten'} onPress={() => { if (outside) library.remember(subject); userData.toggleFavorite(itemID); }} />
               {canPlay ? <DownloadButton id={movieDownload?.itemID} seriesID={subject.series?.id} onPress={download} /> : null}
             </View>
@@ -702,14 +702,39 @@ export default function DetailScreen() {
   );
 }
 
-/** Afspeelknop: wit, met hoe ver je was. Zolang hij bezig is, is hij iets doorzichtiger. */
-function PlayButton({ title, progress, busy, disabled, onPress }: { title: string; /** Hoe ver je was, 0 tot 1 */ progress: number; busy: boolean; disabled: boolean; onPress(): void }) {
+const DOTS = [0, 1, 2];
+/** Afspeelknop: wit, met hoe ver je was. Zolang de app zelf een bron kiest, springen er drie stippen in de knop. */
+function PlayButton({ title, progress, busy, dots, disabled, onPress }: { title: string; /** Hoe ver je was, 0 tot 1 */ progress: number; busy: boolean; dots: boolean; disabled: boolean; onPress(): void }) {
+  const lit = useRef(new Animated.Value(0)).current;
+  const beat = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    // Bij het starten nog even blijven staan, tot de speler over de pagina ligt
+    const move = Animated.timing(lit, { toValue: dots ? 1 : 0, duration: 180, delay: dots ? 0 : 350, useNativeDriver: true });
+    move.start();
+    return () => move.stop();
+  }, [dots, lit]);
+  useEffect(() => {
+    if (!busy) return;
+    const loop = Animated.loop(Animated.timing(beat, { toValue: 1, duration: 1000, easing: Easing.linear, useNativeDriver: true }));
+    beat.setValue(0);
+    loop.start();
+    return () => loop.stop();
+  }, [busy, beat]);
   return (
     <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ busy, disabled }}
-      style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: progress > 0 ? '#D6D6D6' : '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: disabled ? 0.45 : pressed || busy ? 0.7 : 1 })}>
+      style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: progress > 0 ? '#D6D6D6' : '#fff', alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : pressed && !busy ? 0.7 : 1 })}>
       {progress > 0 ? <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(8, progress * 100)}%`, backgroundColor: '#fff' }} /> : null}
-      <Ionicons name="play" size={20} color="#000" />
-      <Text numberOfLines={1} style={{ color: '#000', fontSize: 19, fontWeight: '700' }}>{title}</Text>
+      <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: lit.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
+        <Ionicons name="play" size={20} color="#000" />
+        <Text numberOfLines={1} style={{ color: '#000', fontSize: 19, fontWeight: '700' }}>{title}</Text>
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, opacity: lit }]}>
+        {DOTS.map((i) => {
+          // Na elkaar omhoog, als een golf
+          const inputRange = [0, 0.02 + i * 0.15, 0.25 + i * 0.15, 0.5 + i * 0.15, 1];
+          return <Animated.View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#000', opacity: beat.interpolate({ inputRange, outputRange: [0.35, 0.35, 1, 0.35, 0.35] }), transform: reduceMotion() ? [] : [{ translateY: beat.interpolate({ inputRange, outputRange: [0, 0, -8, 0, 0] }) }] }} />;
+        })}
+      </Animated.View>
     </Pressable>
   );
 }

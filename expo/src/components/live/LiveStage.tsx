@@ -13,10 +13,6 @@ import { LivePreview, LiveTag } from './LivePreview';
 import { ChannelLogo, clock, elapsed, timeRange } from './parts';
 import { remind } from './remind';
 
-/** Zo groot is het beeld rechtsboven */
-const pictureWidth = (width: number) => Math.min(512, (width - Theme.pad * 3) * 0.47);
-const stageHeight = (width: number) => pictureWidth(width) * 9 / 16;
-
 /** Boven de lijst en de tv-gids op een iPad: links de zender en wat er is, rechts het beeld. */
 export function LiveStage({ channel, start, now, playing, onPicture, onWatch }: {
   channel: Channel; /** Een programma van later, gekozen in de tv-gids */ start?: number; now: number; /** De zender speelt hier in het klein */ playing: boolean;
@@ -51,26 +47,26 @@ export function LiveStage({ channel, start, now, playing, onPicture, onWatch }: 
   const ring = () => { if (chosen) remind(keyOf(chosen), chosen, channel.name); else bell.current?.measureInWindow((x: number, y: number, w: number, h: number) => setMenu({ x, y, width: w, height: h })); };
   const minutes = programme ? Math.max(1, Math.ceil((programme.stop - now) / 60_000)) : 0;
   const day = chosen && new Date(chosen.start).getDate() !== new Date(now).getDate() ? `${new Date(chosen.start).toLocaleDateString('nl-NL', { weekday: 'long' })} ` : '';
-  const picture = pictureWidth(width);
-  const height = stageHeight(width);
-  const tight = height < 240;
+  const picture = Math.min(400, (width - Theme.pad * 3) * 0.42);
+  /** Rechtop is het beeld lager dan de tekst ernaast */
+  const height = Math.max(192, picture * 9 / 16);
   return (
-    <View style={{ height, flexDirection: 'row', gap: Theme.pad, paddingHorizontal: Theme.pad }}>
+    <View style={{ height, flexDirection: 'row', alignItems: 'center', gap: Theme.pad, paddingHorizontal: Theme.pad }}>
       <FadeIn key={`${channel.id}|${programme?.start}`} distance={8} style={{ flex: 1, justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 13 }}>
-          <ChannelLogo url={channel.logoURL} name={channel.name} width={tight ? 62 : 80} height={tight ? 42 : 54} />
+          <ChannelLogo url={channel.logoURL} name={channel.name} width={64} height={43} />
           <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 18, fontWeight: '600' }}>{channel.name}</Text>
         </View>
-        <Text numberOfLines={tight ? 1 : 2} style={{ color: '#fff', fontSize: tight ? 23 : 30, lineHeight: tight ? 28 : 36, fontWeight: '800', marginTop: tight ? 8 : 12 }}>{programme?.title ?? 'Geen programma-informatie'}</Text>
+        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 25, lineHeight: 30, fontWeight: '800', marginTop: 8 }}>{programme?.title ?? 'Geen programma-informatie'}</Text>
         {programme ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 5 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 }}>
             <Text style={styles.time}>{day}{timeRange(programme)}</Text>
             {chosen ? null : <View style={{ flex: 1, maxWidth: 190 }}><ProgressBar value={elapsed(programme, now)} height={4} /></View>}
             {chosen ? null : <Text style={styles.time}>nog {minutes} min</Text>}
           </View>
         ) : null}
-        {programme?.desc ? <Text numberOfLines={tight ? 1 : 2} style={{ color: 'rgba(255,255,255,0.75)', fontSize: 15, lineHeight: 20, marginTop: tight ? 7 : 11 }}>{programme.desc}</Text> : null}
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: tight ? 11 : 16 }}>
+        {programme?.desc ? <Text numberOfLines={height > 215 ? 2 : 1} style={{ color: 'rgba(255,255,255,0.75)', fontSize: 15, lineHeight: 20, marginTop: 7 }}>{programme.desc}</Text> : null}
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
           <Bouncy onPress={onWatch} accessibilityRole="button" accessibilityLabel={`${channel.name} kijken op het hele scherm`} style={{ height: 46, borderRadius: 23, paddingHorizontal: 21, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#fff' }}>
             <Ionicons name="play" size={18} color="#000" />
             <Text style={{ color: '#000', fontSize: 17, fontWeight: '700' }}>Kijken</Text>
@@ -80,8 +76,8 @@ export function LiveStage({ channel, start, now, playing, onPicture, onWatch }: 
         </View>
       </FadeIn>
       <Bouncy to={0.98} onPress={onPicture} accessibilityRole="button" accessibilityLabel={playing ? `${channel.name} op het hele scherm` : `${channel.name} hier afspelen`}
-        style={{ width: picture, height, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.38)' }}>
-        <ChannelLogo url={channel.logoURL} name={channel.name} width={150} height={86} />
+        style={{ width: picture, height: picture * 9 / 16, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.38)' }}>
+        <ChannelLogo url={channel.logoURL} name={channel.name} width={126} height={72} />
         {playing ? <LivePreview key={channel.id} channel={channel} /> : null}
         {playing ? <View style={{ position: 'absolute', left: 14, top: 14 }}><LiveTag /></View> : null}
         <View style={{ position: 'absolute', right: 12, bottom: 12 }}>

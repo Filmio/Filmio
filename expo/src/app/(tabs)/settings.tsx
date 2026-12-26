@@ -16,17 +16,18 @@ import { PAGES } from '../settings-page';
 const GROUPS: { title: string; rows: { icon: SettingsIcon; label: string; subtitle: string; page: string }[] }[] = [
   { title: 'Bibliotheek', rows: [
     { icon: { ion: 'link-outline' }, label: 'Bronnen', subtitle: 'Playlists en mediaservers', page: 'verbindingen' },
-    { icon: { ion: 'sync-outline' }, label: 'Inhoud', subtitle: 'Titels, zenders en tv-gids', page: 'inhoud' },
+    { icon: { ion: 'sync-outline' }, label: 'Inhoud', subtitle: 'Titels, metadata en vernieuwen', page: 'inhoud' },
+    { icon: { ion: 'radio-outline' }, label: 'Live tv', subtitle: 'Weergave, sorteren en terugspoelen', page: 'livetv' },
     { icon: { ion: 'arrow-down-circle-outline' }, label: 'Downloads', subtitle: 'Films, afleveringen en opslag', page: 'downloads' },
   ] },
   { title: 'Afspelen', rows: [
-    { icon: { ion: 'tv-outline' }, label: 'Videospeler', subtitle: "Talen, versies en intro's", page: 'speler' },
-    { icon: { ion: 'chatbox-ellipses-outline' }, label: 'Ondertiteling', subtitle: 'Lettertype, kleur en positie', page: 'ondertitels' },
+    { icon: { ion: 'tv-outline' }, label: 'Videospeler', subtitle: "Versies, besturing en intro's", page: 'speler' },
+    { icon: { ion: 'chatbox-ellipses-outline' }, label: 'Ondertiteling', subtitle: 'Taal, lettertype en kleur', page: 'ondertitels' },
     { icon: { ion: 'checkmark-circle-outline' }, label: 'Tracking', subtitle: 'Kijkgeschiedenis en voortgang', page: 'kijkstatus' },
   ] },
   { title: 'Persoonlijk', rows: [
     { icon: { ion: 'color-wand-outline' }, label: 'Weergave', subtitle: 'Thema, tabbalk en posters', page: 'uiterlijk' },
-    { icon: { ion: 'notifications-outline' }, label: 'Herinneringen', subtitle: "Programma's en nieuwe afleveringen", page: 'meldingen' },
+    { icon: { ion: 'notifications-outline' }, label: 'Meldingen', subtitle: "Programma's en nieuwe afleveringen", page: 'meldingen' },
   ] },
   { title: 'App', rows: [{ icon: { ion: 'information-circle-outline' }, label: 'Over', subtitle: 'Versie en updates', page: 'over' }] },
 ];

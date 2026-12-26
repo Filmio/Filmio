@@ -1,8 +1,12 @@
-import { type Prefs, setPrefs, usePrefs } from '@/lib/prefs';
+import { clearTitles } from '@/lib/posters';
+import { META_LANGUAGES, type Prefs, setPrefs, usePrefs } from '@/lib/prefs';
+import { clearMetadata } from '@/lib/tmdb';
+import { tvdbReady } from '@/lib/tvdb';
 import { router } from 'expo-router';
 import { Loader } from '@/components/Loader';
 import { openSettingsPage, PickerRow, SettingsCard, SettingsRow, SwitchRow } from '@/components/settingsUI';
 import { useLibrary } from '@/state/AppState';
+import { usePreparedHints } from './LookPages';
 
 /** "vandaag, 09:36", "gisteren, 21:05" of "12 december, 08:00". */
 function when(ms: number): string {
@@ -17,6 +21,7 @@ function when(ms: number): string {
 const set = <K extends keyof Prefs>(key: K) => (value: Prefs[K]) => setPrefs({ [key]: value });
 
 export function ContentPage() {
+  usePreparedHints();
   const library = useLibrary();
   const prefs = usePrefs();
   const busy = library.isLoading;
@@ -29,16 +34,18 @@ export function ContentPage() {
       </SettingsCard>
       <SettingsCard title="Bewerken">
         <SettingsRow icon={{ ion: 'options-outline' }} label="Inhoud bewerken" onPress={() => router.push('/edit-content')} />
-        <SettingsRow icon={{ mci: 'view-dashboard-outline' }} label="Overzicht bewerken" onPress={() => openSettingsPage('overzicht')} last />
+        <SettingsRow icon={{ mci: 'view-dashboard-outline' }} label="Overzicht bewerken" onPress={() => openSettingsPage('overzicht')} />
+        <SettingsRow icon={{ ion: 'pricetag-outline' }} label="Labels verbergen" onPress={() => openSettingsPage('labels')} last />
       </SettingsCard>
-      <SettingsCard title="Live tv sorteren">
-        <PickerRow icon={{ ion: 'tv-outline' }} label="Zenders" value={prefs.channelSort} onChange={set('channelSort')} options={[{ value: 'manual', label: 'Volgorde playlist' }, { value: 'number', label: 'Zendernummer' }, { value: 'az', label: 'Naam A–Z' }, { value: 'za', label: 'Naam Z–A' }]} />
-        <PickerRow icon={{ ion: 'heart-outline' }} label="Favorieten" value={prefs.channelFavSort} onChange={set('channelFavSort')} options={[{ value: 'default', label: 'Standaard' }, { value: 'added', label: 'Laatst toegevoegd' }, { value: 'az', label: 'Naam A–Z' }]} />
-        <PickerRow icon={{ ion: 'folder-outline' }} label="Categorieën" value={prefs.channelFolderSort} onChange={set('channelFolderSort')} last options={[{ value: 'default', label: 'Standaard' }, { value: 'manual', label: 'Handmatig' }, { value: 'az', label: 'Naam A–Z' }, { value: 'za', label: 'Naam Z–A' }]} />
+      <SettingsCard title="Metadata">
+        <PickerRow icon={{ ion: 'globe-outline' }} label="Taal" value={prefs.metaLang} options={META_LANGUAGES} onChange={(metaLang) => { if (metaLang === prefs.metaLang) return; setPrefs({ metaLang }); clearMetadata(); clearTitles(); }} />
+        <PickerRow icon={{ ion: 'server-outline' }} label="Bron" value={prefs.posterSource} onChange={set('posterSource')} options={[{ value: 'tmdb', label: 'TMDB' }, { value: 'playlist', label: 'Provider' }]} />
+        <PickerRow icon={{ ion: 'albums-outline' }} label="Afleveringen" value={tvdbReady ? prefs.episodeSource : 'tmdb'} onChange={(episodeSource) => { if (episodeSource === prefs.episodeSource) return; setPrefs({ episodeSource }); clearMetadata(); }}
+          options={[{ value: 'tmdb', label: 'TMDB' }, ...(tvdbReady ? [{ value: 'tvdb' as const, label: 'TVDB' }] : [])]} last />
       </SettingsCard>
-      <SettingsCard title="Films en series sorteren">
-        <PickerRow icon={{ ion: 'film-outline' }} label="Titels" value={prefs.titleSort} onChange={set('titleSort')} options={[{ value: 'recent', label: 'Recent toegevoegd' }, { value: 'az', label: 'Naam A–Z' }, { value: 'year', label: 'Jaar' }, { value: 'rating', label: 'Beoordeling' }, { value: 'playlist', label: 'Volgorde playlist' }]} />
-        <PickerRow icon={{ ion: 'heart-outline' }} label="Favorieten" value={prefs.titleFavSort} onChange={set('titleFavSort')} options={[{ value: 'default', label: 'Standaard' }, { value: 'added', label: 'Laatst toegevoegd' }, { value: 'az', label: 'Naam A–Z' }, { value: 'year', label: 'Jaar' }]} />
+      <SettingsCard title="Films en series">
+        <PickerRow icon={{ ion: 'film-outline' }} label="Titels sorteren" value={prefs.titleSort} onChange={set('titleSort')} options={[{ value: 'recent', label: 'Recent toegevoegd' }, { value: 'az', label: 'Naam A–Z' }, { value: 'year', label: 'Jaar' }, { value: 'rating', label: 'Beoordeling' }, { value: 'playlist', label: 'Volgorde playlist' }]} />
+        <PickerRow icon={{ ion: 'heart-outline' }} label="Favorieten sorteren" value={prefs.titleFavSort} onChange={set('titleFavSort')} options={[{ value: 'default', label: 'Standaard' }, { value: 'added', label: 'Laatst toegevoegd' }, { value: 'az', label: 'Naam A–Z' }, { value: 'year', label: 'Jaar' }]} />
         <SwitchRow icon={{ ion: 'sparkles-outline' }} label="Anime verbergen" value={prefs.hideAnime} onChange={set('hideAnime')} />
         <SwitchRow icon={{ ion: 'lock-closed-outline' }} label="Adult verbergen" value={prefs.hideAdult} onChange={set('hideAdult')} last />
       </SettingsCard>

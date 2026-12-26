@@ -32,7 +32,7 @@ export function useNow() {
 }
 
 const two = (n: number) => String(n).padStart(2, '0');
-/** Tijd volgens Instellingen → Uiterlijk → Tijdnotatie. */
+/** Tijd volgens Instellingen → Weergave → Tijdnotatie. */
 export const clock = (ms: number) => { const d = new Date(ms); const h = d.getHours(); return getPrefs().clock === '12' ? `${h % 12 || 12}:${two(d.getMinutes())} ${h < 12 ? 'am' : 'pm'}` : `${two(h)}:${two(d.getMinutes())}`; };
 export const timeRange = (p: Programme) => `${clock(p.start)} – ${clock(p.stop)}`;
 export const elapsed = (p: Programme, now: number) => Math.min(1, Math.max(0, (now - p.start) / (p.stop - p.start)));

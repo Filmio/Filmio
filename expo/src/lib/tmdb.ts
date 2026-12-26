@@ -7,7 +7,7 @@ import { withTVDB } from './tvdb';
 import { traktReviews } from './traktReviews';
 import { fetchWithTimeout, J, type Json, tmdbImage, normalize } from './utils';
 
-/** Taal van titels en beschrijvingen (Instellingen → Uiterlijk → Metadata-taal) */
+/** Taal van titels en beschrijvingen (Instellingen → Inhoud → Taal) */
 const language = () => getPrefs().metaLang;
 const REGION = 'NL';
 

@@ -5,7 +5,7 @@ import { type SeasonEpisode, titleIDs } from './tmdb';
 import { fetchWithTimeout, J, type Json } from './utils';
 
 /**
- * Titels, beschrijvingen en beelden van afleveringen bij TheTVDB (Instellingen → Uiterlijk → Afleveringsgegevens).
+ * Titels, beschrijvingen en beelden van afleveringen bij TheTVDB (Instellingen → Inhoud → Afleveringen).
  * Welke serie het is, zoekt TMDB uit; heeft TheTVDB iets niet, dan blijft dat van TMDB staan.
  * Gratis te gebruiken zolang de naam met een link in beeld staat bij de gegevens (zie de infopagina).
  */
