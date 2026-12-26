@@ -282,10 +282,12 @@ public final class AetherBridge: NSObject {
     private func still(_ question: String) {
         guard let ask = StillQuestion(question), let engine else { return }
         Task { [weak self] in
-            var image = await engine.scrubThumbnail(atSeconds: ask.seconds, maxWidth: 400)
-            if image == nil, ask.extra, let self, Self.owner === self {
+            // Ook de losse beelden die de speler tijdens het kijken door de hele film heen verzamelt
+            let known = await engine.scrubPreviewFrame(atSeconds: ask.seconds, refined: false, maxWidth: 400, isCancelled: { false })
+            var image = known?.image
+            if ask.extra, abs((known?.actualSeconds ?? -.infinity) - ask.seconds) > 15, let self, Self.owner === self {
                 if self.frames == nil { self.frames = engine.makeFrameExtractor() }
-                image = await self.frames?.thumbnail(at: ask.seconds, maxWidth: 400)
+                image = await self.frames?.thumbnail(at: ask.seconds, maxWidth: 400) ?? image
             }
             guard let self, Self.owner === self else { return }
             self.send(ask.answer(image))
