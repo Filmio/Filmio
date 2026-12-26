@@ -12,7 +12,7 @@ import { Bouncy } from '@/components/motion';
 import { Theme } from '@/components/theme';
 import { Glass, type MenuAnchor } from '@/components/ui';
 import type { LiveView } from '@/lib/live';
-import { isPad, TAB_TOP } from '@/lib/pad';
+import { isPad } from '@/lib/pad';
 import { playChannel } from '@/lib/player';
 import { getPrefs, usePrefs } from '@/lib/prefs';
 import { useUserData } from '@/state/AppState';
@@ -60,7 +60,7 @@ export function RoundButton({ onPress, label, children }: { onPress(anchor: Menu
 }
 
 /** Zoeken en de weergave kiezen */
-export function LiveTools({ view, onSearch, onView }: { view?: LiveView; onSearch?(): void; onView?(anchor: MenuAnchor): void }) {
+function LiveTools({ view, onSearch, onView }: { view?: LiveView; onSearch?(): void; onView?(anchor: MenuAnchor): void }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pill = useRef<any>(null);
   const openViews = () => pill.current?.measureInWindow((x: number, y: number, width: number, height: number) => onView?.({ x, y, width, height }));
@@ -74,16 +74,27 @@ export function LiveTools({ view, onSearch, onView }: { view?: LiveView; onSearc
   );
 }
 
+/** Zoveel hoger is de kop van Live op een iPad: de naam van de map staat daar onder de knoppen */
+export const LIVE_TOP = isPad ? 44 : 0;
+
 /** Kop: links de drie streepjes voor de mappen, in het midden de map, rechts zoeken en de weergave. */
 export function LiveHeader({ title, open, aside, view, right, onMenu, onBack, onTitle, onSearch, onView }: {
   title: string; open?: boolean; /** De knoppen rechts schuiven opzij voor de balk met mappen */ aside?: Animated.AnimatedInterpolation<number>; view?: LiveView; right?: ReactNode;
   onMenu?(): void; /** In plaats van de drie streepjes: terug */ onBack?(): void; onTitle?(): void; onSearch?(): void; onView?(anchor: MenuAnchor): void;
 }) {
   const insets = useSafeAreaInsets();
+  const name = (
+    <Pressable disabled={!onTitle} hitSlop={12} accessibilityRole={onTitle ? 'button' : 'header'} accessibilityLabel={onTitle ? `${title}, ${onBack ? 'terug' : 'mappen'}` : title} onPress={onTitle}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.6 : 1, maxWidth: '100%' })}>
+      <Text numberOfLines={1} style={{ color: '#fff', fontSize: isPad ? 25 : 20, fontWeight: isPad ? '700' : '600', flexShrink: 1 }}>{title}</Text>
+    </Pressable>
+  );
+  /** Met de mappen open geen titel, net als bij Films en Series */
+  const hide = { opacity: open ? 0 : 1, pointerEvents: open ? 'none' : 'auto' } as const;
   return (
     // Boven de balk met mappen, zodat de drie streepjes te zien blijven
-    <View pointerEvents="box-none" style={{ zIndex: 2, paddingTop: insets.top + TAB_TOP + 5, paddingHorizontal: Theme.pad, height: insets.top + TAB_TOP + 58 }}>
-      <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <View pointerEvents="box-none" style={{ zIndex: 2, paddingTop: insets.top + 5, paddingHorizontal: Theme.pad, height: insets.top + LIVE_TOP + 58 }}>
+      <View pointerEvents="box-none" style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {/* Even breed als de knoppen rechts, zodat de titel echt in het midden staat */}
         <View style={{ width: 90 }}>
           {onMenu ? (
@@ -92,17 +103,13 @@ export function LiveHeader({ title, open, aside, view, right, onMenu, onBack, on
             <View style={{ alignSelf: 'flex-start' }}><RoundButton label="Terug" onPress={onBack}><Ionicons name="chevron-back" size={25} color="#fff" style={{ marginLeft: -3 }} /></RoundButton></View>
           ) : null}
         </View>
-        {/* Met de mappen open geen titel, net als bij Films en Series */}
-        <View style={{ flex: 1, alignItems: 'center', opacity: open ? 0 : 1 }} pointerEvents={open ? 'none' : 'auto'} accessibilityElementsHidden={open}>
-          <Pressable disabled={!onTitle} hitSlop={12} accessibilityRole={onTitle ? 'button' : 'header'} accessibilityLabel={onTitle ? `${title}, ${onBack ? 'terug' : 'mappen'}` : title} onPress={onTitle}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.6 : 1, maxWidth: '100%' })}>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 20, fontWeight: '600', flexShrink: 1 }}>{title}</Text>
-          </Pressable>
-        </View>
+        {/* Op een iPad staat hier de tabbalk; de titel komt dan eronder */}
+        <View style={[{ flex: 1, alignItems: 'center' }, hide]} accessibilityElementsHidden={open}>{isPad ? null : name}</View>
         <Animated.View style={{ width: 90, alignItems: 'flex-end', transform: aside ? [{ translateX: aside }] : [] }}>
           {right ?? <LiveTools view={view} onSearch={onSearch} onView={onView} />}
         </Animated.View>
       </View>
+      {isPad ? <View style={[{ height: LIVE_TOP, marginTop: 6, justifyContent: 'center', alignItems: 'flex-start' }, hide]} accessibilityElementsHidden={open}>{name}</View> : null}
     </View>
   );
 }

@@ -86,7 +86,7 @@ export interface Matcher {
   matchSeries(t: TMDBItem): Series | undefined;
   movies: Movie[];
   series: Series[];
-  /** Ook titels die niet in je playlists staan ("Alleen uit mijn bronnen" uit) */
+  /** Ook titels die niet in je playlists staan (je hebt een mediaserver) */
   outside?: boolean;
   categories: { id: string; name: string; raw?: string }[];
 }

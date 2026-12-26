@@ -94,7 +94,7 @@ function GlobalToast() {
   const whoDone = useWhoDone();
   const cast = useCast();
   if (!whoDone) return null; // geen melding tijdens "Wie kijkt er?"
-  if (['/player', '/welcome', '/new-profile', '/setup', '/edit-layout', '/surprise'].some((p) => path.startsWith(p))) return null;
+  if (['/player', '/welcome', '/new-profile', '/setup', '/edit-layout', '/surprise', '/source-picker'].some((p) => path.startsWith(p))) return null;
   // Boven de tabbalk op de tabbladen, anders helemaal onderaan
   const onTab = ['/', '/films', '/series', '/find', '/settings'].includes(path) || path.startsWith('/live');
   return <RefreshToast overTabBar={onTab && !isPad} lift={castBarShown(cast) ? 76 : 0} />;

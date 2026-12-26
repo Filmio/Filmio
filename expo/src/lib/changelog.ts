@@ -26,6 +26,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.114.0',
+    date: '2026-12-26',
+    title: 'All films and series with Jellyfin',
+    intro: 'Add a Jellyfin server and you see all films and series right away. On the iPad, Live tv now works the same way as Films and Series.',
+    improved: [
+      { title: 'Everything visible with a Jellyfin server', text: 'As soon as you add a Jellyfin server, Films, Series and Search show all films and series, also when you use a playlist next to it. Before, this only happened by itself if the server was your only source. When you play a title, Watchtivo looks it up in your sources.' },
+      { title: 'One setting less', text: 'The switch Alleen uit mijn bronnen under Instellingen → Inhoud is gone. If you only use playlists, you see the films and series in your playlists, just like before.' },
+      { title: 'iPad: your folders behind the three lines', text: 'On the iPad, Live tv now has the three lines at the top left, in the same place as on Films and Series. Tap them and your folders slide in, just like on the iPhone. The name of the open folder is above the channels, and there is more room for the list and the picture next to it.' },
+    ],
+    fixed: [
+      { title: 'iPad: message over the play button', text: 'While your content was being refreshed, the message about it could cover the button Hervatten when you chose a source. It no longer shows on that page.' },
+    ],
+  },
+  {
     version: '1.113.1',
     date: '2026-12-26',
     title: 'Playlist instead of IPTV',

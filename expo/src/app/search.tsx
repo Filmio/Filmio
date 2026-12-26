@@ -90,7 +90,7 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
   // Zenders uit verborgen Live-mappen ook hier niet tonen
   const liveGroups = useLiveGroups(library.snapshot, library.playlists);
   const hiddenChannels = useMemo(() => new Set(liveGroups.flatMap((g) => g.folders.filter((f) => f.hidden).flatMap((f) => f.channels.map((c) => c.id)))), [liveGroups]);
-  // Staat "Alleen uit mijn bronnen" uit, dan zoekt hij ook daarbuiten
+  // Met een mediaserver zoekt hij ook buiten je bronnen
   const [online, setOnline] = useState<{ q: string; items: TMDBItem[] }>({ q: '', items: [] });
   const { showOutside } = library;
   useEffect(() => {

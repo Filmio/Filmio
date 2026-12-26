@@ -252,7 +252,7 @@ async function search(kind: Kind, m: Matcher, libraryKey: string, key: string, s
   busy.set(kind, key);
   const images = new Map<string, string[]>();
   const used = new Set<string>();
-  // Is "Alleen uit mijn bronnen" net omgezet, dan klopt de vorige lijst niet meer
+  // Is er net een mediaserver bij gekomen of weggehaald, dan klopt de vorige lijst niet meer
   const last = found.get(kind);
   const before = last && last.key.includes(':alles') === key.includes(':alles') ? last.list : [];
   const show = (done: boolean) => {

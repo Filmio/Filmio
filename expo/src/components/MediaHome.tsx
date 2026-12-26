@@ -358,7 +358,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
 
   // Rijen die je zelf aanzet bij Bewerken → Algemeen; ze laden pas als de rest van de pagina staat
   const [extras, setExtras] = useState<Extras>(saved?.extras ?? {});
-  // "Alleen uit mijn bronnen" net aangezet: alles van daarbuiten meteen weg, ook als het opnieuw ophalen niet lukt
+  // Je mediaserver is net weg of uitgezet: alles van buiten je playlists meteen weg, ook als het opnieuw ophalen niet lukt
   const wasOutside = useRef(library.showOutside);
   useEffect(() => {
     const before = wasOutside.current;
