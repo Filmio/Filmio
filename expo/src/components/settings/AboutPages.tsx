@@ -1,6 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Asset } from 'expo-asset';
-import { File, Paths } from 'expo-file-system';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { simklReady } from '@/lib/simkl';
@@ -19,6 +17,7 @@ import { CURRENT_VERSION, RELEASES } from '@/lib/changelog';
 import { fetchWithTimeout } from '@/lib/utils';
 
 const SITE = 'https://github.com/Watchtivo/Watchtivo';
+const PAGE = 'https://watchtivo.github.io/Watchtivo/';
 const RAW = 'https://raw.githubusercontent.com/Watchtivo/Watchtivo/main';
 /** Draait de app in Expo Go, of is het de eigen geïnstalleerde app? Die krijgen hun updates elk op een eigen manier. */
 const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
@@ -39,15 +38,8 @@ async function newestVersion(): Promise<string> {
   return version;
 }
 
-/** Het plaatje met logo en naam, onder een nette naam: die staat bovenaan in het deelvenster. */
-async function shareCard(): Promise<string> {
-  const target = new File(Paths.cache, 'Watchtivo.jpg');
-  const [{ localUri }] = await Asset.loadAsync(require('../../../assets/share.jpg') as number);
-  if (!localUri) throw new Error('share');
-  if (target.exists) target.delete();
-  await new File(localUri).copy(target);
-  return target.uri;
-}
+/** De deelpagina draagt het app-icoon en de naam; staat die nog niet online, dan de pagina op GitHub. */
+const shareLink = () => fetchWithTimeout(PAGE, { method: 'HEAD' }, 2500).then((res) => (res.ok ? PAGE : SITE), () => SITE);
 
 /** Instellingen → Over (ontwerp B): logo, wat er nieuw is en vier tegels. */
 export function AboutPage() {
@@ -69,12 +61,8 @@ export function AboutPage() {
       Alert.alert(`Versie ${version} staat klaar`, inExpoGo ? 'Sluit Watchtivo helemaal af en open de app opnieuw om bij te werken.' : 'Open FlareStore en werk Watchtivo daar bij.');
     } catch { setUpdate('failed'); }
   };
-  const share = async () => {
-    const message = `Watchtivo: films, series en live tv uit je eigen playlist, op één plek.\n${SITE}`;
-    // Met het logo en de naam als plaatje erbij; lukt dat niet, dan alleen de tekst
-    const url = await shareCard().catch(() => undefined);
-    Share.share(url ? { message, url } : { message }).catch(() => {});
-  };
+  // Alleen de link: dan maakt de iPhone er zelf een kaartje met icoon en naam van
+  const share = async () => { const url = await shareLink(); Share.share({ url }).catch(() => {}); };
   const report = () => Alert.alert('Probleem melden', 'Je melding komt op GitHub en is voor iedereen te lezen. Zet er geen wachtwoorden of playlistgegevens in. Je hebt een GitHub-account nodig.', [
     { text: 'Annuleren', style: 'cancel' },
     { text: 'Doorgaan', onPress: () => {

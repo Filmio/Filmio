@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.114.2',
+    date: '2026-12-26',
+    title: 'Share the app, not a picture',
+    intro: 'Sharing Watchtivo now sends a link to the app.',
+    fixed: [
+      { title: 'Sharing Watchtivo', text: 'Watchtivo delen, in Instellingen under Over, handed over a picture instead of the app, so people could save the image but not open anything. It now shares a link that opens the Watchtivo page.' },
+    ],
+  },
+  {
     version: '1.114.1',
     date: '2026-12-26',
     title: 'New menu at the top of the iPad',
