@@ -21,6 +21,7 @@ import {
 import { useLibrary, useSettings, useUserData } from '@/state/AppState';
 import { GENRE_ROWS, resolveCollections, resolveGenreRow, resolveShort, resolveTopRated, runLimited } from '@/lib/discover';
 import { FIXED_ROWS, type FixedRowID, inOrder, rowOn, usePageLayout } from '@/lib/layout';
+import { isPad, useRoom } from '@/lib/pad';
 import { usePrefs } from '@/lib/prefs';
 import { learnGenres } from '@/lib/genres';
 import { cachedHome, type Extras, type Opening, saveHome, type TopRow } from '@/lib/homeCache';
@@ -230,6 +231,18 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     }, 9000);
     return () => clearTimeout(t);
   }, [heroIndex, hero.length, onTop, active, kind]);
+
+  // Gekanteld: dezelfde slide weer precies in beeld zetten
+  const wasWidth = useRef(width);
+  useEffect(() => {
+    if (wasWidth.current === width) return;
+    wasWidth.current = width;
+    const at = Math.min(heroIndex, heroRef.current.length - 1);
+    if (at < 0) return;
+    heroX.setValue(at * width);
+    const t = setTimeout(() => heroList.current?.scrollToOffset({ offset: at * width, animated: false }), 60);
+    return () => clearTimeout(t);
+  }, [width, heroIndex, heroX]);
 
   const onHeroScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / width);
@@ -541,7 +554,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
                 renderItem={({ item }: { item: HeroEntry }) => <HeroText entry={item} width={width} height={heroHeight} />}
               />
             </View>
-            {hero.length > 1 ? <PageDots count={hero.length} index={heroIndex} /> : null}
+            {hero.length > 1 ? <HeroDots count={hero.length} index={heroIndex} /> : null}
           </Rise>
         ) : (
           <View style={{ height: insets.top + 70 }} />
@@ -604,19 +617,22 @@ export function BlurredBackdrop({ url, heroHeight, instant }: { url?: string; he
 }
 
 function HeroImage({ url, instant, onReady }: { url: string; instant?: boolean; onReady?(): void }) {
+  const { roomy } = useRoom();
   return (
     <MaskedView
       style={StyleSheet.absoluteFill}
       maskElement={<LinearGradient colors={['#000', '#000', 'rgba(0,0,0,0.5)', 'transparent']} locations={[0, 0.45, 0.72, 0.95]} style={StyleSheet.absoluteFill} />}
     >
-      <Image source={url} style={StyleSheet.absoluteFill} contentFit="cover" transition={instant ? 0 : 300} cachePolicy="memory-disk" onLoad={onReady} onError={onReady} />
+      <Image source={url} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={roomy ? { left: '50%', top: '22%' } : 'center'} transition={instant ? 0 : 300} cachePolicy="memory-disk" onLoad={onReady} onError={onReady} />
+      {/* De tekst staat op een iPad links: daar iets donkerder */}
+      {roomy ? <LinearGradient colors={['rgba(10,11,10,0.62)', 'rgba(10,11,10,0.3)', 'rgba(10,11,10,0)']} locations={[0, 0.38, 0.68]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} /> : null}
     </MaskedView>
   );
 }
 const HeroShade = () => (
   <LinearGradient colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} locations={[0, 0.2, 0.45, 0.8, 1]} style={StyleSheet.absoluteFill} />
 );
-const heroHeightOf = (width: number, height: number) => Math.max(460, height * (width > height ? 0.78 : 0.6));
+const heroHeightOf = (width: number, height: number) => (isPad && width >= 700 ? Math.max(430, height * (width > height ? 0.56 : 0.46)) : Math.max(460, height * (width > height ? 0.78 : 0.6)));
 
 /** Films of Series, precies zoals die straks opent, maar zonder dat er iets te bedienen is; staat er al terwijl de app nog laadt. */
 export function OpeningPage({ page: { hero, slides, rows }, onReady }: { page: Opening; onReady(): void }) {
@@ -629,7 +645,7 @@ export function OpeningPage({ page: { hero, slides, rows }, onReady }: { page: O
       <View style={{ flex: 1, overflow: 'hidden', gap: 30 }}>
         <View style={{ gap: 22 }}>
           <View style={{ height: tall }}><HeroImage url={hero.imageURL!} instant onReady={onReady} /><HeroShade /><HeroInfo entry={hero} width={width} height={tall} /></View>
-          {slides > 1 ? <PageDots count={slides} index={0} /> : null}
+          {slides > 1 ? <HeroDots count={slides} index={0} /> : null}
         </View>
         {rows.map((r) => (
           <View key={r.title} style={{ gap: 12 }}>
@@ -691,7 +707,34 @@ function HeroBackdrop({ entries, index, width, height, scrollY, heroX }: {
 const HeroText = ({ entry, width, height }: { entry: HeroEntry; width: number; height: number }) => (
   <Pressable onPress={() => openDetail(entry)}><HeroInfo entry={entry} width={width} height={height} /></Pressable>
 );
+/** De bolletjes: onder de slide, en op een iPad rechtsonder in beeld */
+function HeroDots(props: { count: number; index: number }) {
+  const { roomy } = useRoom();
+  return roomy ? <View pointerEvents="none" style={{ position: 'absolute', right: Theme.pad, bottom: 26 }}><PageDots {...props} /></View> : <PageDots {...props} />;
+}
+
 function HeroInfo({ entry, width, height }: { entry: HeroEntry; width: number; height: number }) {
+  const { roomy } = useRoom();
+  if (roomy) {
+    return (
+      <View style={{ width, height, justifyContent: 'flex-end', alignItems: 'flex-start', gap: 13, paddingHorizontal: Theme.pad, paddingBottom: 6 }}>
+        <TitleLogo logoURL={entry.logoURL} title={entry.title} maxWidth={360} maxHeight={120} align="left" />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <RatingChips ratings={entry.ratings} />
+          {entry.meta ? <Text numberOfLines={1} style={{ flexShrink: 1, color: 'rgba(255,255,255,0.92)', fontSize: 16, fontWeight: '500' }}>{entry.meta}</Text> : null}
+        </View>
+        {entry.overview ? <Text numberOfLines={2} style={{ color: 'rgba(255,255,255,0.8)', fontSize: 16.5, lineHeight: 23, maxWidth: 580 }}>{entry.overview}</Text> : null}
+        <View style={{ flexDirection: 'row', gap: 11, marginTop: 5 }}>
+          <Bouncy to={0.95} onPress={() => router.push({ pathname: '/detail', params: { key: stash(entry.subject), autoplay: '1' } })} accessibilityRole="button" accessibilityLabel={`${entry.title} afspelen`} style={[heroButton, { backgroundColor: '#fff' }]}>
+            <Ionicons name="play" size={19} color="#000" /><Text style={{ color: '#000', fontSize: 17, fontWeight: '700' }}>Afspelen</Text>
+          </Bouncy>
+          <Bouncy to={0.95} onPress={() => openDetail(entry)} accessibilityRole="button" accessibilityLabel={`Meer info over ${entry.title}`} style={[heroButton, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
+            <Ionicons name="information-circle-outline" size={21} color="#fff" /><Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>Meer info</Text>
+          </Bouncy>
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={{ width, height, justifyContent: 'flex-end' }}>
       <View style={{ alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingBottom: 4 }}>
@@ -705,6 +748,8 @@ function HeroInfo({ entry, width, height }: { entry: HeroEntry; width: number; h
     </View>
   );
 }
+
+const heroButton = { height: 50, borderRadius: 25, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', gap: 9 } as const;
 
 const continueLine = (p: WatchProgress) => { const left = remainingMinutes(p); return [p.subtitle, left > 0 ? `nog ${left} min` : undefined].filter(Boolean).join(' · '); };
 function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {

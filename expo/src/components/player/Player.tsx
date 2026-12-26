@@ -28,6 +28,7 @@ import { SubtitleText } from '@/components/SubtitleText';
 import { useLibrary, useUserData } from '@/state/AppState';
 import { AppleSurface } from './AppleSurface';
 import { useFreeRotation } from '@/lib/orientation';
+import { DEVICE, isPad } from '@/lib/pad';
 import { serverItem, withoutVersion } from '@/lib/jellyfin';
 import { useScrobble } from '@/lib/scrobble';
 import { channelSources } from '@/components/live/sources';
@@ -148,7 +149,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const exit = (go: () => void) => {
     if (leaving.current) return;
     leaving.current = true;
-    if (!sideways.current) { go(); return; }
+    if (!sideways.current || isPad) { go(); return; }
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
     setTimeout(go, 450);
   };
@@ -272,7 +273,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     if (onTV === casting) return;
     restart(0);
     setCasting(onTV);
-    setHint(onTV ? `Verbonden met ${cast.device?.name}` : 'Verder op je iPhone');
+    setHint(onTV ? `Verbonden met ${cast.device?.name}` : `Verder op je ${DEVICE}`);
     touch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onTV]);
@@ -1055,7 +1056,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       <SwipeLayer enabled={landscape && !locked && !casting && !menu && !panel && status !== 'error'} startVolume={volume.current} pill={swipePill}
         onStart={() => setVisible(false)}
         onVolume={(v) => { volume.current = v; surface.current?.setVolume(v); }}
-        onLoudest={() => { if (!toldLoudest.current) { toldLoudest.current = true; setHint('Nog harder? Gebruik de knoppen op je iPhone'); } }}>
+        onLoudest={() => { if (!toldLoudest.current) { toldLoudest.current = true; setHint(`Nog harder? Gebruik de knoppen op je ${DEVICE}`); } }}>
         <TapLayer label={visible ? 'Bediening verbergen' : 'Bediening tonen'} flash={skipFlash} back={doubleTap && canBack > 5 ? skipBack : undefined} forward={doubleTap && canForward ? skipForward : undefined}
           onTap={() => (visible ? setVisible(false) : touch())} onSkip={(seconds) => skip(seconds, true)} />
       </SwipeLayer>
@@ -1100,7 +1101,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
           <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 15, textAlign: 'center', marginTop: 6 }}>{errorText}</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
             <Pressable onPress={() => { revivals.current = []; restart(0); }} style={[styles.pill, { backgroundColor: '#fff' }]}><Text style={{ color: '#000', fontWeight: '700' }}>Opnieuw</Text></Pressable>
-            {casting ? <Pressable onPress={stopCast}><ButtonGlass style={styles.pill}><Text style={{ color: '#fff', fontWeight: '700' }}>Op iPhone</Text></ButtonGlass></Pressable> : null}
+            {casting ? <Pressable onPress={stopCast}><ButtonGlass style={styles.pill}><Text style={{ color: '#fff', fontWeight: '700' }}>{`Op ${DEVICE}`}</Text></ButtonGlass></Pressable> : null}
             <Pressable onPress={leave}><ButtonGlass style={styles.pill}><Text style={{ color: '#fff', fontWeight: '700' }}>Sluiten</Text></ButtonGlass></Pressable>
           </View>
         </View>

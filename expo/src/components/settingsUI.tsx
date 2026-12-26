@@ -10,6 +10,7 @@ import { getAmbientURL, subscribeAmbient } from '@/lib/utils';
 import { BlurredBackdrop } from './MediaHome';
 import { FadeIn } from './motion';
 import { Rise } from './TabEnter';
+import { isPad } from '@/lib/pad';
 import { useTabAgain } from '@/lib/activeTab';
 import { Theme } from './theme';
 import { Glass, GlassBack, GlassMenu, type MenuAnchor } from './ui';
@@ -44,7 +45,7 @@ export function SettingsScreen({ title, children, showBack, ownKeyboard, backdro
       >
         {/* Titel zonder balk, gewoon bovenaan de pagina */}
         <View style={{ height: 52, alignItems: 'center', justifyContent: 'center' }}>
-          <Text numberOfLines={title.length > 26 ? 2 : 1} style={{ color: '#fff', fontSize: title.length > 26 ? 18 : 20, fontWeight: '700', textAlign: 'center', maxWidth: '68%' }}>{title}</Text>
+          <Text numberOfLines={title.length > 26 ? 2 : 1} style={{ color: '#fff', fontSize: title.length > 26 ? 18 : 20, fontWeight: '700', textAlign: 'center', maxWidth: '68%' }}>{enter && isPad ? '' : title}</Text>
           {showBack ? (
             <Pressable onPress={() => router.back()} style={{ position: 'absolute', left: 0 }} accessibilityLabel="Terug">
               <Glass style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -95,7 +96,8 @@ function RowIcon({ icon, color = '#fff' }: { icon: SettingsIcon; color?: string 
 }
 export const Line = ({ icon }: { icon?: unknown }) => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)', marginLeft: icon ? TEXT_AT : 18, marginRight: 18 }} />;
 
-export function SettingsRow({ icon, label, subtitle, value, onPress, onLongPress, last, destructive, right, chevron = true }: {
+export function SettingsRow({ icon, label, subtitle, value, onPress, onLongPress, last, destructive, right, chevron = true, chosen }: {
+  /** Staat ernaast open (iPad) */ chosen?: boolean;
   icon?: SettingsIcon; label: string; subtitle?: string; value?: string; onPress?: () => void; onLongPress?: () => void; last?: boolean;
   destructive?: boolean; right?: ReactNode; chevron?: boolean;
 }) {
@@ -103,6 +105,7 @@ export function SettingsRow({ icon, label, subtitle, value, onPress, onLongPress
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} disabled={!onPress && !onLongPress}
       style={({ pressed }) => ({ backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent' })}>
+      {chosen ? <View style={{ position: 'absolute', left: 5, right: 5, top: 1, bottom: 1, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.17)' }} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: subtitle ? 66 : 57, paddingHorizontal: 18, paddingVertical: 8 }}>
         {icon ? <RowIcon icon={icon} color={color} /> : null}
         <View style={{ flex: 1 }}>
@@ -118,7 +121,12 @@ export function SettingsRow({ icon, label, subtitle, value, onPress, onLongPress
   );
 }
 
-export const openSettingsPage = (page: string) => router.push({ pathname: '/settings-page', params: { page } });
+/** Op een iPad staan de instellingen naast de lijst; een volgende pagina opent dan daar en niet over het hele scherm */
+interface SettingsPane { open(page: string): void; back(): void }
+let pane: SettingsPane | undefined;
+export const setSettingsPane = (p: SettingsPane | undefined) => { pane = p; };
+export const openSettingsPage = (page: string) => { if (pane) pane.open(page); else router.push({ pathname: '/settings-page', params: { page } }); };
+export const closeSettingsPage = () => { if (pane) pane.back(); else router.back(); };
 
 /** Invoerveld in een glazen kaart (zoals Account bewerken). */
 export function SettingsField({ last, ...props }: React.ComponentProps<typeof TextInput> & { last?: boolean }) {

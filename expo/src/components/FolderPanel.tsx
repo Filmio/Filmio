@@ -11,6 +11,7 @@ import { Theme } from '@/components/theme';
 import { Glass, GlassMenu, type MenuAnchor } from '@/components/ui';
 import { useTabPlace } from '@/lib/activeTab';
 import { type MediaFolder, type MediaGroup, renameFolder, setFolderHidden } from '@/lib/live';
+import { TAB_TOP } from '@/lib/pad';
 import { normalize } from '@/lib/utils';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -74,7 +75,7 @@ export const asideFor = (progress: Animated.Value) => progress.interpolate({ inp
 
 /** Schuift de balk als donker glas van links over de pagina, die zelf blijft staan; tikken naast de balk sluit hem. Films, Series en Live gebruiken allemaal deze. */
 export function SlidingPanel({ open, width, progress, onClose, children }: { open: boolean; width: number; progress: Animated.Value; onClose(): void; children: ReactNode }) {
-  const paddingTop = useSafeAreaInsets().top + 58;
+  const paddingTop = useSafeAreaInsets().top + TAB_TOP + 58;
   const translateX = useMemo(() => progress.interpolate({ inputRange: [0, 1], outputRange: [-width - 2, 0] }), [progress, width]);
   return (
     <>

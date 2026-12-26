@@ -14,6 +14,7 @@ import { type InfoHandle, InfoWindow } from '@/components/SourceInfo';
 import { Theme } from '@/components/theme';
 import { ButtonGlass, type MenuAnchor } from '@/components/ui';
 import { probeFile } from '@/lib/probe';
+import { isPad, useRoom } from '@/lib/pad';
 import { distinct, formatSize, rememberSource, type SourceOption, type SourceRequest, sortSources, soundLabels, techFromName, useSourcePrefs } from '@/lib/sources';
 import type { StreamTech } from '@/lib/types';
 import { unstash } from '@/lib/utils';
@@ -24,6 +25,7 @@ export default function SourcePickerScreen() {
   const req = unstash<SourceRequest>(key);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const { wide } = useRoom();
   const prefs = useSourcePrefs();
   const [tech, setTech] = useState<Record<string, StreamTech | undefined>>({});
   /** Van welke bronnen alles is opgehaald */
@@ -144,61 +146,91 @@ export default function SourcePickerScreen() {
   const head = (logo ? 104 : 46) + (under ? 28 : 4);
   const facts = best ? factsOf(best) : [];
 
+  const top = (
+    <>
+      <View style={{ height: head, justifyContent: 'flex-end', alignItems: 'center' }}>
+        {logo ? <Image source={logo} onError={() => setNoLogo(true)} accessibilityLabel={req.title} style={{ width: Math.min(300, width - 80), height: 96 }} contentFit="contain" contentPosition="bottom" transition={200} />
+          : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: '#fff', fontSize: 30, fontWeight: '800', textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10 }}>{req.title}</Text>}
+        {under ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.75)', fontSize: 15, marginTop: logo ? 8 : 4 }}>{under}</Text> : null}
+      </View>
+      {best ? <>
+      {/* Vaste hoogte: de gegevens komen soms iets later binnen */}
+      <View style={{ height: 44, marginVertical: 18, flexDirection: 'row' }}>
+        {checked[best.id] ? (
+          <FadeIn key={best.id} distance={5} style={{ flex: 1, flexDirection: 'row' }}>
+          {facts.map(([value, label], i) => (
+            <View key={label} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: 'rgba(255,255,255,0.35)' }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: 19, fontWeight: '800' }}>{value}</Text>
+              <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.62)', fontSize: 12, marginTop: 2 }}>{label}</Text>
+            </View>
+          ))}
+          </FadeIn>
+        ) : [52, 62, 40, 46].map((w, i) => (
+          // Ook hier: pas tekst als alles binnen is
+          <View key={w} style={{ flex: 1, borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: 'rgba(255,255,255,0.35)' }}>
+            <Breathe turn={i} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 7 }}><Blank width={w} height={18} /><Blank width={36} height={10} /></Breathe>
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 11 }}>
+        <Bouncy onPress={() => choose(best)} accessibilityRole="button" accessibilityLabel={['Afspelen', `van ${best.playlistName}`, ...facts.map((f) => f.join(' '))].join(', ')} outerStyle={{ flex: 1 }}
+          style={{ height: 54, borderRadius: 27, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 }}>
+          <Ionicons name="play" size={20} color="#000" />
+          <Text style={{ color: '#000', fontSize: 18, fontWeight: '700' }}>{req.resuming ? 'Hervatten' : 'Afspelen'}</Text>
+        </Bouncy>
+        <InfoButton size={54} onPress={show(best.id)} />
+      </View>
+      </> : <Loader size={34} style={{ marginTop: 46 }} />}
+    </>
+  );
+  const more = best && (others.length || searching) ? (
+    <View style={{ marginTop: wide ? 0 : 28 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 10 }}>
+        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>Andere bronnen</Text>
+        {searching ? <Loader size={19} /> : null}
+      </View>
+      {others.map((o, i) => <SourceRow key={o.id} option={o} turn={i} busy={!checked[o.id]} onInfo={show(o.id)} onPress={() => choose(o)} />)}
+    </View>
+  ) : null;
+  const closer = (
+    <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Sluiten" style={{ position: 'absolute', left: isPad ? Theme.pad : 18, top: isPad ? insets.top + 4 : 18 }}>
+      <ButtonGlass style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={24} color="#fff" /></ButtonGlass>
+    </Pressable>
+  );
+  const scene = (
+    <Image source={large} placeholder={large === picture ? undefined : picture} placeholderContentFit="cover" style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={req.wide ? 'center' : 'top'} transition={250} />
+  );
+
+  // iPad: links het beeld met de beste bron, rechts de andere bronnen
+  if (wide) {
+    return (
+      <View ref={root} collapsable={false} style={{ flex: 1, flexDirection: 'row', backgroundColor: Theme.background }}>
+        <View style={{ flex: 1.25, justifyContent: 'flex-end' }}>
+          <View style={StyleSheet.absoluteFill}>{scene}</View>
+          <LinearGradient colors={['transparent', `${Theme.background}B3`, Theme.background]} locations={[0, 0.5, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%' }} />
+          {more ? <LinearGradient colors={['transparent', Theme.background]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: '34%' }} /> : null}
+          <FadeIn distance={14} style={{ width: '100%', maxWidth: 500, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 20) + 24 }}>{top}</FadeIn>
+        </View>
+        {more ? <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: insets.top + 64, paddingBottom: insets.bottom + 40, paddingRight: Theme.pad, paddingLeft: 12 }}><FadeIn distance={14}>{more}</FadeIn></ScrollView> : null}
+        {closer}
+        <InfoWindow ref={info} sources={sorted} checked={checked} />
+      </View>
+    );
+  }
+
   return (
     <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: Theme.background }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <View style={{ height: tall }}>
-          <Image source={large} placeholder={large === picture ? undefined : picture} placeholderContentFit="cover" style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={req.wide ? 'center' : 'top'} transition={250} />
+          {scene}
           <LinearGradient colors={['transparent', `${Theme.background}B3`, Theme.background]} locations={[0, 0.55, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: -1, height: tall * 0.62 }} />
         </View>
         <FadeIn distance={14} style={{ marginTop: -(head + 84), paddingHorizontal: 18, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
-          <View style={{ height: head, justifyContent: 'flex-end', alignItems: 'center' }}>
-            {logo ? <Image source={logo} onError={() => setNoLogo(true)} accessibilityLabel={req.title} style={{ width: Math.min(300, width - 80), height: 96 }} contentFit="contain" contentPosition="bottom" transition={200} />
-              : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: '#fff', fontSize: 30, fontWeight: '800', textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10 }}>{req.title}</Text>}
-            {under ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.75)', fontSize: 15, marginTop: logo ? 8 : 4 }}>{under}</Text> : null}
-          </View>
-          {best ? <>
-          {/* Vaste hoogte: de gegevens komen soms iets later binnen */}
-          <View style={{ height: 44, marginVertical: 18, flexDirection: 'row' }}>
-            {checked[best.id] ? (
-              <FadeIn key={best.id} distance={5} style={{ flex: 1, flexDirection: 'row' }}>
-              {facts.map(([value, label], i) => (
-                <View key={label} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: 'rgba(255,255,255,0.35)' }}>
-                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: 19, fontWeight: '800' }}>{value}</Text>
-                  <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.62)', fontSize: 12, marginTop: 2 }}>{label}</Text>
-                </View>
-              ))}
-              </FadeIn>
-            ) : [52, 62, 40, 46].map((w, i) => (
-              // Ook hier: pas tekst als alles binnen is
-              <View key={w} style={{ flex: 1, borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: 'rgba(255,255,255,0.35)' }}>
-                <Breathe turn={i} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 7 }}><Blank width={w} height={18} /><Blank width={36} height={10} /></Breathe>
-              </View>
-            ))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: 11 }}>
-            <Bouncy onPress={() => choose(best)} accessibilityRole="button" accessibilityLabel={['Afspelen', `van ${best.playlistName}`, ...facts.map((f) => f.join(' '))].join(', ')} outerStyle={{ flex: 1 }}
-              style={{ height: 54, borderRadius: 27, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 }}>
-              <Ionicons name="play" size={20} color="#000" />
-              <Text style={{ color: '#000', fontSize: 18, fontWeight: '700' }}>{req.resuming ? 'Hervatten' : 'Afspelen'}</Text>
-            </Bouncy>
-            <InfoButton size={54} onPress={show(best.id)} />
-          </View>
-          </> : <Loader size={34} style={{ marginTop: 46 }} />}
-          {best && (others.length || searching) ? (
-            <View style={{ marginTop: 28 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 10 }}>
-                <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>Andere bronnen</Text>
-                {searching ? <Loader size={19} /> : null}
-              </View>
-              {others.map((o, i) => <SourceRow key={o.id} option={o} turn={i} busy={!checked[o.id]} onInfo={show(o.id)} onPress={() => choose(o)} />)}
-            </View>
-          ) : null}
+          {top}
+          {more}
         </FadeIn>
       </ScrollView>
-      <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Sluiten" style={{ position: 'absolute', left: 18, top: 18 }}>
-        <ButtonGlass style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={24} color="#fff" /></ButtonGlass>
-      </Pressable>
+      {closer}
       <InfoWindow ref={info} sources={sorted} checked={checked} />
     </View>
   );

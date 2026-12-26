@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
+import { DEVICE } from '@/lib/pad';
 import { SettingsCard, SwitchRow } from '@/components/settingsUI';
 import { askPermission, useEpisodeAlerts } from '@/lib/episodeAlerts';
 import { setPrefs, usePrefs } from '@/lib/prefs';
@@ -30,7 +31,7 @@ export function NotificationsPage() {
   const alerts = useEpisodeAlerts();
   const turn = async (key: 'notifyReminders' | 'notifyEpisodes', on: boolean) => {
     if (on && !(await askPermission())) {
-      Alert.alert('Meldingen staan uit', 'Zet meldingen voor deze app aan bij Instellingen op je iPhone.', [{ text: 'Annuleren', style: 'cancel' }, { text: 'Instellingen', onPress: () => { Linking.openSettings().catch(() => {}); } }]);
+      Alert.alert('Meldingen staan uit', `Zet meldingen voor deze app aan bij Instellingen op je ${DEVICE}.`, [{ text: 'Annuleren', style: 'cancel' }, { text: 'Instellingen', onPress: () => { Linking.openSettings().catch(() => {}); } }]);
       return;
     }
     if (key === 'notifyReminders' && !on && planned.some((p) => p.remove)) {

@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@/lib/store';
+import { isPad, TAB_TOP } from '@/lib/pad';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -25,7 +26,7 @@ import { useLibrary } from '@/state/AppState';
 
 type Filter = 'all' | 'movies' | 'series' | 'live';
 const RECENT_KEY = 'watchtivo.recentSearches';
-const PAD = 16;
+const PAD = Theme.pad;
 
 export default function SearchScreen({ inTab }: { inTab?: boolean }) {
   const library = useLibrary();
@@ -151,16 +152,18 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
   useFocusEffect(useCallback(() => () => { if (latest.current.has) remember(latest.current.q); }, []));
   const cancelSearch = () => { changeQuery(''); setFilter('all'); setFocused(false); input.current?.blur(); };
 
-  const columns = 3;
-  const posterWidth = (Math.min(width, 900) - PAD * 2 - 12 * (columns - 1)) / columns;
-  const tileWidth = (Math.min(width, 900) - PAD * 2 - 14) / 2;
+  const room = isPad ? width : Math.min(width, 900);
+  const columns = isPad ? Math.max(3, Math.floor((width - PAD * 2 + 12) / (Theme.posterWidth + 12))) : 3;
+  const posterWidth = (room - PAD * 2 - 12 * (columns - 1)) / columns;
+  const perRow = isPad ? Math.max(2, Math.round((width - PAD * 2) / 260)) : 2;
+  const tileWidth = (room - PAD * 2 - 14 * (perRow - 1)) / perRow;
 
   return (
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
       <BlurredBackdrop url={best?.tmdb ? tmdbBackdrop(best.tmdb) : ambient} heroHeight={700} />
 
       {/* Kop */}
-      <View style={{ paddingTop: insets.top + (searching ? 8 : 4), paddingHorizontal: PAD, gap: 14 }}>
+      <View style={{ paddingTop: insets.top + (inTab ? TAB_TOP : 0) + (searching ? 8 : 4), paddingHorizontal: PAD, gap: 14 }}>
         {!searching ? (
           <View style={{ height: 48, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700' }}>Zoeken</Text>

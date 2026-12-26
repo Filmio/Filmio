@@ -12,6 +12,7 @@ import { Bouncy } from '@/components/motion';
 import { Theme } from '@/components/theme';
 import { Glass, type MenuAnchor } from '@/components/ui';
 import type { LiveView } from '@/lib/live';
+import { isPad, TAB_TOP } from '@/lib/pad';
 import { playChannel } from '@/lib/player';
 import { getPrefs, usePrefs } from '@/lib/prefs';
 import { useUserData } from '@/state/AppState';
@@ -58,18 +59,30 @@ export function RoundButton({ onPress, label, children }: { onPress(anchor: Menu
   );
 }
 
+/** Zoeken en de weergave kiezen */
+export function LiveTools({ view, onSearch, onView }: { view?: LiveView; onSearch?(): void; onView?(anchor: MenuAnchor): void }) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pill = useRef<any>(null);
+  const openViews = () => pill.current?.measureInWindow((x: number, y: number, width: number, height: number) => onView?.({ x, y, width, height }));
+  return (
+    <View ref={pill} collapsable={false}>
+      <Glass style={{ width: 90, height: 44, flexDirection: 'row' }}>
+        <Pressable onPress={onSearch} accessibilityRole="button" accessibilityLabel="Zenders zoeken" style={styles.half}><Ionicons name="search" size={21} color="#fff" /></Pressable>
+        <Pressable onPress={openViews} accessibilityRole="button" accessibilityLabel="Weergave kiezen" style={styles.half}><ViewIcon view={view ?? 'list'} size={23} /></Pressable>
+      </Glass>
+    </View>
+  );
+}
+
 /** Kop: links de drie streepjes voor de mappen, in het midden de map, rechts zoeken en de weergave. */
 export function LiveHeader({ title, open, aside, view, right, onMenu, onBack, onTitle, onSearch, onView }: {
   title: string; open?: boolean; /** De knoppen rechts schuiven opzij voor de balk met mappen */ aside?: Animated.AnimatedInterpolation<number>; view?: LiveView; right?: ReactNode;
   onMenu?(): void; /** In plaats van de drie streepjes: terug */ onBack?(): void; onTitle?(): void; onSearch?(): void; onView?(anchor: MenuAnchor): void;
 }) {
   const insets = useSafeAreaInsets();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const pill = useRef<any>(null);
-  const openViews = () => pill.current?.measureInWindow((x: number, y: number, width: number, height: number) => onView?.({ x, y, width, height }));
   return (
     // Boven de balk met mappen, zodat de drie streepjes te zien blijven
-    <View pointerEvents="box-none" style={{ zIndex: 2, paddingTop: insets.top + 5, paddingHorizontal: Theme.pad, height: insets.top + 58 }}>
+    <View pointerEvents="box-none" style={{ zIndex: 2, paddingTop: insets.top + TAB_TOP + 5, paddingHorizontal: Theme.pad, height: insets.top + TAB_TOP + 58 }}>
       <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {/* Even breed als de knoppen rechts, zodat de titel echt in het midden staat */}
         <View style={{ width: 90 }}>
@@ -87,14 +100,7 @@ export function LiveHeader({ title, open, aside, view, right, onMenu, onBack, on
           </Pressable>
         </View>
         <Animated.View style={{ width: 90, alignItems: 'flex-end', transform: aside ? [{ translateX: aside }] : [] }}>
-          {right ?? (
-            <View ref={pill} collapsable={false}>
-              <Glass style={{ width: 90, height: 44, flexDirection: 'row' }}>
-                <Pressable onPress={onSearch} accessibilityRole="button" accessibilityLabel="Zenders zoeken" style={styles.half}><Ionicons name="search" size={21} color="#fff" /></Pressable>
-                <Pressable onPress={openViews} accessibilityRole="button" accessibilityLabel="Weergave kiezen" style={styles.half}><ViewIcon view={view ?? 'list'} size={23} /></Pressable>
-              </Glass>
-            </View>
-          )}
+          {right ?? <LiveTools view={view} onSearch={onSearch} onView={onView} />}
         </Animated.View>
       </View>
     </View>
@@ -161,7 +167,7 @@ function Bar({ value, height }: { value: number; height: number }) {
 export const LIST_ROW = 90;
 
 /** Zender in de lijst: de naam groot, met daaronder het programma van nu, de tijd en hoever het is. */
-export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now }: { channel: Channel; programme?: Programme; now: number }) {
+export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now, chosen, onPress = playChannel }: { channel: Channel; programme?: Programme; now: number; /** Staat ernaast in beeld */ chosen?: boolean; onPress?(channel: Channel): void }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const frame = useRef<any>(null);
   const menu = useHoldMenu(frame);
@@ -191,8 +197,8 @@ export const ChannelListRow = memo(function ChannelListRow({ channel, programme,
   );
   return (
     <>
-      <Pressable ref={frame} onPress={() => playChannel(channel)} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`}
-        style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: 'rgba(255,255,255,0.07)' }, menu.anchor && { opacity: 0 }]}>
+      <Pressable ref={frame} onPress={() => onPress(channel)} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`}
+        style={({ pressed }) => [styles.listRow, chosen !== undefined && { paddingLeft: 12, borderRadius: 22, overflow: 'hidden' }, chosen && { backgroundColor: 'rgba(255,255,255,0.13)' }, pressed && { backgroundColor: 'rgba(255,255,255,0.07)' }, menu.anchor && { opacity: 0 }]}>
         {content}
       </Pressable>
       {menu.anchor ? <ChannelMenu anchor={menu.anchor} channel={channel} now={now} shrink={0.96} preview={<View style={styles.listRow}>{content}</View>} onClose={menu.close} /> : null}
@@ -237,7 +243,7 @@ export function LiveEmpty({ icon, title, text }: { icon: keyof typeof Ionicons.g
 
 const styles = StyleSheet.create({
   half: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
-  listRow: { height: LIST_ROW, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 },
+  listRow: { height: LIST_ROW, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: isPad ? 22 : 14 },
   listText: { flex: 1, height: LIST_ROW, justifyContent: 'center', paddingRight: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.13)' },
   time: { color: 'rgba(255,255,255,0.5)', fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
 });

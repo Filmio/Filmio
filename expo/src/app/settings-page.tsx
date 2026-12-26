@@ -20,7 +20,7 @@ import { Theme } from '@/components/theme';
 import { ProfileAvatar } from '@/components/ui';
 import { type Profile, useSettings } from '@/state/AppState';
 
-const PAGES: Record<string, [title: string, page: ComponentType]> = {
+export const PAGES: Record<string, [title: string, page: ComponentType]> = {
   verbindingen: ['Bronnen', AccountsPage], inhoud: ['Inhoud', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
   downloads: ['Downloads', DownloadsPage],
   speler: ['Videospeler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], sorteren: ['Versies sorteren', SortPage], ondertitels: ['Ondertiteling', SubtitlesPage],

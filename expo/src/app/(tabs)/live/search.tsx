@@ -9,6 +9,7 @@ import { Theme } from '@/components/theme';
 import { Glass } from '@/components/ui';
 import { nowAndNext } from '@/lib/epg';
 import { useLiveGroups, visibleChannels } from '@/lib/live';
+import { TAB_TOP } from '@/lib/pad';
 import { normalize } from '@/lib/utils';
 import { useLibrary } from '@/state/AppState';
 
@@ -32,7 +33,7 @@ export default function LiveSearchScreen() {
 
   return (
     <LiveScreen>
-      <View style={{ paddingTop: insets.top, height: insets.top + 54, paddingHorizontal: Theme.pad }}>
+      <View style={{ paddingTop: insets.top + TAB_TOP, height: insets.top + TAB_TOP + 54, paddingHorizontal: Theme.pad }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Glass style={{ flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 8 }}>
             <Ionicons name="search" size={20} color="rgba(255,255,255,0.75)" />

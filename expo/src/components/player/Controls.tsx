@@ -6,6 +6,7 @@ import { VideoAirPlayButton } from 'expo-video';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
+import { isPad } from '@/lib/pad';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChannelLogo, clock, elapsed } from '@/components/live/parts';
 import { ButtonGlass, type MenuAnchor } from '@/components/ui';
@@ -224,7 +225,8 @@ function Tools({ landscape, onEpisodes, onSubtitles, onAudio, onMore, onRotate }
   };
   return (
     <ButtonGlass style={{ flexDirection: 'row', paddingHorizontal: 3 }}>
-      {order.map((id) => buttons[id])}
+      {/* Een iPad draait zelf al mee en vult altijd het hele scherm */}
+      {order.map((id) => (isPad && id === 'rotate' ? null : buttons[id]))}
     </ButtonGlass>
   );
 }

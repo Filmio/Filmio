@@ -1,13 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Alert, View } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Bouncy, FadeIn, PopIn } from '@/components/motion';
 import { linkStatus, ServiceRow, SERVICES, useSyncButton } from '@/components/settings/ServiceRow';
-import { SettingsCard, SettingsRow, SwitchRow } from '@/components/settingsUI';
+import { closeSettingsPage, SettingsCard, SettingsRow, SwitchRow } from '@/components/settingsUI';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
 import type { ServiceSync, SyncPart } from '@/lib/sync';
@@ -46,7 +45,7 @@ export function LinkDone({ service, name }: { service: keyof typeof SERVICES; na
         <Text style={{ color: '#fff', fontSize: 28, fontWeight: '700' }}>Gelukt</Text>
         <Text style={{ color: Theme.secondaryText, fontSize: 17, textAlign: 'center' }}>{name ? `Gekoppeld als ${name}` : `${SERVICES[service].name} is gekoppeld`}</Text>
       </FadeIn>
-      <View style={{ alignSelf: 'stretch', paddingTop: 20 }}><BigButton label="Klaar" light onPress={() => router.back()} /></View>
+      <View style={{ alignSelf: 'stretch', paddingTop: 20 }}><BigButton label="Klaar" light onPress={closeSettingsPage} /></View>
     </View>
   );
 }

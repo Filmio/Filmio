@@ -26,6 +26,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.113.0',
+    date: '2026-12-26',
+    title: 'Watchtivo for iPad',
+    intro: 'On an iPad, Watchtivo now uses the whole screen instead of showing a stretched iPhone app. Everything works and moves the way you know it from your iPhone. On the iPhone nothing changes.',
+    added: [
+      { title: 'Live TV with everything side by side', text: 'With the iPad on its side, your folders are on the left, the channels in the middle and the chosen channel on the right. Tap a channel to watch it small, with the current programme and what is on next. Tap again, or tap the picture, for the whole screen. The bell next to a programme sets a reminder.' },
+      { title: 'Settings next to each other', text: 'With the iPad on its side, all settings stay on the left and the part you choose opens on the right, so you no longer go back and forth.' },
+      { title: 'Turn your iPad any way you like', text: 'Every page turns along with your iPad, upright and on its side. Next to another app, Watchtivo switches to the iPhone layout when there is little room.' },
+    ],
+    improved: [
+      { title: 'Films, Series and information pages', text: 'The large picture fills the width, with the title, scores and description on the left. In the large picture on Films and Series you will find the buttons Afspelen and Meer info. Posters are bigger, and there are more of them next to each other in folders, lists and Search.' },
+      { title: 'Choosing a source', text: 'With the iPad on its side you see the picture with the best source on the left and the other sources on the right.' },
+      { title: 'Player', text: 'The button to turn the screen is gone on the iPad, because the picture already uses the whole screen.' },
+    ],
+  },
+  {
     version: '1.112.3',
     date: '2026-12-26',
     title: 'Trailers open in YouTube again',

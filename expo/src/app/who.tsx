@@ -12,6 +12,7 @@ import { prefetchPage } from '@/components/MediaHome';
 import { PosterWall } from '@/components/PosterWall';
 import { playProfileIntro } from '@/components/ProfileIntro';
 import { holdStill } from '@/lib/calm';
+import { isPad } from '@/lib/pad';
 import { Theme } from '@/components/theme';
 import { GlassMenu, type MenuAnchor, ProfileAvatar } from '@/components/ui';
 import type { Opening } from '@/lib/homeCache';
@@ -67,7 +68,7 @@ export function WhoIsWatching({ onChosen, onReveal, onUp, loading, preparing, st
   const down = up.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   /** De profielen komen in één beweging met het logo mee */
   const below = { opacity: up.interpolate({ inputRange: [0, 0.45, 1], outputRange: [0, 0, 1] }), transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion() ? 0 : 70, 0] }) }] };
-  const logoTop = insets.top + 44;
+  const logoTop = isPad ? Math.max(insets.top + 44, height * 0.2) : insets.top + 44;
   const size = Math.min(110, (Math.min(width, 520) - 120) / 2);
 
   // De pagina waar elk profiel mee opent alvast klaarzetten: dan staat hij er zodra je kiest

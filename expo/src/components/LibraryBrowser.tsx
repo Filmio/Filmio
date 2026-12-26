@@ -5,6 +5,7 @@ import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PosterItem } from '@/lib/types';
+import { isPad } from '@/lib/pad';
 import { type Prefs, usePrefs } from '@/lib/prefs';
 import { sortTitles } from '@/lib/sortTitles';
 import { posterFromMovie, posterFromSeries } from '@/lib/utils';
@@ -21,7 +22,7 @@ const FAV_SORT: Record<Prefs['titleFavSort'], Sort> = { default: 'playlist', add
 
 export function useGridColumns() {
   const { width } = useWindowDimensions();
-  const columns = Math.max(3, Math.floor((width - Theme.pad * 2 + 12) / (120 + 12)));
+  const columns = Math.max(3, Math.floor((width - Theme.pad * 2 + 12) / ((isPad ? 141 : 120) + 12)));
   const itemWidth = (width - Theme.pad * 2 - 12 * (columns - 1)) / columns;
   return { columns, itemWidth };
 }

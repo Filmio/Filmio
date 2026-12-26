@@ -1,3 +1,4 @@
+import { DEVICE } from './pad';
 import { deletePassword, loadPassword, savePassword } from '@/state/storage';
 import { AUDIO_NAMES, httpError, LANG2, PlaylistError, VIDEO_NAMES } from './playlist';
 import { addLanguage, resolutionName, roundFps } from './probeParse';
@@ -95,7 +96,7 @@ export class JellyfinClient {
 
   private get device() { return `watchtivo-${this.playlist.id}`; }
   private header(token?: string) {
-    return `MediaBrowser Client="Watchtivo", Device="iPhone", DeviceId="${this.device}", Version="1.0.0"${token ? `, Token="${token}"` : ''}`;
+    return `MediaBrowser Client="Watchtivo", Device="${DEVICE}", DeviceId="${this.device}", Version="1.0.0"${token ? `, Token="${token}"` : ''}`;
   }
 
   private async login(): Promise<Session> {

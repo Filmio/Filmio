@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { Animated, type GestureResponderEvent, PanResponder, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
+import { TAB_TOP } from '@/lib/pad';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Theme } from '@/components/theme';
 import { type LiveGroup, setFolderHidden, setFolderOrder } from '@/lib/live';
@@ -110,7 +111,7 @@ export function DragList<T extends { key: string; name: string }>({ folders, scr
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     clearInterval(drag.timer);
     drag.timer = setInterval(() => {
-      const top = insets.top + 54 + EDGE - drag.page;
+      const top = insets.top + TAB_TOP + 54 + EDGE - drag.page;
       const bottom = drag.page - (screenH - Theme.tabBarSpace - EDGE / 2);
       const speed = top > 0 ? -Math.min(16, 3 + top / 6) : bottom > 0 ? Math.min(16, 3 + bottom / 6) : 0;
       // Pas scrollen als je echt sleept, niet bij alleen aanraken

@@ -11,6 +11,7 @@ import { planEpisodeAlerts } from '@/lib/episodeAlerts';
 import { simklReady } from '@/lib/simkl';
 import { mdbSync, simklSync, traktSync } from '@/lib/syncs';
 import { keepUpright } from '@/lib/orientation';
+import { isPad } from '@/lib/pad';
 import { usePref } from '@/lib/prefs';
 import { prepareSearch } from '@/lib/searchHome';
 import { limitImages, tidyCache } from '@/lib/storageInfo';
@@ -68,7 +69,7 @@ export default function RootLayout() {
         <Stack.Screen name="who" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="new-profile" />
         <Stack.Screen name="setup" options={{ gestureEnabled: false }} />
-        <Stack.Screen name="source-picker" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="source-picker" options={isPad ? { animation: 'slide_from_bottom', gestureDirection: 'vertical' } : { presentation: 'modal' }} />
         <Stack.Screen name="download-picker" options={{ presentation: 'modal' }} />
         <Stack.Screen name="person" />
         <Stack.Screen name="backdrop-picker" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], sheetGrabberVisible: true, contentStyle: { backgroundColor: '#1c1c1e' } }} />
@@ -96,7 +97,7 @@ function GlobalToast() {
   if (['/player', '/welcome', '/new-profile', '/setup', '/edit-layout', '/surprise'].some((p) => path.startsWith(p))) return null;
   // Boven de tabbalk op de tabbladen, anders helemaal onderaan
   const onTab = ['/', '/films', '/series', '/find', '/settings'].includes(path) || path.startsWith('/live');
-  return <RefreshToast overTabBar={onTab} lift={castBarShown(cast) ? 76 : 0} />;
+  return <RefreshToast overTabBar={onTab && !isPad} lift={castBarShown(cast) ? 76 : 0} />;
 }
 
 /** Zet het overzicht van Zoeken op de achtergrond klaar, zodra de startpagina er staat. */

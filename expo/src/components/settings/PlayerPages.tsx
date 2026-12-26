@@ -10,6 +10,7 @@ import { BigButton } from '@/components/settings/LinkedService';
 import { ButtonGlass } from '@/components/ui';
 import { FONTS, SubtitleStage, SubtitleText } from '@/components/SubtitleText';
 import { type EngineChoice, languageName, LANGUAGES, type Prefs, setPrefs, setSubtitleStyle, SUBTITLE_DEFAULT, TOOLS_DEFAULT, type ToolID, usePrefs } from '@/lib/prefs';
+import { isPad } from '@/lib/pad';
 import { setPlayerPrefs, usePlayerPrefs } from '@/lib/playerSession';
 import { setSourcePrefs, SOURCE_MODES, SOURCE_SORTS, useSourcePrefs } from '@/lib/sources';
 
@@ -96,7 +97,7 @@ export function ButtonsPage() {
           </View>
           {/* Hetzelfde glas als in de speler zelf */}
           <ButtonGlass style={{ alignSelf: 'flex-end', marginVertical: 18, paddingHorizontal: 4 }}>
-            <DragRow ids={tools} size={51} height={52} onChange={(ids) => setPrefs({ tools: ids as ToolID[] })}
+            <DragRow ids={isPad ? tools.filter((t) => t !== 'rotate') : tools} size={51} height={52} onChange={(ids) => setPrefs({ tools: [...ids, ...tools.filter((t) => !ids.includes(t))] as ToolID[] })}
               render={(id) => <View accessibilityLabel={TOOL_NAMES[id as ToolID]}><ToolIcon id={id as ToolID} /></View>} />
           </ButtonGlass>
           <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)' }}><View style={{ width: '42%', height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.75)' }} /></View>

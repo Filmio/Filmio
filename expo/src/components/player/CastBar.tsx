@@ -4,6 +4,7 @@ import { usePathname } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/Text';
+import { isPad } from '@/lib/pad';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FadeIn } from '@/components/motion';
 import { Glass, ProgressBar } from '@/components/ui';
@@ -31,7 +32,7 @@ export function CastBar() {
   const playing = cast.media !== 'paused';
   const onTab = ['/', '/films', '/series', '/find', '/settings'].includes(path) || path.startsWith('/live');
   return (
-    <FadeIn style={{ position: 'absolute', left: 14, right: 14, bottom: insets.bottom + (onTab ? 62 : 6) }}>
+    <FadeIn style={{ position: 'absolute', left: 14, right: 14, bottom: insets.bottom + (onTab && !isPad ? 62 : 6) }}>
       <Glass radius={26}>
         <Pressable onPress={() => play({ ...request, startAt: cast.position })} accessibilityLabel={`${request.title} op ${cast.device!.name}, bediening openen`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 60, paddingLeft: 18, paddingRight: 8 }}>

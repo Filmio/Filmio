@@ -23,6 +23,7 @@ import { artKey, useCustomBackdrop } from '@/lib/customArt';
 import { chooseAndPlay, lastSource, resumeURL, type SourceOption, type SourceRequest, useSourcePrefs } from '@/lib/sources';
 import type { ServerTitle } from '@/lib/jellyfin';
 import { play } from '@/lib/player';
+import { DEVICE, isPad, useRoom } from '@/lib/pad';
 import { languageName, usePref } from '@/lib/prefs';
 import * as TMDB from '@/lib/tmdb';
 import { tvdbReady } from '@/lib/tvdb';
@@ -37,7 +38,7 @@ import type { EpisodeDownloads } from './download-picker';
 import { useLibrary, useUserData } from '@/state/AppState';
 
 const MaskedView = MaskedViewBase as unknown as ComponentType<{ style?: StyleProp<ViewStyle>; maskElement: ReactElement; children?: ReactNode }>;
-const PAD = 20;
+const PAD = isPad ? Theme.pad : 20;
 /** Niet langer wachten dan dit; daarna gaat het verder met wat er wel is */
 const inTime = <T,>(work: Promise<T>, ms: number, otherwise: T) => Promise.race([work, new Promise<T>((done) => setTimeout(() => done(otherwise), ms))]);
 
@@ -102,7 +103,8 @@ export default function DetailScreen() {
   /** De pagina is al gesloten: dan niet alsnog iets openen */
   const left = useRef(false);
   useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
-  const heroHeight = Math.max(560, height * 0.72);
+  const { roomy } = useRoom();
+  const heroHeight = roomy ? Math.max(500, height * (width > height ? 0.66 : 0.5)) : Math.max(560, height * 0.72);
   const scrollY = useRef(new Animated.Value(0)).current;
   const stretch = {
     transform: [
@@ -224,7 +226,7 @@ export default function DetailScreen() {
     const result = await toggleEpisodeReminder(episodeKey(tvID, season, ep.number), { series: title, season, number: ep.number, airDate: ep.airDate, art: backdrop });
     if (result === 'on') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     else if (result === 'denied') {
-      Alert.alert('Meldingen staan uit', 'Sta meldingen toe in de instellingen van je iPhone om een herinnering te krijgen.', [
+      Alert.alert('Meldingen staan uit', `Sta meldingen toe in de instellingen van je ${DEVICE} om een herinnering te krijgen.`, [
         { text: 'Annuleren', style: 'cancel' }, { text: 'Instellingen', onPress: () => { Linking.openSettings().catch(() => {}); } },
       ]);
     } else if (result === 'disabled') Alert.alert('Herinneringen staan uit', 'Zet ze aan bij Instellingen → Herinneringen.');
@@ -488,6 +490,7 @@ export default function DetailScreen() {
               maskElement={<LinearGradient colors={['#000', '#000', 'rgba(0,0,0,0.5)', 'transparent']} locations={[0, 0.5, 0.75, 0.97]} style={StyleSheet.absoluteFill} />}
             >
               <Image source={backdrop} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={300} />
+              {roomy ? <LinearGradient colors={['rgba(10,11,10,0.66)', 'rgba(10,11,10,0.32)', 'rgba(10,11,10,0)']} locations={[0, 0.4, 0.7]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} /> : null}
             </MaskedView>
             </Animated.View>
           ) : null}
@@ -496,25 +499,25 @@ export default function DetailScreen() {
             locations={[0, 0.2, 0.5, 0.82, 1]}
             style={StyleSheet.absoluteFill}
           />
-          <View style={{ alignItems: 'center', gap: 16, paddingHorizontal: PAD }}>
-            <TitleLogo logoURL={details?.logoURL} title={title} maxWidth={Math.min(320, width - 60)} maxHeight={130} />
+          <View style={{ alignItems: roomy ? 'flex-start' : 'center', gap: 16, paddingHorizontal: PAD }}>
+            <TitleLogo logoURL={details?.logoURL} title={title} maxWidth={roomy ? 400 : Math.min(320, width - 60)} maxHeight={130} align={roomy ? 'left' : 'center'} />
             {metaLine(year, details, kind) ? (
               <Text style={{ color: 'rgba(255,255,255,0.92)', fontSize: 17, fontWeight: '500', textAlign: 'center' }}>{metaLine(year, details, kind)}</Text>
             ) : null}
             <RatingChips ratings={ratings} />
             {overview ? (
-              <Pressable onPress={() => setExpanded((e) => !e)} style={{ alignItems: 'center', gap: 6 }}>
-                <Text numberOfLines={expanded ? undefined : 4} style={{ color: 'rgba(255,255,255,0.75)', fontSize: 17, lineHeight: 22, textAlign: 'center' }}>{overview}</Text>
+              <Pressable onPress={() => setExpanded((e) => !e)} style={{ alignItems: roomy ? 'flex-start' : 'center', gap: 6, maxWidth: roomy ? 640 : undefined }}>
+                <Text numberOfLines={expanded ? undefined : 4} style={{ color: `rgba(255,255,255,${roomy ? 0.85 : 0.75})`, fontSize: 17, lineHeight: roomy ? 24 : 22, textAlign: roomy ? 'left' : 'center' }}>{overview}</Text>
                 {!expanded && overview.length > 160 ? <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>meer</Text> : null}
               </Pressable>
             ) : null}
           </View>
         </View>
 
-        <View style={{ paddingTop: 22, gap: 34, maxWidth: 900, width: '100%', alignSelf: 'center' }}>
+        <View style={{ paddingTop: 22, gap: 34, maxWidth: roomy ? undefined : 900, width: '100%', alignSelf: 'center' }}>
           {/* Knoppen */}
           <View style={{ paddingHorizontal: PAD, gap: 12 }}>
-            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', maxWidth: roomy ? 400 : undefined }}>
               <PlayButton title={primaryTitle} progress={primaryProgress} busy={preparing || asked} disabled={!canPlay && !seeking} onPress={() => { if (seeking) setAsked(true); else playPrimary(); }} />
               <CircleButton icon={isFavorite ? 'heart' : 'heart-outline'} color={isFavorite ? '#F0524C' : '#fff'} label={isFavorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten'} onPress={() => { if (outside) library.remember(subject); userData.toggleFavorite(itemID); }} />
               {canPlay ? <DownloadButton id={movieDownload?.itemID} seriesID={subject.series?.id} onPress={download} /> : null}
@@ -635,7 +638,7 @@ export default function DetailScreen() {
           {full?.info.length ? (
             <View style={{ gap: 14, paddingHorizontal: PAD }}>
               <Text style={[styles.sectionTitle, { paddingHorizontal: 0 }]}>Informatie</Text>
-              <View style={{ flexDirection: 'row', gap: 20 }}>
+              <View style={{ flexDirection: 'row', gap: 20, maxWidth: roomy ? 820 : undefined }}>
                 {[infoLeft, infoRight].map((col, ci) => (
                   <View key={ci} style={{ flex: 1, gap: 16 }}>
                     {col.map((row) => (
@@ -662,7 +665,7 @@ export default function DetailScreen() {
       ]} />
 
       {/* Zwevende glazen knoppen bovenaan */}
-      <View style={{ position: 'absolute', top: insets.top + 4, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }} pointerEvents="box-none">
+      <View style={{ position: 'absolute', top: insets.top + 4, left: Theme.pad, right: Theme.pad, flexDirection: 'row', justifyContent: 'space-between' }} pointerEvents="box-none">
         <Pressable onPress={() => router.back()} accessibilityLabel="Terug">
           <Glass style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="chevron-back" size={26} color="#fff" style={{ marginLeft: -2 }} />
@@ -734,7 +737,7 @@ function PosterSection({ title, items }: { title: string; items: PosterItem[] })
     <View style={{ gap: 14 }}>
       <Text style={styles.sectionTitle}>{title}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: PAD }}>
-        {items.map((item) => <PosterCard key={item.id} item={item} width={116} />)}
+        {items.map((item) => <PosterCard key={item.id} item={item} width={isPad ? Theme.posterWidth : 116} />)}
       </ScrollView>
     </View>
   );
