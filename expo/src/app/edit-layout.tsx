@@ -23,7 +23,7 @@ import { defaultLayout, FIXED_ROWS, inOrder, layoutIntroSeen, type LayoutGroup, 
 import { useDownloads } from '@/lib/downloads';
 import { useServiceDay } from '@/lib/serviceDay';
 import { type FoundService, useServices } from '@/lib/services';
-import { setServiceImage, setServiceTitle, useServiceImages, useUntitledServices } from '@/lib/serviceArt';
+import { imageFromLink, setServiceImage, setServiceTitle, useServiceImages, useUntitledServices } from '@/lib/serviceArt';
 import { discoverRaw, trendingOrEmpty } from '@/lib/tmdb';
 import { tmdbImage } from '@/lib/utils';
 import type { TMDBItem } from '@/lib/types';
@@ -195,19 +195,33 @@ function EditLayout({ kind }: { kind: Kind }) {
   const own = useServiceImages();
   const untitled = useUntitledServices();
   const [menu, setMenu] = useState<{ id: string; anchor: MenuAnchor }>();
+  /** Dienst waarvan de afbeelding achter een link nu wordt opgehaald */
+  const [fetching, setFetching] = useState<string>();
   // Eerst het menu weg: iOS opent niets boven een venster dat nog sluit
-  const change = (id: string, photo: boolean) => {
-    setMenu(undefined);
-    setTimeout(async () => {
+  const later = (action: () => void) => { setMenu(undefined); setTimeout(action, 350); };
+  const pickPhoto = (id: string) => later(async () => {
+    try {
+      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (picked.assets?.[0]) await setServiceImage(id, picked.assets[0].uri);
+    } catch {
+      Alert.alert('Foto niet gelukt', 'Deze foto kon niet worden bewaard. Probeer het nog een keer of kies een andere.');
+    }
+  });
+  const askLink = (id: string) => later(() => Alert.prompt('Afbeelding via link', 'Plak de link naar een afbeelding.', [
+    { text: 'Annuleren', style: 'cancel' },
+    { text: 'Toevoegen', onPress: async (link?: string) => {
+      if (!link?.trim()) return;
+      setFetching(id);
       try {
-        const picked = photo ? await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 }) : undefined;
-        if (photo && !picked?.assets?.[0]) return;
-        await setServiceImage(id, picked?.assets?.[0].uri);
+        await setServiceImage(id, await imageFromLink(link));
       } catch {
-        Alert.alert('Foto niet gelukt', 'Deze foto kon niet worden bewaard. Probeer het nog een keer of kies een andere.');
+        Alert.alert('Geen afbeelding gevonden', 'Controleer de link en je verbinding, of probeer een andere link.');
+      } finally {
+        setFetching(undefined);
       }
-    }, photo ? 350 : 0);
-  };
+    } },
+  ], 'plain-text', '', 'url'));
+  const removeImage = (id: string) => { setMenu(undefined); setServiceImage(id).catch(() => {}); };
 
   const contentWidth = Math.min(width, 720) - 32;
   const columns = contentWidth > 520 ? 3 : 2;
@@ -243,6 +257,7 @@ function EditLayout({ kind }: { kind: Kind }) {
         <View style={{ position: 'absolute', top: 8, right: 8 }}>
           <Mark on={on} faint />
         </View>
+        {fetching === t.key ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' }]}><Loader size={30} /></View> : null}
         {on ? <Ring /> : null}
         {named ? <Text numberOfLines={1} style={{ position: 'absolute', left: 10, right: 10, bottom: 8, color: on ? '#fff' : 'rgba(255,255,255,0.6)', fontSize: 16, fontWeight: '700' }}>{t.label}</Text> : null}
       </View>
@@ -283,9 +298,11 @@ function EditLayout({ kind }: { kind: Kind }) {
         <HoldMenu anchor={menu.anchor} preview={tile(byKey.get(menu.id)!)} onClose={() => setMenu(undefined)} levels={{
           main: { options: [{ id: 'edit', label: 'Bewerken', icon: <Ionicons name="create-outline" size={21} color="#fff" />, to: 'edit' }] },
           edit: { title: 'Bewerken', icon: <Ionicons name="create-outline" size={21} color="#fff" />, options: [
-            { id: 'photo', label: own[menu.id] ? 'Andere foto kiezen' : 'Eigen foto kiezen', icon: <Ionicons name="image-outline" size={21} color="#fff" />, checked: !!own[menu.id], onPress: () => change(menu.id, true) },
-            { id: 'auto', label: 'Elke dag een ander beeld', icon: <Ionicons name="film-outline" size={21} color="#fff" />, checked: !own[menu.id], onPress: () => change(menu.id, false) },
+            { id: 'photo', label: own[menu.id] ? 'Andere foto kiezen' : 'Eigen foto kiezen', icon: <Ionicons name="image-outline" size={21} color="#fff" />, onPress: () => pickPhoto(menu.id) },
+            { id: 'link', label: 'Afbeelding via link', icon: <Ionicons name="link-outline" size={21} color="#fff" />, onPress: () => askLink(menu.id) },
             { id: 'title', label: 'Titel tonen', icon: <Text style={{ color: '#fff', fontSize: 17, fontWeight: '500' }}>Aa</Text>, checked: !untitled.has(menu.id), onPress: () => { Haptics.selectionAsync().catch(() => {}); setServiceTitle(menu.id, untitled.has(menu.id)); } },
+            // Zonder eigen afbeelding laat de tegel elke dag een ander beeld van de dienst zien
+            ...(own[menu.id] ? [{ id: 'remove', label: 'Afbeelding verwijderen', color: '#FF6B5E', icon: <Ionicons name="trash-outline" size={21} color="#FF6B5E" />, onPress: () => removeImage(menu.id) }] : []),
           ] },
         }} />
       ) : null}

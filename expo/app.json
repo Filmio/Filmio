@@ -3,7 +3,7 @@
     "name": "Watchtivo",
     "slug": "lumio",
     "scheme": "watchtivo",
-    "version": "1.108.1",
+    "version": "1.112.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -17,6 +17,20 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.watchtivo.app",
       "infoPlist": {
+        "CFBundleDevelopmentRegion": "nl",
+        "CFBundleAllowMixedLocalizations": true,
+        "CFBundleLocalizations": [
+          "nl",
+          "en",
+          "de",
+          "fr",
+          "es",
+          "it",
+          "pt",
+          "pl",
+          "tr",
+          "ar"
+        ],
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },

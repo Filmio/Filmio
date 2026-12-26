@@ -26,12 +26,86 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.112.0',
+    date: '2026-12-26',
+    title: 'Trailers in the app',
+    intro: 'Trailers now play inside Watchtivo, in your own language when there is one.',
+    added: [
+      { title: 'Watch trailers in the app', text: 'Tap a trailer on the page of a film or series and it plays right there, so you no longer leave Watchtivo. Turn your iPhone or iPad to watch full screen; when the trailer ends you are back on the page. If the maker does not allow a trailer to play inside an app, Watchtivo tries the next one, and otherwise offers to open YouTube.' },
+      { title: 'Trailers in your language', text: 'Trailers follow the audio and subtitle language from Settings, Player. If there is a trailer in your language you see that one first, and otherwise the English one. The language is shown below each trailer, and subtitles are turned on when they exist in your language.' },
+    ],
+    fixed: [
+      { title: 'iPhone texts in your own language', text: 'Texts that come from the iPhone itself, such as Copy and Paste and the message during picture in picture, appeared in English. In the Watchtivo app from FlareStore they now follow the language of your iPhone, starting with the next version you install there. In Expo Go these texts stay in English.' },
+    ],
+  },
+  {
+    version: '1.111.0',
+    date: '2026-12-26',
+    title: 'Reviews from Trakt',
+    intro: 'The page of a film or series now shows better reviews.',
+    improved: [
+      { title: 'Better reviews', text: 'Reviews on the page of a film or series now come from Trakt, with the ones other viewers liked most first. Reviews with spoilers, links or a low score are left out. You do not need a Trakt account for this. If Trakt has no reviews for a title, you see the ones you had before.' },
+    ],
+  },
+  {
+    version: '1.110.1',
+    date: '2026-12-26',
+    title: 'New entrance for the next episode',
+    intro: 'The card with the next episode swings into view.',
+    improved: [
+      { title: 'Next episode card swings open', text: 'At the end of an episode the card with the next one now turns into view like a door, and the title and buttons follow a moment later. If you have Reduce Motion turned on in your iPhone settings, it simply slides in.' },
+    ],
+  },
+  {
+    version: '1.110.0',
+    date: '2026-12-26',
+    title: 'Catch-up in every folder',
+    intro: 'Watch back programmes on channels that did not offer it before, see titles you actually know in the genres, and a more reliable Continue Watching.',
+    added: [
+      { title: 'Catch-up borrowed from another folder', text: 'Your provider often keeps past programmes for a channel in one folder, but not for the same channel in another folder. Watchtivo now finds that same channel and uses its catch-up, so you can watch back from whichever folder you open. It works across all your playlists, and only when both the name and the country of the channel match.' },
+    ],
+    improved: [
+      { title: 'Well-known titles in the genres', text: 'Action, Adventure, Comedy and all other genres now show films and series people know, with what is popular this week first. This goes for the rows on Movies and Series and for the genres on the search page. With "Only from my sources" turned off you see a lot more of them, and unknown titles from your playlist are no longer added at the end.' },
+      { title: 'Smoother next episode card', text: 'The card with the next episode now glides in from the corner, its picture is ready in advance, and the white button fills up evenly instead of in small jumps.' },
+      { title: 'Skip button a little higher', text: 'The button to skip an intro or recap now sits further from the bottom edge, so it is easier to reach and no longer close to the time bar.' },
+      { title: 'OpenSubtitles in your own language', text: 'You now only see subtitles in the language you chose in Settings, Player. English is no longer mixed in. Other languages are still there under "Other language".' },
+      { title: 'Shorter source in stream info', text: 'Stream info now simply says "Jellyfin" as the source.' },
+    ],
+    fixed: [
+      { title: 'Series missing from Continue Watching', text: 'A series could disappear from Continue Watching while its page still offered to resume. A linked service sometimes briefly forgets where you were, and Watchtivo took that as you removing the title. It now checks a second time first. Series that went missing in the last four days are put back once.' },
+      { title: 'Resume on an episode you had finished', text: 'If you marked an episode as watched before the end, the page kept offering to resume it. It now moves on to the next episode.' },
+      { title: 'Series from your server kept in Continue Watching', text: 'If your server took a series off its list, it also vanished from Continue Watching. Watchtivo now remembers the series you are watching.' },
+    ],
+  },
+  {
+    version: '1.109.0',
+    date: '2026-12-26',
+    title: 'Your own image for a streaming service, also from a link',
+    intro: 'Choosing an image for a streaming service has become simpler, and you can now use any image from the internet.',
+    added: [
+      { title: 'Add an image with a link', text: 'On Films or Series, open Bewerken and go to Diensten. Press and hold a service, tap Bewerken and choose Afbeelding via link. Paste the link and the image appears on the tile. The app keeps its own copy, so it stays even if the link stops working. A link to a normal web page often works too: the app then uses the main image of that page.' },
+      { title: 'Remove your own image', text: 'Did you choose your own image? Then the same menu now has Afbeelding verwijderen. After that the tile shows images from the service itself again.' },
+    ],
+    improved: [
+      { title: 'A different image every day, by itself', text: 'Elke dag een ander beeld is no longer a choice in the menu. Every service without an image of your own simply shows a different image every day.' },
+    ],
+  },
+  {
+    version: '1.108.2',
+    date: '2026-12-26',
+    title: 'A clearer name in Settings',
+    intro: 'The settings page about your films, series and channels has a name that says what is in it.',
+    improved: [
+      { title: 'Synchroniseren is now called Inhoud', text: 'In Settings, the page Synchroniseren is now called Inhoud. It is in the same place and everything on it stays the same: refreshing your content and tv guide, editing folders and the overview, sorting, and the switch Alleen uit mijn bronnen.' },
+    ],
+  },
+  {
     version: '1.108.1',
     date: '2026-12-26',
     title: 'Everything a streaming service released',
     intro: 'With Alleen uit mijn bronnen switched off, the page of a streaming service now shows its complete list of own films and series.',
     improved: [
-      { title: 'The complete list', text: 'Turn off Alleen uit mijn bronnen under Settings, Synchroniseren, and open a streaming service. You now get every film and series the service released itself that the app can find, also titles that are not in your sources. Before, the app stopped after a few hundred films, and films that the service does not offer in the Netherlands at the moment were missing.' },
+      { title: 'The complete list', text: 'Turn off Alleen uit mijn bronnen under Settings, Inhoud, and open a streaming service. You now get every film and series the service released itself that the app can find, also titles that are not in your sources. Before, the app stopped after a few hundred films, and films that the service does not offer in the Netherlands at the moment were missing.' },
       { title: 'Films appear sooner', text: 'Films the service made under its own name now show up right away when you open the page. Others are added while you look around, and are remembered for next time.' },
     ],
   },

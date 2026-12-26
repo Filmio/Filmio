@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
@@ -499,6 +500,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     let alive = true;
     findTMDB().then((id) => (id ? TMDB.seasonEpisodes(id, following.season) : [])).then((list) => {
       const m = list.find((x) => x.number === following.number);
+      // Het beeld alvast klaarzetten: anders verspringt de kaart als het binnenkomt
+      const image = m?.stillURL ?? following.imageURL;
+      if (image) Image.prefetch(image).catch(() => {});
       if (alive) setNextMeta({ id: following.id, title: m?.name, image: m?.stillURL });
     }).catch(() => {});
     return () => { alive = false; };
@@ -926,13 +930,13 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   };
   const originOfList = (id?: string): Origin | undefined => {
     const list = library.playlists.find((p) => p.id === id);
-    return list ? { kind: list.kind === 'jellyfin' ? 'Jellyfin-server' : 'Playlist', name: list.name } : undefined;
+    return list ? { kind: list.kind === 'jellyfin' ? 'Jellyfin' : 'Playlist', name: list.name } : undefined;
   };
   /** Per playlist of server een kopje met de bronnen eronder */
   const sourceItems: MenuItem[] = [...new Set(sources.map((s) => s.from))].flatMap((from) => {
     const origin = originOfList(from);
     return [
-      { key: `van-${from}`, heading: true, label: origin ? `${origin.kind === 'Playlist' ? 'Playlist' : 'Jellyfin'} · ${origin.name}` : 'Overig', icon: origin?.kind === 'Jellyfin-server' ? 'server' as const : 'playlist-play' as const },
+      { key: `van-${from}`, heading: true, label: origin ? `${origin.kind} · ${origin.name}` : 'Overig', icon: origin?.kind === 'Jellyfin' ? 'server' as const : 'playlist-play' as const },
       ...sources.filter((s) => s.from === from).map((s) => ({ key: s.id, label: s.label, note: s.note, checked: s.url === request.url, onPress: () => pickSource(s) })),
     ];
   });
@@ -962,26 +966,23 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   ];
   /** 1 of 0,5 s */
   const seconds = (n: number) => `${n.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
-  /** Je eigen taal, en Engels: daar is bijna altijd iets in te vinden */
-  const firstLanguages = [...new Set([choices.subtitleLang || choices.metaLang.slice(0, 2), 'en'])];
-  /** Wat er in deze talen is gevonden: de naam van de taal, met erachter hoe vaak hij is opgehaald */
-  const onlineItems = (languages: string[]): MenuItem[] => {
-    const lists = languages.map((l) => results[l]);
-    const items = lists.flatMap((list, i): MenuItem[] => (Array.isArray(list) ? list.slice(0, i ? 4 : undefined).map((s) => {
-      const label = languageName(languages[i]) ?? languages[i];
-      return { key: String(s.fileID), label, note: s.uses.toLocaleString('nl-NL'), noteIcon: 'download', checked: mine?.fileID === s.fileID, onPress: () => { showOnline({ fileID: s.fileID, label, offset: 0 }, request.itemID).catch(() => {}); } };
-    }) : []));
-    if (lists.includes(undefined)) items.push({ key: 'busy', label: 'Zoeken…', dimmed: true, stay: true });
-    else if (!items.length && lists.includes('failed')) items.push({ key: 'again', label: 'Zoeken lukt niet, probeer opnieuw', stay: true, onPress: () => search(languages) });
-    else if (!items.length) items.push({ key: 'none', label: 'Geen ondertitels gevonden', dimmed: true, stay: true });
-    return items;
+  /** De taal uit Instellingen → Speler; staat daar niets, dan die van de app. Andere talen staan onder Andere taal */
+  const firstLanguage = choices.subtitleLang || choices.metaLang.slice(0, 2);
+  /** Wat er in deze taal is gevonden: de naam van de taal, met erachter hoe vaak hij is opgehaald */
+  const onlineItems = (language: string): MenuItem[] => {
+    const list = results[language];
+    const label = languageName(language) ?? language;
+    if (list === undefined) return [{ key: 'busy', label: 'Zoeken…', dimmed: true, stay: true }];
+    if (list === 'failed') return [{ key: 'again', label: 'Zoeken lukt niet, probeer opnieuw', stay: true, onPress: () => search(language) }];
+    if (!list.length) return [{ key: 'none', label: `Geen ondertitels in het ${label}`, dimmed: true, stay: true }];
+    return list.map((s) => ({ key: String(s.fileID), label, note: s.uses.toLocaleString('nl-NL'), noteIcon: 'download', checked: mine?.fileID === s.fileID, onPress: () => { showOnline({ fileID: s.fileID, label, offset: 0 }, request.itemID).catch(() => {}); } }));
   };
-  const search = (languages: string[]) => languages.forEach((l) => { lookFor(l).catch(() => {}); });
+  const search = (language: string) => { lookFor(language).catch(() => {}); };
   const menuItems: MenuItem[] = menu?.kind === 'cast' ? castItems : menu?.kind === 'subtitles'
     ? [
-        ...(canSearch ? [{ key: 'search', label: 'OpenSubtitles', icon: 'web' as const, noteIcon: mine ? 'check' as const : undefined, onOpen: () => search(firstLanguages), items: [
-          ...onlineItems(firstLanguages),
-          { key: 'languages', label: 'Andere taal', icon: 'translate' as const, items: LANGUAGES.filter((l) => !firstLanguages.includes(l.code)).map((l) => ({ key: l.code, label: l.name, onOpen: () => search([l.code]), items: onlineItems([l.code]) })) },
+        ...(canSearch ? [{ key: 'search', label: 'OpenSubtitles', icon: 'web' as const, noteIcon: mine ? 'check' as const : undefined, onOpen: () => search(firstLanguage), items: [
+          ...onlineItems(firstLanguage),
+          { key: 'languages', label: 'Andere taal', icon: 'translate' as const, items: LANGUAGES.filter((l) => l.code !== firstLanguage).map((l) => ({ key: l.code, label: l.name, onOpen: () => search(l.code), items: onlineItems(l.code) })) },
         ] } satisfies MenuItem] : []),
         ...(mine ? [
           { key: 'shift', label: 'Gelijkzetten', icon: 'timer-outline' as const, note: seconds(mine.offset), items: [
@@ -1078,9 +1079,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
         )}
       </Animated.View>
 
-      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 + extra : 14)} />
+      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 142 + extra : 46)} />
 
-      <NextCard next={card} left={time.duration - time.position} total={time.duration - nextFrom} auto={choices.autoNext} right={insets.right + 24} bottom={Math.max(insets.bottom, 14) + 10} width={Math.min(356, width - insets.left - insets.right - 48)}
+      <NextCard next={card} left={time.duration - time.position} total={time.duration - nextFrom} auto={choices.autoNext} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 14) + 10} width={Math.min(356, width - insets.left - insets.right - 48)}
         onPlay={() => { if (following) pickEpisode(following).catch(() => {}); }} onDismiss={() => setNoCard(request.itemID)} />
 
       {showLoader && !live && !dark ? <View pointerEvents="none" style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><Loader size={42} /></View> : null}

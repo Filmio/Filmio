@@ -4,6 +4,7 @@ import { OMDB_KEY, TMDB_KEY } from './keys';
 import { daily } from './dayCache';
 import { getPrefs } from './prefs';
 import { withTVDB } from './tvdb';
+import { traktReviews } from './traktReviews';
 import { fetchWithTimeout, J, type Json, tmdbImage, normalize } from './utils';
 
 /** Taal van titels en beschrijvingen (Instellingen → Uiterlijk → Metadata-taal) */
@@ -361,18 +362,18 @@ export function mergeRatings(base: Ratings, extra?: Ratings): Ratings {
 // MARK: - Volledige details voor de infopagina
 
 interface CastMember { id: number; name: string; character?: string; photoURL?: string }
-interface Trailer { key: string; name: string; /** Van de maker zelf */ official: boolean; label: string; thumbnailURL: string; url: string }
+export interface Trailer { key: string; /** Taal volgens TMDB */ language?: string; name: string; /** Van de maker zelf */ official: boolean; label: string; thumbnailURL: string; url: string }
 /** Minstens dit cijfer (van de 10), en genoeg tekst om iets te vertellen */
 const GOOD = 7;
 const LONG_ENOUGH = 120;
 /**
  * Alleen goede recensies: een hoog cijfer en een echt verhaal. Reclame met links, spoilers en geschreeuw vallen af.
- * TMDB kent geen geverifieerde recensies, dus daar kunnen we niet op kiezen.
+ * unrated = ook zonder cijfer: bij Trakt geeft niet iedereen er een, maar daar staan de best gevonden recensies al voorop.
  */
-function bestReviews(list: ReviewItem[]): ReviewItem[] {
+function bestReviews(list: ReviewItem[], unrated = false): ReviewItem[] {
   const authors = new Set<string>();
   return list.filter((r) => {
-    if ((r.rating ?? 0) < GOOD || r.content.length < LONG_ENOUGH || authors.has(r.author)) return false;
+    if ((r.rating || (unrated ? GOOD : 0)) < GOOD || r.content.length < LONG_ENOUGH || authors.has(r.author)) return false;
     if (/https?:|www\.|\.com\b/i.test(r.content) || /(?<!no |non-?|without )spoilers?(?![- ]free)/i.test(r.content)) return false;
     const letters = r.content.replace(/[^a-z]/gi, '');
     if (letters.replace(/[^A-Z]/g, '').length > letters.length * 0.4) return false;
@@ -381,12 +382,25 @@ function bestReviews(list: ReviewItem[]): ReviewItem[] {
   }).slice(0, 10);
 }
 
-/** Hooguit twee trailers, officiële eerst. Is er geen enkele trailer, dan een teaser. */
-function bestTrailers(list: (Trailer & { type: string })[]): Trailer[] {
-  const rank = (t: Trailer) => (t.official ? 0 : 2) + (/offici[ae]l|offici[eë]le/i.test(t.name) ? 0 : 1);
-  const of = (type: string) => list.filter((v) => v.type === type).sort((a, b) => rank(a) - rank(b)).slice(0, 2);
+/** Talen voor trailers: eerst die van het geluid, dan die van de ondertiteling (Instellingen → Speler), en anders Engels */
+function trailerLanguages(): string[] {
+  const { audioLang, subtitleLang, subtitles, metaLang } = getPrefs();
+  const text = subtitles === 'off' ? '' : subtitleLang;
+  return [...new Set([audioLang || text || metaLang.slice(0, 2), text, 'en'].filter(Boolean))];
+}
+/** De drie beste trailers: eerst je eigen taal, dan officiële. Is er geen enkele trailer, dan een teaser. */
+function bestTrailers(list: (Trailer & { type: string })[], languages: string[]): Trailer[] {
+  const spoken = getPrefs().audioLang;
+  const rank = (t: Trailer) => {
+    const at = languages.indexOf(t.language ?? '');
+    // Van dezelfde trailer is er vaak een ingesproken en een ondertitelde versie
+    const dubbed = /gesproken|nasynchroni|dubbed|synchro|doblad|\bvf\b/i.test(t.name), subbed = /ondertitel|subtit|untertitel|\bvost/i.test(t.name);
+    const version = t.language === spoken ? (dubbed ? 0 : subbed ? 2 : 1) : dubbed ? 2 : subbed ? 0 : 1;
+    return (at < 0 ? languages.length : at) * 100 + version * 10 + (t.official ? 0 : 2) + (/offici[ae]l|offici[eë]le/i.test(t.name) ? 0 : 1);
+  };
+  const of = (type: string) => list.filter((v) => v.type === type).sort((a, b) => rank(a) - rank(b));
   const trailers = of('Trailer');
-  return trailers.length ? trailers : of('Teaser').slice(0, 1);
+  return trailers.length ? trailers.slice(0, 3) : of('Teaser').slice(0, 1);
 }
 
 interface ReviewItem { id: string; author: string; date?: string; rating?: number; content: string }
@@ -427,20 +441,22 @@ export function formatDate(iso?: string): string | undefined {
 const formatMoney = (n: number) => `US$ ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
 
 export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefined> {
-  const key = `${item.mediaType}-${item.id}`;
+  const spoken = trailerLanguages();
+  const key = `${item.mediaType}-${item.id}-${spoken}`;
   const cached = fullCache.get(key);
   if (cached) return cached;
   const isMovie = item.mediaType === 'movie';
   const type = isMovie ? 'movie' : 'tv';
   try {
-    const [json, reviewsJson, videosEn] = await Promise.all([
+    const [json, reviewsJson, videosEn, fromTrakt] = await Promise.all([
       get(`/${type}/${item.id}`, {
         language: language(),
         append_to_response: isMovie ? 'videos,credits,recommendations,similar' : 'videos,aggregate_credits,credits,recommendations,similar',
-        include_video_language: `${language().slice(0, 2)},en,null`,
+        include_video_language: `${spoken.join()},null`,
       }),
       get(`/${type}/${item.id}/reviews`).catch(() => ({} as Json)),
       get(`/${type}/${item.id}/videos`).catch(() => ({} as Json)),
+      traktReviews(item.mediaType, item.id),
     ]);
 
     const videoList = [...J.arr(J.obj(json.videos)?.results), ...J.arr(videosEn.results)];
@@ -453,7 +469,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
       seenVideo.add(vkey);
       found.push({
         official: o.official === true, label: o.type === 'Teaser' ? 'Teaser' : o.official === true ? 'Officiële trailer' : 'Trailer',
-        key: vkey, name: J.str(o.name) ?? 'Trailer', type: J.str(o.type) ?? '',
+        language: J.str(o.iso_639_1), key: vkey, name: J.str(o.name) ?? 'Trailer', type: J.str(o.type) ?? '',
         thumbnailURL: `https://i.ytimg.com/vi/${vkey}/hqdefault.jpg`, url: `https://www.youtube.com/watch?v=${vkey}`,
       });
     }
@@ -486,7 +502,10 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
       }
     }
 
-    const reviews: ReviewItem[] = bestReviews(J.arr(reviewsJson.results).map((r) => {
+    const plain = (text: string) => text.replace(/\*\*|__|<[^>]+>|:[a-z_]+:/g, '').replace(/\s+/g, ' ').trim();
+    // De recensies van Trakt; heeft Trakt er geen, dan die van TMDB
+    const trakt = bestReviews(fromTrakt.map(({ created, ...r }) => ({ ...r, rating: r.rating || undefined, date: formatDate(created), content: plain(r.content) })), true);
+    const reviews: ReviewItem[] = trakt.length ? trakt : bestReviews(J.arr(reviewsJson.results).map((r) => {
       const o = J.obj(r) ?? {};
       const details = J.obj(o.author_details);
       return {
@@ -494,7 +513,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
         author: J.str(details?.username) ?? J.str(o.author) ?? 'Anoniem',
         date: formatDate(J.str(o.created_at)),
         rating: J.num(details?.rating),
-        content: (J.str(o.content) ?? '').replace(/\*\*|__|<[^>]+>/g, '').replace(/\s+/g, ' ').trim(),
+        content: plain(J.str(o.content) ?? ''),
       };
     }));
 
@@ -532,7 +551,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
     }
 
     const full: FullDetails = {
-      trailers: bestTrailers(found), cast, collection, related, reviews, info,
+      trailers: bestTrailers(found, spoken), cast, collection, related, reviews, info,
       tmdbURL: `https://www.themoviedb.org/${type}/${item.id}`,
     };
     fullCache.set(key, full);
