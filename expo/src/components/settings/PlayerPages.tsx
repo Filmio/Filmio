@@ -20,7 +20,7 @@ const NEXT = [0, 10, 15, 20, 30, 45, 60, 90, 120, 180];
 /** Vorige of volgende waarde uit een lijst; ontbreekt aan het begin en einde. */
 const step = (list: number[], value: number, by: 1 | -1, apply: (v: number) => void) => { const v = list[list.indexOf(value) + by]; return v === undefined ? undefined : () => apply(v); };
 
-export const engines = (): { value: EngineChoice; label: string; disabled?: boolean }[] => [
+const engines = (): { value: EngineChoice; label: string; disabled?: boolean }[] => [
   { value: 'auto', label: 'Automatisch' },
   { value: 'aether', label: 'AetherEngine', disabled: !engineAvailable('aether') },
   { value: 'ksplayer', label: 'KSPlayer', disabled: !engineAvailable('ksplayer') },
@@ -32,28 +32,31 @@ export function PlayerPage() {
   const sources = useSourcePrefs();
   return (
     <>
-      <SettingsCard title="Afspelen">
-        <PickerRow icon={{ ion: 'film-outline' }} label="Speler" value={prefs.engineVOD} options={engines()} onChange={set('engineVOD')} />
-        <SettingsRow icon={{ ion: 'volume-high-outline' }} label="Audiotaal" value={languageName(prefs.audioLang) ?? 'Standaard'} onPress={() => openLanguage('audioLang')} last />
+      <SettingsCard title="Player">
+        <PickerRow icon={{ ion: 'play-circle-outline' }} label="Player films en series" value={prefs.engineVOD} options={engines()} onChange={set('engineVOD')} />
+        <PickerRow icon={{ ion: 'radio-outline' }} label="Player live-tv" value={prefs.engineLive} options={engines()} onChange={set('engineLive')} />
+        <SettingsRow icon={{ ion: 'volume-high-outline' }} label="Preferred audio" value={languageName(prefs.audioLang) ?? 'Standaard'} onPress={() => openLanguage('audioLang')} />
+        <SettingsRow icon={{ ion: 'hardware-chip-outline' }} label="Video decoding" onPress={() => openSettingsPage('beeld')} last />
       </SettingsCard>
-      <SettingsCard title="Versies">
-        <PickerRow icon={{ ion: 'git-branch-outline' }} label="Bronkeuze" value={sources.mode} options={SOURCE_MODES} onChange={(mode) => setSourcePrefs({ mode })} />
-        <SettingsRow icon={{ ion: 'swap-vertical-outline' }} label="Sorteren" value={SOURCE_SORTS.find((x) => x.value === sources.sort)?.label} onPress={() => openSettingsPage('sorteren')} />
-        <SwitchRow icon={{ ion: 'refresh-outline' }} label="Laatste bron hervatten" value={sources.resumeLast} onChange={(resumeLast) => setSourcePrefs({ resumeLast })} last />
+      <SettingsCard title="Stream">
+        <PickerRow icon={{ ion: 'git-branch-outline' }} label="Source selection" value={sources.mode} options={SOURCE_MODES} onChange={(mode) => setSourcePrefs({ mode })} />
+        <SettingsRow icon={{ ion: 'swap-vertical-outline' }} label="Prioriteit" value={SOURCE_SORTS.find((x) => x.value === sources.sort)?.label} onPress={() => openSettingsPage('sorteren')} />
+        <SwitchRow icon={{ ion: 'refresh-outline' }} label="Reuse last source" value={sources.resumeLast} onChange={(resumeLast) => setSourcePrefs({ resumeLast })} last />
       </SettingsCard>
-      <SettingsCard title="Besturing">
+      <SettingsCard title="Controls">
         <StepperRow icon={{ ion: 'play-back-outline' }} label="Terugspoelen" text={`${prefs.back} s`} onMinus={step(STEPS, prefs.back, -1, set('back'))} onPlus={step(STEPS, prefs.back, 1, set('back'))} />
         <StepperRow icon={{ ion: 'play-forward-outline' }} label="Vooruitspoelen" text={`${prefs.forward} s`} onMinus={step(STEPS, prefs.forward, -1, set('forward'))} onPlus={step(STEPS, prefs.forward, 1, set('forward'))} />
-        <SettingsRow icon={{ ion: 'apps-outline' }} label="Knoppenvolgorde" onPress={() => openSettingsPage('knoppen')} />
-        <SettingsRow icon={{ ion: 'options-outline' }} label="Beeld geavanceerd" onPress={() => openSettingsPage('beeld')} last />
+        <SettingsRow icon={{ ion: 'apps-outline' }} label="Player-knoppen" onPress={() => openSettingsPage('knoppen')} last />
       </SettingsCard>
-      <SettingsCard title="Afleveringen">
-        <SwitchRow icon={{ ion: 'play-skip-forward-outline' }} label="Volgende automatisch" value={prefs.autoNext} onChange={set('autoNext')} />
-        <SwitchRow icon={{ ion: 'eye-outline' }} label="Knop Volgende tonen" value={prefs.nextButton} onChange={set('nextButton')} />
-        <StepperRow icon={{ ion: 'timer-outline' }} label="Voor het einde" text={prefs.nextBefore ? `${prefs.nextBefore} s` : 'Auto'} disabled={!prefs.nextButton} onMinus={step(NEXT, prefs.nextBefore, -1, set('nextBefore'))} onPlus={step(NEXT, prefs.nextBefore, 1, set('nextBefore'))} />
-        <SwitchRow icon={{ ion: 'musical-notes-outline' }} label="Intro overslaan" value={prefs.skipIntro} onChange={set('skipIntro')} />
+      <SettingsCard title="Next episode">
+        <SwitchRow icon={{ ion: 'play-skip-forward-outline' }} label="Autoplay" value={prefs.autoNext} onChange={set('autoNext')} />
+        <SwitchRow icon={{ ion: 'eye-outline' }} label="Up next-kaart" value={prefs.nextButton} onChange={set('nextButton')} />
+        <StepperRow icon={{ ion: 'timer-outline' }} label="Tonen voor het einde" text={prefs.nextBefore ? `${prefs.nextBefore} s` : 'Auto'} disabled={!prefs.nextButton} onMinus={step(NEXT, prefs.nextBefore, -1, set('nextBefore'))} onPlus={step(NEXT, prefs.nextBefore, 1, set('nextBefore'))} last />
+      </SettingsCard>
+      <SettingsCard title="Skip">
+        <SwitchRow icon={{ ion: 'musical-notes-outline' }} label="Skip intro-knop" value={prefs.skipIntro} onChange={set('skipIntro')} />
         <SwitchRow icon={{ ion: 'flash-outline' }} label="Intro automatisch overslaan" value={prefs.autoSkipIntro} onChange={set('autoSkipIntro')} disabled={!prefs.skipIntro} />
-        <SwitchRow icon={{ ion: 'reader-outline' }} label="Samenvatting automatisch overslaan" value={prefs.autoSkipRecap} onChange={set('autoSkipRecap')} disabled={!prefs.skipIntro} last />
+        <SwitchRow icon={{ ion: 'reader-outline' }} label="Recap automatisch overslaan" value={prefs.autoSkipRecap} onChange={set('autoSkipRecap')} disabled={!prefs.skipIntro} last />
       </SettingsCard>
     </>
   );
@@ -63,10 +66,10 @@ export function PicturePage() {
   const player = usePlayerPrefs();
   const { asyncDecode } = usePrefs();
   return (
-    <SettingsCard title="Geavanceerd" footer="Deze keuzes gelden voor KSPlayer. AetherEngine regelt dit zelf.">
+    <SettingsCard footer="Deze keuzes gelden voor KSPlayer. AetherEngine regelt dit zelf.">
       <SwitchRow icon={{ ion: 'hardware-chip-outline' }} label="Hardware decoding" value={player.hardware} onChange={(hardware) => setPlayerPrefs({ hardware })} />
-      <SwitchRow icon={{ ion: 'reorder-four-outline' }} label="Automatische deinterlacing" value={player.deinterlace} onChange={(deinterlace) => setPlayerPrefs({ deinterlace })} />
-      <SwitchRow icon={{ ion: 'git-compare-outline' }} label="Asynchrone decompressie" value={asyncDecode} onChange={set('asyncDecode')} last />
+      <SwitchRow icon={{ ion: 'reorder-four-outline' }} label="Auto-deinterlacing" value={player.deinterlace} onChange={(deinterlace) => setPlayerPrefs({ deinterlace })} />
+      <SwitchRow icon={{ ion: 'git-compare-outline' }} label="Async decoding" value={asyncDecode} onChange={set('asyncDecode')} last />
     </SettingsCard>
   );
 }
@@ -130,19 +133,19 @@ export function SubtitlesPage() {
       <SubtitleStage>
         <View style={{ transform: [{ translateY: off ? 0 : -Math.max(-12, s.margin * 0.6) }] }}><SubtitleText text={'Voorbeeld van de\nondertiteling'} style={s} /></View>
       </SubtitleStage>
-      <SettingsCard title="Taal">
-        <PickerRow icon={{ ion: 'chatbox-ellipses-outline' }} label="Ondertitels" value={prefs.subtitles} onChange={set('subtitles')} options={[{ value: 'vod', label: 'Automatisch' }, { value: 'off', label: 'Uit' }]} />
-        <SettingsRow icon={{ ion: 'language-outline' }} label="Ondertiteltaal" value={languageName(prefs.subtitleLang) ?? 'Geen'} onPress={() => openLanguage('subtitleLang')} />
-        <SwitchRow icon={{ ion: 'chatbox-outline' }} label="Geforceerde ondertiteling" subtitle="Alleen vertaling bij stukjes in een andere taal." value={prefs.forced} onChange={set('forced')} last />
+      <SettingsCard title="Track">
+        <PickerRow icon={{ ion: 'chatbox-ellipses-outline' }} label="Subtitles" value={prefs.subtitles} onChange={set('subtitles')} options={[{ value: 'vod', label: 'Automatisch' }, { value: 'off', label: 'Uit' }]} />
+        <SettingsRow icon={{ ion: 'language-outline' }} label="Preferred language" value={languageName(prefs.subtitleLang) ?? 'Geen'} onPress={() => openLanguage('subtitleLang')} />
+        <SwitchRow icon={{ ion: 'chatbox-outline' }} label="Forced subtitles" value={prefs.forced} onChange={set('forced')} last />
       </SettingsCard>
-      <SettingsCard title="Weergave">
-        <SwitchRow icon={{ ion: 'sparkles-outline' }} label="Standaardstijl gebruiken" subtitle="Eenvoudige witte letters met een schaduw." value={s.system} onChange={(system) => setSubtitleStyle({ system })} />
-        <PickerRow icon={{ ion: 'text-outline' }} label="Lettertype" value={s.font} options={FONTS} disabled={off} onChange={(font) => setSubtitleStyle({ font })} />
-        <StepperRow icon={{ ion: 'resize-outline' }} label="Lettergrootte" text={`${s.size} px`} disabled={off} onMinus={s.size > 12 ? () => setSubtitleStyle({ size: s.size - 2 }) : undefined} onPlus={s.size < 48 ? () => setSubtitleStyle({ size: s.size + 2 }) : undefined} />
-        <PickerRow icon={{ ion: 'color-palette-outline' }} label="Tekstkleur" value={s.color} options={COLORS} disabled={off} onChange={(color) => setSubtitleStyle({ color })} />
+      <SettingsCard title="Style">
+        <SwitchRow icon={{ ion: 'sparkles-outline' }} label="Systeemstijl" value={s.system} onChange={(system) => setSubtitleStyle({ system })} />
+        <PickerRow icon={{ ion: 'text-outline' }} label="Font" value={s.font} options={FONTS} disabled={off} onChange={(font) => setSubtitleStyle({ font })} />
+        <StepperRow icon={{ ion: 'resize-outline' }} label="Grootte" text={String(s.size)} disabled={off} onMinus={s.size > 12 ? () => setSubtitleStyle({ size: s.size - 2 }) : undefined} onPlus={s.size < 48 ? () => setSubtitleStyle({ size: s.size + 2 }) : undefined} />
+        <PickerRow icon={{ ion: 'color-palette-outline' }} label="Kleur" value={s.color} options={COLORS} disabled={off} onChange={(color) => setSubtitleStyle({ color })} />
         <PickerRow icon={{ ion: 'square-outline' }} label="Achtergrond" value={s.background} disabled={off} onChange={(background) => setSubtitleStyle({ background })} options={[{ value: 'none', label: 'Geen' }, { value: 'half', label: 'Doorzichtig zwart' }, { value: 'full', label: 'Zwart' }]} />
-        <PickerRow icon={{ ion: 'scan-outline' }} label="Rand" value={s.edge} disabled={off} onChange={(edge) => setSubtitleStyle({ edge })} options={[{ value: 'off', label: 'Uit' }, { value: 'shadow', label: 'Schaduw' }, { value: 'thin', label: 'Dun' }, { value: 'thick', label: 'Dik' }]} />
-        <StepperRow icon={{ ion: 'swap-vertical-outline' }} label="Marge tot rand" text={`${s.margin} px`} disabled={off} onMinus={s.margin > -20 ? () => setSubtitleStyle({ margin: s.margin - 5 }) : undefined} onPlus={s.margin < 120 ? () => setSubtitleStyle({ margin: s.margin + 5 }) : undefined} last />
+        <PickerRow icon={{ ion: 'scan-outline' }} label="Outline" value={s.edge} disabled={off} onChange={(edge) => setSubtitleStyle({ edge })} options={[{ value: 'off', label: 'Uit' }, { value: 'shadow', label: 'Schaduw' }, { value: 'thin', label: 'Dun' }, { value: 'thick', label: 'Dik' }]} />
+        <StepperRow icon={{ ion: 'swap-vertical-outline' }} label="Positie" text={String(s.margin)} disabled={off} onMinus={s.margin > -20 ? () => setSubtitleStyle({ margin: s.margin - 5 }) : undefined} onPlus={s.margin < 120 ? () => setSubtitleStyle({ margin: s.margin + 5 }) : undefined} last />
       </SettingsCard>
       <SettingsCard>
         <SettingsRow icon={{ ion: 'refresh-outline' }} label="Standaard herstellen" chevron={false} last onPress={() => Alert.alert('Standaard herstellen?', 'De ondertitels krijgen weer hun oorspronkelijke uiterlijk.', [{ text: 'Annuleren', style: 'cancel' }, { text: 'Herstellen', onPress: () => setPrefs({ subtitleStyle: SUBTITLE_DEFAULT }) }])} />

@@ -26,6 +26,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.118.0',
+    date: '2026-12-26',
+    title: 'New settings with previews and search',
+    intro: 'Instellingen has a new design with the words you know from other IPTV apps. Everything you had chosen stays the same.',
+    added: [
+      { title: 'Search in settings', text: 'Type what you are looking for at the top of Instellingen and tap it to go straight there. The old names work too: search for tabbalk and you find Tabs en volgorde.' },
+      { title: 'See what you choose', text: 'Under Layout you see posters from your own library and your own tab bar, and they change as you choose. Under Live-tv & EPG you pick the list, the grid or the TV guide from small pictures.' },
+      { title: 'What is on now', text: 'The first page now shows the number of playlists, the service you linked, whether subtitles are on and how much space your downloads take.' },
+    ],
+    improved: [
+      { title: 'New names', text: 'Bronnen is now Playlists, Tracking is Integrations, Weergave is Layout, Inhoud is Content & Discovery, Videospeler is Playback, Ondertiteling is Subtitles and Meldingen is Notifications.' },
+      { title: 'Updating in one place', text: 'Updating your playlists and the TV guide is now under Playlists, below the playlists themselves.' },
+      { title: 'Calmer look', text: 'Small headings, smaller groups and white switches, on the iPhone and on the iPad.' },
+    ],
+  },
+  {
     version: '1.117.0',
     date: '2026-12-26',
     title: 'Subtitles that listen to the sound',

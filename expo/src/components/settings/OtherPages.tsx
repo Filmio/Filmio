@@ -24,7 +24,7 @@ export function WatchStatePage() {
         </SettingsCard>
       ) : null}
       {others.length ? (
-        <SettingsCard title={linked.length ? 'Meer diensten' : 'Diensten'}>
+        <SettingsCard title={linked.length ? 'Meer diensten' : undefined}>
           {others.map(({ id, ready }, i) => (ready ? <ServiceRow key={id} service={id} status="Niet gekoppeld" onPress={() => openSettingsPage(id)} last={i === others.length - 1} /> : <ServiceRow key={id} service={id} soon last={i === others.length - 1} />))}
         </SettingsCard>
       ) : null}

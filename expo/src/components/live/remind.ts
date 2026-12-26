@@ -9,7 +9,7 @@ export async function remind(...args: Parameters<typeof toggleReminder>) {
     Alert.alert('Meldingen staan uit', `Sta meldingen toe in de instellingen van je ${DEVICE} om een herinnering te krijgen.`, [
       { text: 'Annuleren', style: 'cancel' }, { text: 'Instellingen', onPress: () => { Linking.openSettings().catch(() => {}); } },
     ]);
-  } else if (result === 'disabled') Alert.alert('Herinneringen staan uit', 'Zet ze aan bij Instellingen → Meldingen.');
+  } else if (result === 'disabled') Alert.alert('Herinneringen staan uit', 'Zet ze aan bij Instellingen → Notifications.');
   else if (result === 'failed') Alert.alert('Herinnering niet gelukt', 'Probeer het nog een keer.');
   return result;
 }

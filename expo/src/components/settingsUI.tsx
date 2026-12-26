@@ -2,13 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getAmbientURL, subscribeAmbient } from '@/lib/utils';
 import { BlurredBackdrop } from './MediaHome';
-import { FadeIn } from './motion';
+import { FadeIn, reduceMotion } from './motion';
 import { Rise } from './TabEnter';
 import { isPad } from '@/lib/pad';
 import { useTabAgain } from '@/lib/activeTab';
@@ -44,8 +44,9 @@ export function SettingsScreen({ title, children, showBack, ownKeyboard, backdro
         contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: fit ? Math.max(insets.bottom, 12) + 4 : Theme.tabBarSpace, paddingHorizontal: 16, gap: 28, maxWidth: 720, width: '100%', alignSelf: 'center' }}
       >
         {/* Titel zonder balk, gewoon bovenaan de pagina */}
+        {enter ? <BigTitle title={title} style={{ marginTop: isPad ? 58 : 14, marginBottom: -12 }} /> : (
         <View style={{ height: 52, alignItems: 'center', justifyContent: 'center' }}>
-          <Text numberOfLines={title.length > 26 ? 2 : 1} style={{ color: '#fff', fontSize: title.length > 26 ? 18 : 20, fontWeight: '700', textAlign: 'center', maxWidth: '68%' }}>{enter && isPad ? '' : title}</Text>
+          <Text numberOfLines={title.length > 26 ? 2 : 1} style={{ color: '#fff', fontSize: title.length > 26 ? 18 : 20, fontWeight: '700', textAlign: 'center', maxWidth: '68%' }}>{title}</Text>
           {showBack ? (
             <Pressable onPress={() => router.back()} style={{ position: 'absolute', left: 0 }} accessibilityLabel="Terug">
               <Glass style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -54,23 +55,27 @@ export function SettingsScreen({ title, children, showBack, ownKeyboard, backdro
             </Pressable>
           ) : null}
         </View>
-        {enter ? <Rise style={{ gap: 28 }}>{children}</Rise> : children}
+        )}
+        {enter ? <Rise style={{ gap: 14 }}>{children}</Rise> : children}
       </ScrollView>
     </View>
   );
 }
 
+/** Grote titel links bovenaan de hoofdpagina */
+export const BigTitle = ({ title, style }: { title: string; style?: ViewStyle }) => <Text accessibilityRole="header" style={[{ color: '#fff', fontSize: 34, lineHeight: 41, fontWeight: '800', paddingHorizontal: 6 }, style]}>{title}</Text>;
+
 /** Kop boven een kaart, met eventueel een knop aan de rechterkant. */
 export function SettingsHeading({ title, action }: { title: string; action?: { label: string; onPress(): void } }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingHorizontal: 6, paddingBottom: 11 }}>
-      <Text numberOfLines={1} accessibilityRole="header" style={{ flex: 1, color: '#fff', fontSize: 21, fontWeight: '700' }}>{title}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingHorizontal: 14, paddingBottom: 9 }}>
+      <Text numberOfLines={1} accessibilityRole="header" style={{ flex: 1, color: Theme.secondaryText, fontSize: 14, fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{title}</Text>
       {action ? <Pressable onPress={action.onPress} hitSlop={12} accessibilityRole="button"><Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{action.label}</Text></Pressable> : null}
     </View>
   );
 }
 
-/** Glazen kaart met een grote kop erboven. */
+/** Glazen kaart met een kop erboven. */
 export function SettingsCard({ title, action, footer, children }: { title?: string; action?: { label: string; onPress(): void }; footer?: string; children: ReactNode }) {
   return (
     <FadeIn>
@@ -139,12 +144,20 @@ export function SettingsField({ last, ...props }: React.ComponentProps<typeof Te
   );
 }
 
-/** Schakelaar voor in een rij: vaste maat zodat hij netjes verticaal gecentreerd staat. */
-export function SettingsSwitch(props: React.ComponentProps<typeof Switch>) {
+/** Schakelaar voor in een rij: wit als hij aan staat, met een donkere knop. */
+export function SettingsSwitch({ value, onValueChange, disabled, accessibilityLabel }: { value: boolean; onValueChange(v: boolean): void; disabled?: boolean; accessibilityLabel?: string }) {
+  const at = useRef(new Animated.Value(value ? 1 : 0)).current;
+  useEffect(() => { Animated.timing(at, { toValue: value ? 1 : 0, duration: reduceMotion() ? 0 : 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [value, at]);
+  const thumb = { position: 'absolute', left: 3.5, top: 3.5, width: 24, height: 24, borderRadius: 12 } as const;
   return (
-    <View style={{ height: 34, minWidth: 54, alignItems: 'flex-end', justifyContent: 'center', marginLeft: 12 }}>
-      <Switch trackColor={{ true: '#65C466', false: 'rgba(255,255,255,0.2)' }} ios_backgroundColor="rgba(255,255,255,0.2)" {...props} />
-    </View>
+    <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); onValueChange(!value); }} disabled={disabled} hitSlop={10} accessibilityRole="switch" accessibilityState={{ checked: value, disabled }} accessibilityLabel={accessibilityLabel}
+      style={{ width: 52, height: 31, marginLeft: 12, borderRadius: 16, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.2)', opacity: disabled ? 0.45 : 1 }}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: at }]} />
+      <Animated.View style={[thumb, { transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, 21] }) }] }]}>
+        <View style={[StyleSheet.absoluteFill, { borderRadius: 12, backgroundColor: '#fff' }]} />
+        <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 12, backgroundColor: '#1D1F1E', opacity: at }]} />
+      </Animated.View>
+    </Pressable>
   );
 }
 

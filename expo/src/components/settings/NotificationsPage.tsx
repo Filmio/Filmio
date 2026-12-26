@@ -58,7 +58,7 @@ export function NotificationsPage() {
 
   return (
     <>
-      <SettingsCard title="Meldingen">
+      <SettingsCard>
         <SwitchRow icon={{ ion: 'notifications-outline' }} label="Herinneringen" value={prefs.notifyReminders} onChange={(on) => turn('notifyReminders', on)} />
         <SwitchRow icon={{ ion: 'tv-outline' }} label="Nieuwe afleveringen" value={prefs.notifyEpisodes} onChange={(on) => turn('notifyEpisodes', on)} last />
       </SettingsCard>

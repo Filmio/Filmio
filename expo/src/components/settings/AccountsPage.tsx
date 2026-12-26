@@ -1,11 +1,22 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { Loader } from '@/components/Loader';
 import { KIND_ICONS, KIND_NAMES } from '@/components/PlaylistForm';
 import { BigButton } from '@/components/settings/LinkedService';
 import { SettingsCard, SettingsRow } from '@/components/settingsUI';
 import type { AccountInfo, Playlist } from '@/lib/types';
 import { useLibrary } from '@/state/AppState';
+
+/** "vandaag, 09:36", "gisteren, 21:05" of "12 december, 08:00". */
+function when(ms: number): string {
+  if (!ms) return 'nog niet';
+  const d = new Date(ms);
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ago = Math.round((day(new Date()) - day(d)) / 864e5);
+  const time = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  return `${ago === 0 ? 'vandaag' : ago === 1 ? 'gisteren' : d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}, ${time}`;
+}
 
 export const statusNL = (s?: string) => (!s ? '—' : /active/i.test(s) ? 'Actief' : /expired/i.test(s) ? 'Verlopen' : /banned/i.test(s) ? 'Geblokkeerd' : /disabled/i.test(s) ? 'Uitgeschakeld' : s);
 
@@ -55,6 +66,12 @@ export function AccountsPage() {
           })}
         </SettingsCard>
       ))}
+      {library.playlists.length ? (
+        <SettingsCard title="Update" footer={library.error}>
+          <SettingsRow icon={{ ion: 'sync-outline' }} label="Playlists updaten" subtitle={`Laatste update: ${when(library.checkedAt)}`} chevron={false} right={library.isLoading && !library.epgLoading ? <Loader /> : null} onPress={library.isLoading ? undefined : () => library.refresh()} />
+          <SettingsRow icon={{ ion: 'calendar-outline' }} label="EPG updaten" subtitle={`Laatste update: ${when(library.epgAt)}`} chevron={false} right={library.epgLoading ? <Loader /> : null} onPress={library.isLoading ? undefined : () => library.refreshEPG()} last />
+        </SettingsCard>
+      ) : null}
       <BigButton icon="add" light label="Account toevoegen" onPress={() => router.push('/add-account')} />
     </>
   );

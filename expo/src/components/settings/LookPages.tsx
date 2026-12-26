@@ -10,28 +10,83 @@ import { channelCleaner, cleanCategories, loadHints, readyHints } from '@/lib/cl
 import type { LibrarySnapshot, MediaCategory } from '@/lib/types';
 import { getPrefs, type Prefs, setPrefs, type TabID, TABS_DEFAULT, usePrefs } from '@/lib/prefs';
 import { ALL_TABS, TAB_ITEMS } from '@/lib/tabs';
+import { resolve } from '@/lib/tmdb';
+import type { PosterItem } from '@/lib/types';
+import { PosterCard } from '@/components/ui';
+import { posterFromMovie, posterFromSeries } from '@/lib/utils';
 import { useLibrary, useSettings } from '@/state/AppState';
 import { Segments } from '@/components/SetupStep';
 import { BigButton } from './LinkedService';
 
 const set = <K extends keyof Prefs>(key: K) => (value: Prefs[K]) => setPrefs({ [key]: value });
+const PREVIEW_GAP = 10;
+/** Een paar posters uit je eigen bibliotheek, precies zoals ze op Films staan: ze veranderen mee met de keuzes eronder. */
+function PosterPreview() {
+  const { movies, series } = useLibrary();
+  const [width, setWidth] = useState(0);
+  const count = width > 520 ? 6 : 4;
+  const own = useMemo(() => {
+    const found: PosterItem[] = [];
+    for (const m of movies) { if (found.length >= 6) break; if (m.posterURL || m.tmdbID) found.push(posterFromMovie(m)); }
+    for (const x of series) { if (found.length >= 6) break; if (x.posterURL || x.tmdbID) found.push(posterFromSeries(x)); }
+    return found;
+  }, [movies, series]);
+  // Voor het cijfer van TMDB zijn de gegevens van de titel nodig; tot die er zijn staan de posters er al
+  const [full, setFull] = useState<PosterItem[]>();
+  useEffect(() => {
+    let alive = true;
+    Promise.all(own.map(async (p) => {
+      const { movie, series: show } = p.subject;
+      const x = movie ?? show;
+      const tmdb = x && await resolve(x.tmdbID, x.title, x.year, movie ? 'movie' : 'series');
+      return !tmdb ? p : movie ? posterFromMovie(movie, tmdb) : show ? posterFromSeries(show, tmdb) : p;
+    })).then((list) => { if (alive) setFull(list); }).catch(() => {});
+    return () => { alive = false; };
+  }, [own]);
+  const items = full?.length === own.length ? full : own;
+  if (items.length < 4) return null;
+  return (
+    <SettingsCard title="Live preview">
+      <View pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', gap: PREVIEW_GAP, padding: 14, minHeight: 130 }}>
+        {width ? items.slice(0, count).map((x) => <PosterCard key={x.id} item={x} width={(width - 28 - PREVIEW_GAP * (count - 1)) / count} />) : null}
+      </View>
+    </SettingsCard>
+  );
+}
+
+/** De balk zoals hij nu is ingedeeld, met de pagina waarmee de app opent opgelicht. */
+function TabPreview({ tabs, start }: { tabs: TabID[]; start: TabID }) {
+  return (
+    <View accessible accessibilityLabel={`Tab bar: ${tabs.map((t) => TAB_ITEMS[t].label).join(', ')}, Instellingen`} style={{ flexDirection: 'row', margin: 14, padding: 4, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.1)' }}>
+      {[...tabs.map((t) => ({ key: t as string, label: TAB_ITEMS[t].label })), { key: 'settings', label: 'Instellingen' }].map((t) => (
+        <View key={t.key} style={{ flexGrow: 1, height: 38, borderRadius: 19, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: t.key === start ? 'rgba(0,0,0,0.42)' : 'transparent' }}>
+          <Text numberOfLines={1} style={{ color: '#fff', fontSize: tabs.length > 3 ? 11.5 : 13.5, fontWeight: '600' }}>{t.label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function LookPage() {
   const prefs = usePrefs();
   const settings = useSettings();
+  const start = prefs.tabs.includes(prefs.startPage) ? prefs.startPage : prefs.tabs[0];
   return (
     <>
-      <SettingsCard title="Algemeen">
-        <PickerRow icon={{ ion: 'language-outline' }} label="App-taal" value="nl" options={[{ value: 'nl', label: 'Nederlands' }]} onChange={() => {}} />
-        <PickerRow icon={{ ion: 'home-outline' }} label="Opstartpagina" value={prefs.tabs.includes(prefs.startPage) ? prefs.startPage : prefs.tabs[0]} onChange={set('startPage')} options={prefs.tabs.map((t) => ({ value: t, label: TAB_ITEMS[t].label }))} />
-        <PickerRow icon={{ ion: 'time-outline' }} label="Tijdnotatie" value={prefs.clock} onChange={set('clock')} last options={[{ value: '24', label: '24-uurs (13:00)' }, { value: '12', label: '12-uurs (1:00 pm)' }]} />
-      </SettingsCard>
-      <SettingsCard title="Uiterlijk">
-        <SettingsRow icon={{ mci: 'layers-outline' }} label="Kleurthema" value="Frosted glass" onPress={() => openSettingsPage('thema')} />
-        <SettingsRow icon={{ mci: 'dock-bottom' }} label="Tabbalk" value={prefs.tabs.map((t) => TAB_ITEMS[t].label).join(', ')} onPress={() => openSettingsPage('tabbalk')} last />
-      </SettingsCard>
+      <PosterPreview />
       <SettingsCard title="Posters">
-        <SwitchRow icon={{ ion: 'text-outline' }} label="Titel tonen" value={settings.showPosterTitles} onChange={settings.setShowPosterTitles} />
-        <PickerRow icon={{ ion: 'star-outline' }} label="Score" value={prefs.posterScore} onChange={set('posterScore')} last options={[{ value: 'none', label: 'Geen' }, { value: 'imdb', label: 'IMDb' }, { value: 'tmdb', label: 'TMDB' }, { value: 'rt', label: 'Rotten Tomatoes' }]} />
+        <SwitchRow icon={{ ion: 'text-outline' }} label="Titel onder poster" value={settings.showPosterTitles} onChange={settings.setShowPosterTitles} />
+        <PickerRow icon={{ ion: 'star-outline' }} label="Rating" value={prefs.posterScore} onChange={set('posterScore')} last options={[{ value: 'none', label: 'Geen' }, { value: 'imdb', label: 'IMDb' }, { value: 'tmdb', label: 'TMDB' }, { value: 'rt', label: 'Rotten Tomatoes' }]} />
+      </SettingsCard>
+      <SettingsCard title="Tab bar">
+        <TabPreview tabs={prefs.tabs} start={start} />
+        <SettingsRow icon={{ ion: 'reorder-three-outline' }} label="Tabs en volgorde" onPress={() => openSettingsPage('tabbalk')} />
+        <PickerRow icon={{ ion: 'home-outline' }} label="Startscherm" value={start} onChange={set('startPage')} last options={prefs.tabs.map((t) => ({ value: t, label: TAB_ITEMS[t].label }))} />
+      </SettingsCard>
+      <SettingsCard title="Interface">
+        <SettingsRow icon={{ mci: 'layers-outline' }} label="Theme" value="Frosted glass" onPress={() => openSettingsPage('thema')} />
+        <PickerRow icon={{ ion: 'language-outline' }} label="App-taal" value="nl" options={[{ value: 'nl', label: 'Nederlands' }]} onChange={() => {}} />
+        <PickerRow icon={{ ion: 'time-outline' }} label="Time format" value={prefs.clock} onChange={set('clock')} last options={[{ value: '24', label: '24-uurs (13:00)' }, { value: '12', label: '12-uurs (1:00 pm)' }]} />
       </SettingsCard>
     </>
   );
@@ -260,7 +315,7 @@ export function TabsPage() {
   return (
     <>
       <View>
-        <SettingsHeading title="Tabbalk" />
+        <SettingsHeading title="Tab bar" />
         <View style={box}>
           <View ref={bar} collapsable={false} style={{ alignSelf: 'center', flexDirection: 'row', borderRadius: 32, paddingHorizontal: 6, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' }}>
             <DragRow key={tabs.length} ids={tabs} size={size} height={62} gap={gap} onChange={(ids) => setPrefs({ tabs: ids as TabID[] })} onRemove={remove} render={(id) => item(TAB_ITEMS[id as TabID])} />

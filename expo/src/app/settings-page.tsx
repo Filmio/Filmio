@@ -22,14 +22,14 @@ import { ProfileAvatar } from '@/components/ui';
 import { type Profile, useSettings } from '@/state/AppState';
 
 export const PAGES: Record<string, [title: string, page: ComponentType]> = {
-  verbindingen: ['Bronnen', AccountsPage], inhoud: ['Inhoud', ContentPage], livetv: ['Live tv', LivePage], overzicht: ['Overzicht bewerken', LayoutPages],
+  verbindingen: ['Playlists', AccountsPage], inhoud: ['Content & Discovery', ContentPage], livetv: ['Live-tv & EPG', LivePage], overzicht: ['Rijen en volgorde', LayoutPages],
   downloads: ['Downloads', DownloadsPage],
-  speler: ['Videospeler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], sorteren: ['Versies sorteren', SortPage], ondertitels: ['Ondertiteling', SubtitlesPage],
-  kijkstatus: ['Tracking', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', TraktPage], simkl: ['Simkl', SimklPage], profielen: ['Profielen', Profiles],
-  uiterlijk: ['Weergave', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk', TabsPage], labels: ['Labels verbergen', LabelsPage], meldingen: ['Meldingen', NotificationsPage],
+  speler: ['Playback', PlayerPage], beeld: ['Video decoding', PicturePage], knoppen: ['Player-knoppen', ButtonsPage], sorteren: ['Prioriteit', SortPage], ondertitels: ['Subtitles', SubtitlesPage],
+  kijkstatus: ['Integrations', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', TraktPage], simkl: ['Simkl', SimklPage], profielen: ['Profielen', Profiles],
+  uiterlijk: ['Layout', LookPage], thema: ['Theme', ThemePage], tabbalk: ['Tab bar', TabsPage], labels: ['Labels verwijderen', LabelsPage], meldingen: ['Notifications', NotificationsPage],
   taal: ['Taal', LanguagePage], over: ['', AboutPage], bronnen: ['Bronnen en licenties', SourcesPage],
 };
-const LANGUAGE_TITLES: Record<string, string> = { audioLang: 'Audiotaal', subtitleLang: 'Ondertiteltaal' };
+const LANGUAGE_TITLES: Record<string, string> = { audioLang: 'Preferred audio', subtitleLang: 'Preferred language' };
 
 export default function SettingsPage() {
   const { page = '', key = '' } = useLocalSearchParams<{ page: string; key?: string }>();
