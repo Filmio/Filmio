@@ -28,6 +28,7 @@ public final class AetherBridge: NSObject {
     /// Klein venster buiten de app
     private var pip: AVPictureInPictureController?
     private weak var pipLayer: AVPlayerLayer?
+    private var livePip: LivePipAnswers?
     /// Beelden voor boven de tijdbalk, via een tweede verbinding; alleen als de app dat goedvindt
     private var frames: FrameExtractor?
 
@@ -122,9 +123,11 @@ public final class AetherBridge: NSObject {
                 self.send(["type": "status", "status": "ready"])
                 self.send(["type": "playing", "playing": true])
                 self.sendTracks()
+                self.refreshLivePip()
             case .paused:
                 self.send(["type": "status", "status": "ready"])
                 self.send(["type": "playing", "playing": false])
+                self.refreshLivePip()
             case .loading, .rebuffering:
                 self.send(["type": "status", "status": "loading"])
             case .stalled:
@@ -152,6 +155,11 @@ public final class AetherBridge: NSObject {
             guard let self, Self.owner === self, let engine = self.engine else { return }
             self.send(["type": "time", "position": time, "duration": self.isLive ? 0 : engine.duration])
         }.store(in: &subscriptions)
+        // Loop je achter, dan verdwijnt het teken LIVE uit het venster van de iPhone en staat er een tijdbalk
+        engine.clock.$isAtLiveEdge.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.refreshLivePip() }.store(in: &subscriptions)
+        engine.clock.$currentTime.dropFirst().throttle(for: .seconds(3), scheduler: DispatchQueue.main, latest: true).sink { [weak self] _ in
+            if self?.engine?.isAtLiveEdge == false { self?.refreshLivePip() }
+        }.store(in: &subscriptions)
         engine.clock.$sourceTime.dropFirst().throttle(for: .milliseconds(100), scheduler: DispatchQueue.main, latest: true).sink { [weak self] time in
             self?.updateCue(at: time)
         }.store(in: &subscriptions)
@@ -165,7 +173,13 @@ public final class AetherBridge: NSObject {
         guard Self.owner === self, let engine, AVPictureInPictureController.isPictureInPictureSupported() else { return }
         if let source {
             pipLayer = nil
-            pip = source.makePictureInPictureController()
+            if isLive {
+                let answers = LivePipAnswers(source: source, engine: engine)
+                livePip = answers
+                pip = AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: source.layer, playbackDelegate: answers))
+            } else {
+                pip = source.makePictureInPictureController()
+            }
         } else if let layer = engine.nativePlayerLayer {
             guard pip == nil || pipLayer !== layer else { return }
             pipLayer = layer
@@ -176,6 +190,12 @@ public final class AetherBridge: NSObject {
         }
         pip?.delegate = self
         pip?.canStartPictureInPictureAutomaticallyFromInline = true
+    }
+
+    private func refreshLivePip() {
+        guard isLive, Self.owner === self, let livePip else { return }
+        livePip.refresh()
+        pip?.invalidatePlaybackState()
     }
 
     private var errorText: String {
@@ -300,6 +320,7 @@ public final class AetherBridge: NSObject {
             if Self.owner === self { engine?.pictureInPictureActive = false }
         }
         pip = nil
+        livePip = nil
         if let frames { Task { await frames.shutdown() } }
         frames = nil
         if let engine {
@@ -324,5 +345,57 @@ extension AetherBridge: @preconcurrency AVPictureInPictureControllerDelegate {
     public func pictureInPictureController(_: AVPictureInPictureController, failedToStartPictureInPictureWithError _: Error) { pipActive(false) }
     public func pictureInPictureController(_: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
         completionHandler(true)
+    }
+}
+
+/// Antwoorden voor het venster van de iPhone bij live tv. AetherEngine meldt altijd "live"; kijk je later dan live
+/// (na een pauze of terugspoelen), dan geven wij het stuk door dat bewaard is, en toont iOS een tijdbalk zonder LIVE.
+private final class LivePipAnswers: NSObject, AVPictureInPictureSampleBufferPlaybackDelegate, @unchecked Sendable {
+    private let base: SoftwarePiPPlaybackDelegate
+    private weak var engine: AetherEngine?
+    private let lock = NSLock()
+    /// Leeg = je kijkt live
+    private var kept: CMTimeRange?
+
+    @MainActor init(source: SoftwarePiPSource, engine: AetherEngine) {
+        base = source.playbackDelegate
+        self.engine = engine
+    }
+
+    @MainActor func refresh() {
+        var range: CMTimeRange?
+        if let engine, !engine.isAtLiveEdge, let window = engine.seekableLiveRange, window.upperBound - window.lowerBound > 1 {
+            // Het venster rekent met de tijd van de beelden zelf
+            let shift = engine.sourceTime - engine.currentTime
+            let start = min(window.lowerBound, engine.currentTime)
+            let end = max(window.upperBound, engine.currentTime + 1)
+            range = CMTimeRange(start: CMTime(seconds: start + shift, preferredTimescale: 600), end: CMTime(seconds: end + shift, preferredTimescale: 600))
+        }
+        lock.lock()
+        kept = range
+        lock.unlock()
+    }
+
+    func pictureInPictureController(_ controller: AVPictureInPictureController, setPlaying playing: Bool) {
+        base.pictureInPictureController(controller, setPlaying: playing)
+    }
+
+    func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange {
+        lock.lock()
+        let range = kept
+        lock.unlock()
+        return range ?? base.pictureInPictureControllerTimeRangeForPlayback(controller)
+    }
+
+    func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool {
+        base.pictureInPictureControllerIsPlaybackPaused(controller)
+    }
+
+    func pictureInPictureController(_ controller: AVPictureInPictureController, didTransitionToRenderSize newRenderSize: CMVideoDimensions) {
+        base.pictureInPictureController(controller, didTransitionToRenderSize: newRenderSize)
+    }
+
+    func pictureInPictureController(_ controller: AVPictureInPictureController, skipByInterval skipInterval: CMTime, completion completionHandler: @escaping @Sendable () -> Void) {
+        base.pictureInPictureController(controller, skipByInterval: skipInterval, completion: completionHandler)
     }
 }
