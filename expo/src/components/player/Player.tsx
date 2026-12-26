@@ -864,9 +864,17 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     const from = library.playlists.find((p) => p.kind === 'xtream' && host(p.server) === host(request.url));
     if (!from) return;
     let alive = true;
-    // Even wachten: dan telt de aanbieder deze film zelf ook mee
-    const t = setTimeout(() => { library.accountInfo(from).then((a) => { if (alive) setSecond((a.maxConnections ?? 1) > Math.max(1, a.activeConnections ?? 1)); }).catch(() => {}); }, 8000);
-    return () => { alive = false; clearTimeout(t); };
+    // Even wachten: dan telt de aanbieder deze film zelf ook mee. Is alles bezet, dan later nog eens kijken:
+    // een vorige film of zender telt vaak nog een tijdje mee
+    const checks: ReturnType<typeof setTimeout>[] = [];
+    const check = () => library.accountInfo(from).then((a) => {
+      const most = a.maxConnections ?? 1;
+      if (!alive || (most > 1 && most <= (a.activeConnections ?? 1))) return;
+      checks.forEach(clearTimeout);
+      setSecond(most > 1);
+    }).catch(() => {});
+    checks.push(...[8, 40, 100, 200].map((s) => setTimeout(check, s * 1000)));
+    return () => { alive = false; checks.forEach(clearTimeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vod, casting, started, file, request.url]);
   const secondNow = useRef(second);

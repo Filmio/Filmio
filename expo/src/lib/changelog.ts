@@ -26,6 +26,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.112.1',
+    date: '2026-12-26',
+    title: 'Pictures above the time bar',
+    intro: 'Dragging over the time bar of a film or series often showed only the time. The pictures are back.',
+    fixed: [
+      { title: 'No more pictures while you drag', text: 'Watchtivo only collects these pictures when your subscription has a connection to spare. It checked that once, right after the start. A film or channel you had just closed was often still being counted, so Watchtivo thought everything was in use and showed no pictures for the rest of the film. It now looks again a few times.' },
+      { title: 'A picture that came too late', text: 'If the player was busy for a moment, Watchtivo gave up and showed only the time until you moved your finger. It now keeps trying while your finger rests on the time bar.' },
+    ],
+    improved: [
+      { title: 'More pictures, also with one connection', text: 'With the player AetherEngine, Watchtivo now also uses the pictures that the player gathers from the whole film while you watch. Before, you only saw pictures of parts that were already loaded. This starts with the next version you install through FlareStore.' },
+    ],
+  },
+  {
     version: '1.112.0',
     date: '2026-12-26',
     title: 'Trailers in the app',

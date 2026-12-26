@@ -14,6 +14,9 @@ const STEP = 10;
 const KEEP = 150;
 /** Verder weg dan dit (s) klopt het vorige beeld niet meer */
 const FAR = 90;
+/** Is er nog geen beeld, dan zo vaak opnieuw vragen zolang je vinger blijft liggen, met zoveel ms ertussen */
+const TRIES = 4;
+const AGAIN = 900;
 
 /**
  * Haalt tijdens het slepen beelden op. Er loopt steeds maar één verzoek; daarna komt meteen de plek waar je vinger dán is.
@@ -35,14 +38,20 @@ export function useStill(load: LoadStill | undefined, source: string, seconds: n
       if (busy.current) return;
       busy.current = true;
       let tried: number | undefined;
+      let tries = 0;
       while (wanted.current !== undefined && wanted.current !== tried && latest.current.load) {
-        const now = wanted.current;
+        const now: number = wanted.current;
         tried = now;
         const from = latest.current.source;
         const known = cache.current.get(now);
         const still = known ?? await latest.current.load(now).catch(() => undefined);
         if (from !== latest.current.source) break;
-        if (!still) continue;
+        if (!still) {
+          // De speler had het even te druk of moet het beeld nog ophalen
+          if (wanted.current === now && ++tries < TRIES) { await new Promise((go) => setTimeout(go, AGAIN)); tried = undefined; } else tries = 0;
+          continue;
+        }
+        tries = 0;
         if (!known) {
           cache.current.set(now, still);
           if (cache.current.size > KEEP) cache.current.delete(cache.current.keys().next().value!);
