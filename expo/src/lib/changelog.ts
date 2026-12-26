@@ -26,11 +26,10 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    version: '1.106.0', date: '2026-12-26', title: "A calmer page for subtitles",
-    intro: "The page where you choose how subtitles look is now three cards instead of one long list.",
+    version: '1.106.1', date: '2026-12-26', title: "The subtitles page is back as it was",
+    intro: "The page where you choose how subtitles look has its familiar layout again.",
     improved: [
-      { title: "Subtitles in three cards", text: "Go to Settings, Ondertiteling. Below the example there are three cards: Tekst, Achtergrond en rand, and Plek. Each one shows in a single line what you chose. Tap a card to open it; the one that was open closes by itself. All choices are still there." },
-      { title: "Back to standard with one tap", text: "Changed something? Then Standaard herstellen appears below the cards, and one tap brings back the original look. The switch Standaardstijl gebruiken is no longer needed and is gone. If you had it on, your subtitles look the same as before." },
+      { title: "Familiar subtitles page", text: "In Settings, Ondertiteling, all choices are in one list again, below the example. The cards from version 1.106.0 that you had to open first are gone, and the switch Standaardstijl gebruiken is back. What you had chosen stays as it is." },
     ],
   },
   {
