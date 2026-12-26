@@ -20,7 +20,7 @@ import { Theme } from '@/components/theme';
 import { fullParam, Glass, GlassMenu, type MenuAnchor, PosterCard, RatingChips, TitleLogo } from '@/components/ui';
 import { episodeKey, toggleEpisodeReminder, useReminders } from '@/lib/reminders';
 import { artKey, useCustomBackdrop } from '@/lib/customArt';
-import { chooseAndPlay, lastSource, type SourceOption, type SourceRequest, useSourcePrefs } from '@/lib/sources';
+import { chooseAndPlay, lastSource, resumeURL, type SourceOption, type SourceRequest, useSourcePrefs } from '@/lib/sources';
 import type { ServerTitle } from '@/lib/jellyfin';
 import { play } from '@/lib/player';
 import { usePref } from '@/lib/prefs';
@@ -388,6 +388,10 @@ export default function DetailScreen() {
   const playEpisodeWithSources = async (ep: Episode) => {
     const series = subject.series;
     if (!series) return;
+    // Al eens begonnen: meteen door met de bron die je toen koos
+    const begun = userData.progress[ep.id];
+    const before = begun && !isFinished(begun) ? resumeURL(begun) : undefined;
+    if (before) { playEpisode({ ...ep, streamURL: before }); return; }
     setPreparing(true);
     const number = `S${ep.season}: E${ep.number}`;
     const same = (list: Episode[]) => list.find((x) => x.season === ep.season && x.number === ep.number);
@@ -427,7 +431,9 @@ export default function DetailScreen() {
   const playPrimary = async () => {
     if (preparing) return;
     const movie = subject.movie;
-    if (movie?.streamURL) {
+    const same = movieResumable ? resumeURL(movieProgress) : undefined;
+    if (movie && same) playMovieSource({ ...movie, streamURL: same });
+    else if (movie?.streamURL) {
       // Met een logo hoort er een beeld zonder tekst bij, anders staat de titel er dubbel
       const scene = customBackdrop ?? details?.cleanBackdrop ?? tmdbBackdrop(subject.tmdb);
       const clean = details?.logoURL ? details.cleanPoster ?? scene : undefined;

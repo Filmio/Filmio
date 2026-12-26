@@ -20,7 +20,7 @@ import { localFile, useDownloads } from '@/lib/downloads';
 import { findTrack, languageName, LANGUAGES, trackNames, usePrefs } from '@/lib/prefs';
 import { type Chapter, chapterSegments, episodeSegments, merge, type Segment, segmentAt, timelineMarks } from '@/lib/segments';
 import { type ChosenSubtitle, chosenSubtitle, type Cue, keepSubtitle, type OnlineSubtitle, onlineSubtitlesReady, openSubtitle, searchSubtitles, SubtitleError, type SubtitleTarget, useCue } from '@/lib/openSubtitles';
-import { formatSize, sortSources, techFromName } from '@/lib/sources';
+import { formatSize, sameSource, sortSources, techFromName } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
 import { episodeDisplayTitle, metaLine, stash, tmdbYear } from '@/lib/utils';
 import { SubtitleText } from '@/components/SubtitleText';
@@ -567,7 +567,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     }
     if (!chosenTracks.current.subtitles && t.subtitles.length) {
       chosenTracks.current.subtitles = true;
-      const wanted = choices.subtitles === 'always' || choices.subtitles === (live ? 'live' : 'vod');
+      const wanted = !live && choices.subtitles === 'vod';
       const pick = (wanted ? findTrack(t.subtitles, choices.subtitleLang) : undefined)
         ?? (choices.forced ? findTrack(t.subtitles, choices.subtitleLang || 'nl', true) : undefined);
       if (pick && pick.id !== t.subtitleID) { selectSubtitle(pick.id); next.subtitleID = pick.id; }
@@ -640,6 +640,34 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     return () => clearTimeout(t);
   }, [sleep]);
 
+  const current = useRef(request);
+  current.current = request;
+  const closed = useRef(false);
+  useEffect(() => { closed.current = false; return () => { closed.current = true; }; }, []);
+  /** De server kent dit nummer niet meer: zoek dezelfde bron opnieuw op, en anders neemt de server de eerste die er wel is. */
+  const findAgain = async (was: PlaybackRequest, other: string, startAt: number) => {
+    const here = serverItem(was.url);
+    const list = here ? await Promise.race([library.versions(here.playlist, here.item, true).catch(() => []), new Promise<never[]>((done) => setTimeout(() => done([]), 20_000))]) : [];
+    // Ondertussen iets anders gekozen
+    if (current.current !== was || closed.current) return;
+    const again = sameSource(was.seriesID ?? was.itemID, list);
+    switchTo({ ...was, url: again && again.url !== was.url ? again.url : other, startAt });
+  };
+
+  // Verder met een bron van je server: ondertussen kijken of hij daar nog zo heet, dan hoef je niet op een foutmelding te wachten
+  useEffect(() => {
+    const was = current.current;
+    const here = was.startAt && !live && !file ? serverItem(was.url) : undefined;
+    const version = was.url.match(/[?&]mediaSourceId=([^&]+)/i)?.[1];
+    if (!here || !version) return;
+    library.versions(here.playlist, here.item).then((list) => {
+      if (current.current !== was || closed.current || ran.current === was.itemID || !list.length || list.some((x) => x.url.includes(version))) return;
+      const again = sameSource(was.seriesID ?? was.itemID, list);
+      if (again) switchTo({ ...was, url: again.url });
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // MARK: Meldingen van de speler
   const onStatus = (next: 'loading' | 'ready' | 'error', message?: string) => {
     if (next === 'error' && live && !casting && !wantsPlay.current && started) {
@@ -662,7 +690,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       if (!known && !revivals.current.length && (engine !== 'apple' || appleCanOpen(request.url)) && revive()) return;
       // De gekozen versie bestaat op de server niet meer: dan de eerste die er wel is
       const other = withoutVersion(request.url);
-      if (other) { switchTo({ ...request, url: other, startAt: time.position || request.startAt }); return; }
+      if (other) { setStatus('loading'); findAgain(request, other, time.position || request.startAt || 0); return; }
       setErrorText(engine === 'apple' && !appleCanOpen(request.url)
         ? `Dit is een .${fileType(request.url)}-bestand. Dat speelt pas in de eigen Watchtivo-app, niet in Expo Go.`
         : message ?? 'Deze stream kan niet worden afgespeeld.');

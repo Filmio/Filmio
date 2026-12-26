@@ -35,15 +35,14 @@ export function PlayerPage() {
         <PickerRow icon={{ ion: 'tv-outline' }} label="Speler live tv" value={prefs.engineLive} options={engines()} onChange={set('engineLive')} />
         <PickerRow icon={{ ion: 'film-outline' }} label="Speler films" value={prefs.engineVOD} options={engines()} onChange={set('engineVOD')} />
         <SettingsRow icon={{ ion: 'volume-high-outline' }} label="Audiotaal" value={languageName(prefs.audioLang) ?? 'Standaard'} onPress={() => openLanguage('audioLang')} />
-        <PickerRow icon={{ ion: 'chatbox-ellipses-outline' }} label="Ondertitels" value={prefs.subtitles} onChange={set('subtitles')} options={[{ value: 'off', label: 'Uit' }, { value: 'vod', label: 'Films & series' }, { value: 'live', label: 'Live tv' }, { value: 'always', label: 'Altijd' }]} />
+        <PickerRow icon={{ ion: 'chatbox-ellipses-outline' }} label="Ondertitels" value={prefs.subtitles} onChange={set('subtitles')} options={[{ value: 'off', label: 'Uit' }, { value: 'vod', label: 'Films & series' }]} />
         <SettingsRow icon={{ ion: 'language-outline' }} label="Ondertiteltaal" value={languageName(prefs.subtitleLang) ?? 'Geen'} onPress={() => openLanguage('subtitleLang')} />
         <SwitchRow icon={{ ion: 'chatbox-outline' }} label="Geforceerde ondertiteling" subtitle="Alleen vertaling bij stukjes in een andere taal." value={prefs.forced} onChange={set('forced')} last />
       </SettingsCard>
       <SettingsCard title="Versies">
         <PickerRow icon={{ ion: 'git-branch-outline' }} label="Bronkeuze" value={sources.mode} options={SOURCE_MODES} onChange={(mode) => setSourcePrefs({ mode })} />
         <SettingsRow icon={{ ion: 'swap-vertical-outline' }} label="Sorteren" value={SOURCE_SORTS.find((x) => x.value === sources.sort)?.label} onPress={() => openSettingsPage('sorteren')} />
-        <SwitchRow icon={{ ion: 'refresh-outline' }} label="Laatste bron hervatten" value={sources.resumeLast} onChange={(resumeLast) => setSourcePrefs({ resumeLast })} />
-        <SwitchRow icon={{ ion: 'play-outline' }} label="Direct verder kijken" value={sources.continueDirect} onChange={(continueDirect) => setSourcePrefs({ continueDirect })} last />
+        <SwitchRow icon={{ ion: 'refresh-outline' }} label="Laatste bron hervatten" value={sources.resumeLast} onChange={(resumeLast) => setSourcePrefs({ resumeLast })} last />
       </SettingsCard>
       <SettingsCard title="Beeld"><SettingsRow icon={{ ion: 'options-outline' }} label="Geavanceerd" onPress={() => openSettingsPage('beeld')} last /></SettingsCard>
       <SettingsCard title="Besturing"><SettingsRow icon={{ ion: 'apps-outline' }} label="Knoppenvolgorde" onPress={() => openSettingsPage('knoppen')} last /></SettingsCard>
@@ -52,7 +51,7 @@ export function PlayerPage() {
         <SwitchRow icon={{ ion: 'eye-outline' }} label="Knop Volgende tonen" value={prefs.nextButton} onChange={set('nextButton')} />
         <StepperRow icon={{ ion: 'timer-outline' }} label="Voor het einde" text={prefs.nextBefore ? `${prefs.nextBefore} s` : 'Auto'} disabled={!prefs.nextButton} onMinus={step(NEXT, prefs.nextBefore, -1, set('nextBefore'))} onPlus={step(NEXT, prefs.nextBefore, 1, set('nextBefore'))} />
         <SwitchRow icon={{ ion: 'musical-notes-outline' }} label="Intro overslaan" value={prefs.skipIntro} onChange={set('skipIntro')} />
-        <SwitchRow icon={{ ion: 'flash-outline' }} label="Intro automatisch" value={prefs.autoSkipIntro} onChange={set('autoSkipIntro')} disabled={!prefs.skipIntro} last />
+        <SwitchRow icon={{ ion: 'flash-outline' }} label="Intro automatisch overslaan" value={prefs.autoSkipIntro} onChange={set('autoSkipIntro')} disabled={!prefs.skipIntro} last />
       </SettingsCard>
       <SettingsCard title="Spoelen bij films en series">
         <StepperRow icon={{ ion: 'play-back-outline' }} label="Terugspoelen" text={`${prefs.back} s`} onMinus={step(STEPS, prefs.back, -1, set('back'))} onPlus={step(STEPS, prefs.back, 1, set('back'))} />

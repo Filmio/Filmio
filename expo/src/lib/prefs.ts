@@ -42,7 +42,8 @@ export interface Prefs {
   engineLive: EngineChoice;
   engineVOD: EngineChoice;
   audioLang: string;
-  subtitles: 'off' | 'vod' | 'live' | 'always';
+  /** Ondertitels vanzelf aan bij films en series */
+  subtitles: 'off' | 'vod';
   subtitleLang: string;
   forced: boolean;
   asyncDecode: boolean;
@@ -114,6 +115,9 @@ export async function loadPrefs(id: string) {
     const saved = raw ? (JSON.parse(raw) as Partial<Prefs>) : {};
     // Keuzes die niet meer in Instellingen staan, mogen ook niet stiekem actief blijven
     for (const k of Object.keys(saved)) if (!(k in DEFAULTS)) delete (saved as Record<string, unknown>)[k];
+    // Ondertitels bij live tv zijn geen keuze meer
+    if ((saved.subtitles as string) === 'always') saved.subtitles = 'vod';
+    if ((saved.subtitles as string) === 'live') saved.subtitles = 'off';
     // De speler van Apple is geen keuze meer
     for (const k of ['engineLive', 'engineVOD'] as const) if ((saved[k] as string) === 'apple' || !saved.engineOnce) delete saved[k];
     // In 1.79.0 was TheTVDB nog een metadata-bron; nu is het een keuze voor afleveringen

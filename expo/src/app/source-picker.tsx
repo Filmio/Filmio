@@ -114,7 +114,7 @@ export default function SourcePickerScreen() {
 
   const choose = (o: SourceOption) => {
     probing.current?.abort();
-    rememberSource(req.key, o.id);
+    rememberSource(req.key, o);
     router.back();
     // Pas openen als dit venster helemaal weg is
     setTimeout(() => o.play(), 430);

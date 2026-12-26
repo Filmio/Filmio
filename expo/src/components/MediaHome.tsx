@@ -10,7 +10,7 @@ import {
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { play, requestFromProgress } from '@/lib/player';
-import { getSourcePrefs } from '@/lib/sources';
+import { resumeURL } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
 import {
   type DetailSubject, type HeroEntry, type Movie, type PosterItem, progressFraction, remainingMinutes, type Series, type TMDBItem, type WatchProgress,
@@ -691,7 +691,6 @@ function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
   const frame = useRef<any>(null);
   const menu = useHoldMenu(frame);
   const library = useLibrary();
-  // Instellingen → Bronnen → "Verder kijken direct afspelen": anders eerst de infopagina
   const find = () => ({
     movie: progress.kind === 'movie' ? library.movieByID(progress.id) : undefined,
     series: progress.seriesID ? library.seriesByID(progress.seriesID) : undefined,
@@ -713,10 +712,11 @@ function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress.id, bare]);
   const open = () => {
-    if (getSourcePrefs().continueDirect) { play(requestFromProgress(progress)); return; }
+    // Meteen door met de bron van de vorige keer
+    if (resumeURL(progress)) { play(requestFromProgress(progress)); return; }
+    // Hier nog nooit een bron gekozen (bijvoorbeeld verder van een ander apparaat), of "Laatste bron hervatten" staat uit
     const { movie, series } = find();
-    if (movie) openDetail({ subject: { movie } });
-    else if (series) openDetail({ subject: { series } });
+    if (movie || series) router.push({ pathname: '/detail', params: { key: stash(movie ? { movie } : { series }), autoplay: '1' } });
     else play(requestFromProgress(progress));
   };
   const card = <WideFace image={progress.imageURL} logo={progress.logoURL} title={progress.title} line={continueLine(progress)} done={progressFraction(progress)} />;

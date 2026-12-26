@@ -46,9 +46,9 @@ export function LookPage() {
         <SwitchRow icon={{ ion: 'eye-off-outline' }} label="Kanaalnamen verbergen" value={prefs.hideChannelNames} onChange={set('hideChannelNames')} />
         <SwitchRow icon={{ ion: 'image-outline' }} label="Originele logo's" value={prefs.rawLogos} onChange={set('rawLogos')} last />
       </SettingsCard>
-      <SettingsCard title="Posterweergave" footer="Geldt voor alle film- en serieposters.">
+      <SettingsCard title="Posterweergave">
         <SwitchRow icon={{ ion: 'text-outline' }} label="Titel tonen" value={settings.showPosterTitles} onChange={settings.setShowPosterTitles} />
-        <PickerRow icon={{ ion: 'star-outline' }} label="Score" value={prefs.posterScore} onChange={set('posterScore')} last options={[{ value: 'none', label: 'Geen' }, { value: 'imdb', label: 'IMDb' }, { value: 'rt', label: 'Rotten Tomatoes' }, { value: 'tmdb', label: 'TMDB' }]} />
+        <PickerRow icon={{ ion: 'star-outline' }} label="Score" value={prefs.posterScore} onChange={set('posterScore')} last options={[{ value: 'none', label: 'Geen' }, { value: 'imdb', label: 'IMDb' }, { value: 'tmdb', label: 'TMDB' }, { value: 'rt', label: 'Rotten Tomatoes' }]} />
       </SettingsCard>
       <SettingsCard title="Opgeschoonde titels">
         <SettingsRow icon={{ ion: 'pricetag-outline' }} label="Labels verbergen" onPress={() => openSettingsPage('labels')} last />

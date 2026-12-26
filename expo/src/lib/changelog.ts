@@ -26,6 +26,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.103.0', date: '2026-12-26', title: "Resume with the source you chose",
+    intro: "You choose a source once. After that, a film or episode simply continues with that source.",
+    improved: [
+      { title: "One setting for resuming", text: "In Settings, Videospeler, there were two switches that did almost the same: Laatste bron hervatten and Direct verder kijken. Only Laatste bron hervatten is left. When it is on, both Verder kijken and the Hervat button on the page of a film or series continue right away with the source you chose before. When it is off, you choose a source every time." },
+      { title: "Subtitles: on or off for films and series", text: "In Settings, Videospeler, the choice Ondertitels is now simply Uit or Films & series. The options for live TV and Altijd are gone. If you had chosen Altijd, it is now Films & series. While watching a channel you can still turn on subtitles yourself in the player." },
+      { title: "Clearer settings", text: "In Settings, Videospeler, the switch that skips intros by itself is called Intro automatisch overslaan again. In Settings, Weergave, the choices for Score are now in the order IMDb, TMDB and Rotten Tomatoes, and the explanation below it is gone." },
+    ],
+    fixed: [
+      { title: "No more choosing the same source again", text: "With Bronkeuze set to Handmatig, the Hervat button could still ask you to choose a source, because a media server sometimes gives the same source a new number. The app now remembers the source itself, so Hervat starts right away." },
+      { title: "The same source is found again", text: "If a media server no longer knows the old link, the player looks for the same source in the new list and continues where you were. Before, it took whatever the server listed first. Only if your source is really gone, you get another one." },
+      { title: "A first time stays a first time", text: "If a film or episode is in Verder kijken because you watched it somewhere else, for example through Trakt, you have not chosen a source here yet. Then you still get to choose one the first time." },
+    ],
+  },
+  {
     version: '1.102.0', date: '2026-12-26', title: "A new image for every streaming service, every day",
     intro: "The row with streaming services on Films and Series is calmer, and the images now really belong to the service.",
     improved: [
