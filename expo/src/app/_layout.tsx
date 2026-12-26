@@ -72,7 +72,6 @@ export default function RootLayout() {
         <Stack.Screen name="download-picker" options={{ presentation: 'modal' }} />
         <Stack.Screen name="person" />
         <Stack.Screen name="backdrop-picker" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], sheetGrabberVisible: true, contentStyle: { backgroundColor: '#1c1c1e' } }} />
-        <Stack.Screen name="trailer" options={{ animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
         <Stack.Screen name="player" options={{ animation: 'fade', gestureEnabled: false, contentStyle: { backgroundColor: '#000' } }} />
       </Stack>
       <CastBar />
@@ -94,7 +93,7 @@ function GlobalToast() {
   const whoDone = useWhoDone();
   const cast = useCast();
   if (!whoDone) return null; // geen melding tijdens "Wie kijkt er?"
-  if (['/player', '/trailer', '/welcome', '/new-profile', '/setup', '/edit-layout', '/surprise'].some((p) => path.startsWith(p))) return null;
+  if (['/player', '/welcome', '/new-profile', '/setup', '/edit-layout', '/surprise'].some((p) => path.startsWith(p))) return null;
   // Boven de tabbalk op de tabbladen, anders helemaal onderaan
   const onTab = ['/', '/films', '/series', '/find', '/settings'].includes(path) || path.startsWith('/live');
   return <RefreshToast overTabBar={onTab} lift={castBarShown(cast) ? 76 : 0} />;

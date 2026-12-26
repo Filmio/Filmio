@@ -1,7 +1,7 @@
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useEffect } from 'react';
 
-/** De app staat altijd rechtop; alleen de speler, een trailer en de tv-gids mogen meedraaien. */
+/** De app staat altijd rechtop; alleen de speler en de tv-gids mogen meedraaien. */
 let free = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 function apply() {

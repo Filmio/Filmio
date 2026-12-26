@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentType, type ReactElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated, Alert, Linking, Platform, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
+  Animated, Alert, Linking, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
@@ -25,7 +25,6 @@ import type { ServerTitle } from '@/lib/jellyfin';
 import { play } from '@/lib/player';
 import { languageName, usePref } from '@/lib/prefs';
 import * as TMDB from '@/lib/tmdb';
-import type { Trailer } from '@/lib/tmdb';
 import { tvdbReady } from '@/lib/tvdb';
 import {
   type DetailSubject, type Episode, isFinished, type PlaybackRequest, type PosterItem, progressFraction, type Ratings, remainingMinutes, type Series, type TMDBDetails, type TMDBItem,
@@ -463,13 +462,6 @@ export default function DetailScreen() {
     if (canPlay) playNow.current();
   }, [asked, seeking, canPlay]);
 
-  /** In de app zelf; een tv heeft daar geen venster voor en opent YouTube */
-  const watchTrailer = (v: Trailer) => {
-    if (Platform.isTV) { Linking.openURL(v.url).catch(() => {}); return; }
-    // Lukt deze niet, dan de volgende
-    router.push({ pathname: '/trailer', params: { key: stash([v, ...full!.trailers.filter((x) => x !== v)]) } });
-  };
-
   const share = () => {
     Share.share({ message: full?.tmdbURL ? `${title}\n${full.tmdbURL}` : title }).catch(() => {});
   };
@@ -582,7 +574,7 @@ export default function DetailScreen() {
               <Text style={styles.sectionTitle}>Trailers</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: PAD }}>
                 {full.trailers.map((v) => (
-                  <Pressable key={v.key} onPress={() => watchTrailer(v)} accessibilityRole="button" accessibilityLabel={`${v.label}, ${v.name}`} style={{ width: 274, gap: 8 }}>
+                  <Pressable key={v.key} onPress={() => { Linking.openURL(v.url).catch(() => {}); }} accessibilityRole="link" accessibilityLabel={`${v.label}, ${v.name}`} style={{ width: 274, gap: 8 }}>
                     <View style={{ width: 274, height: 154, borderRadius: 18, overflow: 'hidden', backgroundColor: Theme.card, alignItems: 'center', justifyContent: 'center' }}>
                       <Image source={v.thumbnailURL} style={StyleSheet.absoluteFill} contentFit="cover" />
                       <PlayBadge />

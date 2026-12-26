@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.112.3',
+    date: '2026-12-26',
+    title: 'Trailers open in YouTube again',
+    intro: 'Tap a trailer on the page of a film or series and it opens in YouTube, just like before.',
+    improved: [
+      { title: 'Trailers open in YouTube', text: 'Since version 1.112.0 trailers played in a separate screen inside Watchtivo. That screen is gone: a trailer now opens in the YouTube app, or on the YouTube website if you do not have the app. Watchtivo still puts trailers in your own language first, and shows English ones if there are none.' },
+    ],
+  },
+  {
     version: '1.112.2',
     date: '2026-12-26',
     title: 'Search without genres',

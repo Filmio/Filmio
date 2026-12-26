@@ -362,7 +362,7 @@ export function mergeRatings(base: Ratings, extra?: Ratings): Ratings {
 // MARK: - Volledige details voor de infopagina
 
 interface CastMember { id: number; name: string; character?: string; photoURL?: string }
-export interface Trailer { key: string; /** Taal volgens TMDB */ language?: string; name: string; /** Van de maker zelf */ official: boolean; label: string; thumbnailURL: string; url: string }
+interface Trailer { key: string; /** Taal volgens TMDB */ language?: string; name: string; /** Van de maker zelf */ official: boolean; label: string; thumbnailURL: string; url: string }
 /** Minstens dit cijfer (van de 10), en genoeg tekst om iets te vertellen */
 const GOOD = 7;
 const LONG_ENOUGH = 120;
