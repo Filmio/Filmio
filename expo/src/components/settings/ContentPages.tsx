@@ -37,7 +37,7 @@ export function ContentPage() {
         <PickerRow icon={{ ion: 'folder-outline' }} label="Categorieën" value={prefs.channelFolderSort} onChange={set('channelFolderSort')} last options={[{ value: 'default', label: 'Standaard' }, { value: 'manual', label: 'Handmatig' }, { value: 'az', label: 'Naam A–Z' }, { value: 'za', label: 'Naam Z–A' }]} />
       </SettingsCard>
       <SettingsCard title="Films en series tonen">
-        <SwitchRow icon={{ ion: 'filter-outline' }} label="Alleen uit mijn playlist" value={prefs.onlyPlaylist} onChange={set('onlyPlaylist')} last />
+        <SwitchRow icon={{ ion: 'filter-outline' }} label="Alleen uit mijn bronnen" value={!library.showOutside} onChange={(v) => setPrefs({ onlyPlaylist: v, onlyPlaylistSet: true })} last />
       </SettingsCard>
       <SettingsCard title="Films en series sorteren">
         <PickerRow icon={{ ion: 'film-outline' }} label="Titels" value={prefs.titleSort} onChange={set('titleSort')} options={[{ value: 'recent', label: 'Recent toegevoegd' }, { value: 'az', label: 'Naam A–Z' }, { value: 'year', label: 'Jaar' }, { value: 'rating', label: 'Beoordeling' }, { value: 'playlist', label: 'Volgorde playlist' }]} />

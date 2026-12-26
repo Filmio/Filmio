@@ -33,7 +33,7 @@ export default function ServiceScreen() {
   /** Alle rijen zijn opgezocht */
   const [searched, setSearched] = useState(false);
   const [titles, setTitles] = useState(page?.items ?? []);
-  // Staat "Alleen uit mijn playlist" uit, dan hoort hier alles wat de dienst heeft
+  // Staat "Alleen uit mijn bronnen" uit, dan hoort hier alles wat de dienst heeft
   useEffect(() => {
     if (!page || !library.showOutside) return;
     let alive = true;

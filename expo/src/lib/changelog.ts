@@ -26,6 +26,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.107.1',
+    date: '2026-12-26',
+    title: 'Everything shown with only a media server',
+    intro: 'Use Watchtivo with just a Jellyfin server? Then you now see all films and series straight away.',
+    improved: [
+      { title: 'On by itself with only a Jellyfin server', text: 'If a Jellyfin server is your only source, Films, Series and Search now also show titles that are not on your server, without you having to change anything. Add a playlist and the app shows only your own titles again. Once you set the switch yourself, your choice always stays.' },
+      { title: 'A clearer name', text: 'The switch under Settings, Synchroniseren is now called Alleen uit mijn bronnen instead of Alleen uit mijn playlist, because it also counts your media server.' },
+    ],
+  },
+  {
     version: '1.107.0',
     date: '2026-12-26',
     title: 'Categories with titles you know',
