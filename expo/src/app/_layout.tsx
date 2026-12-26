@@ -1,5 +1,6 @@
 import { Stack, usePathname } from 'expo-router';
 import { ProfileIntroHost } from '@/components/ProfileIntro';
+import { SeriesSeen } from '@/components/SeriesSeen';
 import { CastBar, castBarShown } from '@/components/player/CastBar';
 import { RefreshToast } from '@/components/RefreshToast';
 import { StatusBar } from 'expo-status-bar';
@@ -79,6 +80,7 @@ export default function RootLayout() {
       <GlobalToast />
       <EpisodeAlerts />
       <SearchPrepare />
+      <SeriesSeen />
       <mdbSync.Sync />
       {traktReady ? <traktSync.Sync /> : null}
       {simklReady ? <simklSync.Sync /> : null}

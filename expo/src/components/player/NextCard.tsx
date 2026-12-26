@@ -23,7 +23,7 @@ export function NextCard({ next, left, total, auto, playing, right, bottom, widt
   const on = !!next;
   useEffect(() => {
     const move = on
-      ? Animated.timing(show, { toValue: 1, duration: 850, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true })
+      ? Animated.timing(show, { toValue: 1, duration: 700, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true })
       : Animated.timing(show, { toValue: 0, duration: 220, easing: Easing.in(Easing.quad), useNativeDriver: true });
     move.start(({ finished }) => { if (finished && !on) setLast(undefined); });
     return () => move.stop();
@@ -49,9 +49,9 @@ export function NextCard({ next, left, total, auto, playing, right, bottom, widt
   // De tekst komt net iets later binnen dan de kaart zelf
   const late = (from: number) => ({ opacity: show.interpolate({ inputRange: [0, from, 1], outputRange: [0, 0, 1] }), transform: [{ translateX: show.interpolate({ inputRange: [0, from, 1], outputRange: [28, 28, 0] }) }] });
   return (
-    // De kaart draait als een deur in beeld. Niet vervagen, want glas kan niet vanuit doorzichtig beginnen
+    // De kaart schuift plat in beeld. Niet draaien: de helft die naar achteren draait, verdwijnt op een iPhone achter de video. En niet vervagen, want glas kan niet vanuit doorzichtig beginnen
     <Animated.View pointerEvents={on ? 'box-none' : 'none'} style={{ position: 'absolute', right, bottom, width, transform: [
-      { perspective: 900 }, { translateX: show.interpolate({ inputRange: [0, 1], outputRange: [width + right + 20, 0] }) }, { rotateY: show.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion() ? '0deg' : '-70deg', '0deg'] }) },
+      { translateX: show.interpolate({ inputRange: [0, 1], outputRange: [width + right + 20, 0] }) }, { scale: show.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion() ? 1 : 0.92, 1] }) },
     ] }}>
       <ButtonGlass radius={30} style={{ padding: 13 }}>
         {/* Iets donkerder, zodat de titel ook op een licht beeld te lezen is */}

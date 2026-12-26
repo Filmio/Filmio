@@ -25,8 +25,13 @@ export function SkipPill({ skip, position, playing, speed = 1, right, bottom }: 
     move.start(({ finished }) => { if (finished && !on) setLast(undefined); });
     return () => move.stop();
   }, [on, show]);
-  // Schuift mee als de bediening verschijnt of verdwijnt
-  useEffect(() => { Animated.timing(lift, { toValue: -bottom, duration: reduceMotion() ? 0 : 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [bottom, lift]);
+  // Schuift mee als de bediening verschijnt of verdwijnt. Gaat de knop zelf weg, dan blijft hij op zijn hoogte
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!on) { placed.current = false; return; }
+    if (!placed.current) { placed.current = true; lift.stopAnimation(); lift.setValue(-bottom); return; }
+    Animated.timing(lift, { toValue: -bottom, duration: reduceMotion() ? 0 : 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [bottom, lift, on]);
 
   const [width, setWidth] = useState(0);
   const left = useRef(new Animated.Value(1)).current; // 1 = vol, 0 = leeg

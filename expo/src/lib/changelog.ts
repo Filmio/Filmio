@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.114.3',
+    date: '2026-12-26',
+    title: 'Ticks right away and a smooth next episode card',
+    intro: 'Finished series now get their tick by themselves, and the card for the next episode slides in as a whole.',
+    fixed: [
+      { title: 'Tick on series you have finished', text: 'A series you had seen completely sometimes only got the tick on its poster after you opened its page. Watchtivo now checks this by itself: when you finish the last episode, when you mark episodes one by one, and when your watched episodes come from Trakt, Simkl or MDBList. The first time this can take a few minutes if you have seen many series.' },
+      { title: 'Next episode card', text: 'At the end of an episode only half of the card was visible while it moved into view, and the rest appeared suddenly. It turned while moving, and the part that turned away ended up behind the video. The card now slides in completely.' },
+      { title: 'Next episode button', text: 'The button Volgende aflevering dropped over the other buttons when it left the screen. It now leaves at its own height.' },
+    ],
+  },
+  {
     version: '1.114.2',
     date: '2026-12-26',
     title: 'Share the app, not a picture',

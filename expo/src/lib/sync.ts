@@ -26,6 +26,8 @@ interface Saved {
   sent?: Record<string, string>; dropped?: string[];
   /** Wat er na de vorige keer aan voortgang en bekeken titels bekend was */
   playing?: string[]; seen?: string[];
+  /** Van welke series al is nagekeken of je ze helemaal hebt gezien, met het aantal afleveringen dat de dienst toen kende */
+  counted?: Record<string, number>;
   /** Wat de dienst de vorige keer op Verder kijken had staan, met de tijd erbij */
   shown?: Record<string, number>;
   /** En hoe ver je daar toen was */
@@ -129,7 +131,7 @@ export function createSync(service: SyncService, useLink: () => string) {
   async function setSync(profile: string, part: SyncPart, on: boolean) {
     const old = await load(profile);
     // Opnieuw aanzetten begint schoon: dan wordt er alleen aangevuld en niets verwijderd
-    await save(profile, { ...old, [part]: on, ...(part === 'on' ? { both: {}, sent: {}, dropped: [] } : part === 'progress' ? { playing: [], shown: {}, shownPercent: {}, vanished: [], cleared: {} } : { seen: [] }) });
+    await save(profile, { ...old, [part]: on, ...(part === 'on' ? { both: {}, sent: {}, dropped: [] } : part === 'progress' ? { playing: [], shown: {}, shownPercent: {}, vanished: [], cleared: {} } : { seen: [], counted: {} }) });
     if (status.profile === profile) show({ [part]: on, error: undefined });
     if (on) request();
   }
@@ -192,6 +194,8 @@ export function createSync(service: SyncService, useLink: () => string) {
         let sent = false;
         /** Er is iets weg bij de dienst, maar nog maar één keer gezien */
         let doubt = false;
+        /** Er zijn nog series die in deze ronde niet aan de beurt kwamen */
+        let more = false;
 
         if (wants.on) {
           const local = new Map<string, string>();
@@ -328,18 +332,38 @@ export function createSync(service: SyncService, useLink: () => string) {
             const mark: string[] = [];
             const shows = new Set<number>();
             const touched = new Map<string, Series>();
-            for (const k of plan.pull.sort((a, b) => remote.get(b)!.at - remote.get(a)!.at)) {
+            const amount: Record<string, number> = {};
+            for (const [k, r] of remote) if (k.startsWith('episode:')) amount[r.item.id] = (amount[r.item.id] ?? 0) + 1;
+            const counted = { ...saved.counted };
+            const fresh = (id: number) => counted[id] !== amount[id];
+            // Series die nog niet zijn nagekeken gaan voor: anders houden afleveringen die je aanbieder niet heeft de rest tegen
+            const turn = (k: string) => { const { item } = remote.get(k)!; return item.mediaType === 'series' && !fresh(item.id) ? 1 : 0; };
+            for (const k of plan.pull.sort((a, b) => turn(a) - turn(b) || remote.get(b)!.at - remote.get(a)!.at)) {
               const { item } = remote.get(k)!;
               if (item.mediaType === 'movie') { const m = movieOf(item); if (m) { mark.push(m.id); seen.add(k); } continue; }
               const x = seriesOf(item);
               if (!x || (!shows.has(item.id) && shows.size >= SERIES_PER_RUN)) continue; // de rest komt de volgende keer
               shows.add(item.id);
+              touched.set(x.id, x);
               const part = episodeBody(k);
               const e = (await episodesOf(x)).find((v) => v.season === part.season && v.number === part.number);
-              if (e) { mark.push(e.id); seen.add(k); touched.set(x.id, x); }
+              if (e) { mark.push(e.id); seen.add(k); }
             }
-            // Series die nu helemaal gezien zijn, krijgen zelf ook een vinkje
-            for (const x of touched.values()) { const list = await episodesOf(x); if (list.length && list.every((e) => data.watched.has(e.id) || mark.includes(e.id))) mark.push(x.id); }
+            // Series die nu helemaal gezien zijn, krijgen zelf ook een vinkje. Ook als alle afleveringen er al eerder stonden
+            for (const r of new Map([...remote].filter(([k]) => k.startsWith('episode:')).map(([, r]) => [r.item.id, r])).values()) {
+              const x = fresh(r.item.id) ? seriesOf(r.item) : undefined;
+              if (!x || shows.has(r.item.id) || data.watched.has(x.id)) continue;
+              if (shows.size >= SERIES_PER_RUN) { more = true; break; }
+              shows.add(r.item.id);
+              touched.set(x.id, x);
+            }
+            const marked = new Set(mark);
+            for (const x of touched.values()) { const list = await episodesOf(x); if (list.length && list.every((e) => data.watched.has(e.id) || marked.has(e.id))) mark.push(x.id); }
+            let reached = false;
+            for (const id of shows) { const x = seriesOf([...remote.values()].find((r) => r.item.id === id && r.item.mediaType === 'series')!.item); if (x && (await episodesOf(x)).length) { counted[id] = amount[id]; reached = true; } }
+            // Geeft je aanbieder nu niets terug, dan niet blijven vragen
+            more = more && reached;
+            next.counted = counted;
             if (!same()) return;
             if (mark.length) latest.current.user.markWatchedAll(mark);
             next.seen = [...seen];
@@ -350,8 +374,9 @@ export function createSync(service: SyncService, useLink: () => string) {
         const { on, progress, watched } = await load(profile);
         if (!same()) return;
         await save(profile, { ...next, on, progress, watched, at: Date.now(), began: started });
-        if (rest || doubt) { dirty.current = doubt; seenActivity.current = now; fullAt.current = Date.now(); }
+        if (rest || doubt) { dirty.current = doubt || more; seenActivity.current = now; fullAt.current = Date.now(); }
         show({ at: Date.now(), error: undefined, missing: next.missing, over: next.over });
+        if (more) setTimeout(() => { if (here.current) runRef.current(true); }, 5000);
         // Net iets doorgegeven: even later nakijken of het er echt staat. Pas dan telt een wijziging op de website weer als nieuw
         if ((sent || doubt) && !confirming.current) { confirming.current = true; setTimeout(() => { if (here.current) runRef.current(true); }, 12_000); } else confirming.current = false;
       } catch (e) {
