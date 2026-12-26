@@ -830,7 +830,7 @@ function UserDataProvider({ children }: { children: ReactNode }) {
       if (req.kind === 'live' || req.archive || !Number.isFinite(position) || !Number.isFinite(duration) || duration <= 0) return;
       const entry: WatchProgress = {
         id: req.itemID, kind: req.kind, title: req.title, subtitle: req.subtitle, imageURL: req.imageURL,
-        logoURL: req.logoURL, streamURL: req.url, seriesID: req.seriesID, position, duration, updatedAt: Date.now(),
+        logoURL: req.logoURL, streamURL: req.url, seriesID: req.seriesID, position, duration, updatedAt: Date.now(), chosen: true,
       };
       changeProgress((prev) => {
         const next = { ...prev, [req.itemID]: entry };

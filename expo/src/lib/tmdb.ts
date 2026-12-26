@@ -591,6 +591,10 @@ export async function discoverRaw(kind: 'movie' | 'series', params: Record<strin
   }
 }
 
+/** De zenders en diensten die een serie hebben gemaakt. */
+export const networksOf = (tvID: number): Promise<{ id: number; name: string }[]> =>
+  daily(`zenders-${tvID}`, async () => J.arr((await get(`/tv/${tvID}`)).networks).flatMap((n) => { const o = J.obj(n); const id = J.int(o?.id); return id ? [{ id, name: J.str(o?.name) ?? '' }] : []; })).catch(() => []);
+
 /** Eén bladzijde met het aantal bladzijden erbij; geeft een fout als het niet lukt. */
 export async function discoverPage(kind: 'movie' | 'series', params: Record<string, string>): Promise<{ items: TMDBItem[]; pages: number }> {
   const json = await get(kind === 'movie' ? '/discover/movie' : '/discover/tv', { language: language(), ...params });

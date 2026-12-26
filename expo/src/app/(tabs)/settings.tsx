@@ -8,8 +8,7 @@ export default function SettingsTab() {
       <SettingsCard title="Bibliotheek">
         <SettingsRow icon={{ ion: 'link-outline' }} label="Bronnen" subtitle="Playlists en mediaservers" onPress={() => openSettingsPage('verbindingen')} />
         <SettingsRow icon={{ ion: 'sync-outline' }} label="Synchroniseren" subtitle="Titels, zenders en tv-gids" onPress={() => openSettingsPage('inhoud')} />
-        <SettingsRow icon={{ ion: 'arrow-down-circle-outline' }} label="Downloads" subtitle="Films en afleveringen op je iPhone" onPress={() => openSettingsPage('downloads')} />
-        <SettingsRow icon={{ mci: 'harddisk' }} label="Opslagbeheer" subtitle="Cache en gebruikte ruimte" onPress={() => openSettingsPage('opslag')} last />
+        <SettingsRow icon={{ ion: 'arrow-down-circle-outline' }} label="Downloads" subtitle="Films, afleveringen en opslag" onPress={() => openSettingsPage('downloads')} last />
       </SettingsCard>
 
       <SettingsCard title="Afspelen">
@@ -23,8 +22,7 @@ export default function SettingsTab() {
         <SettingsRow icon={{ ion: 'notifications-outline' }} label="Herinneringen" subtitle="Programma's en nieuwe afleveringen" onPress={() => openSettingsPage('meldingen')} last />
       </SettingsCard>
 
-      <SettingsCard>
-        <SettingsRow icon={{ mci: 'crown' }} label="Premium" subtitle="Extra functies" onPress={() => openSettingsPage('premium')} />
+      <SettingsCard title="App">
         <SettingsRow icon={{ ion: 'information-circle-outline' }} label="Over" subtitle="Versie en updates" onPress={() => openSettingsPage('over')} last />
       </SettingsCard>
     </SettingsScreen>

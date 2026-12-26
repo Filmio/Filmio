@@ -14,6 +14,7 @@ export interface MenuItem {
   icon?: MCI;
   /** Klein en gedimd achter de naam */
   note?: string;
+  noteIcon?: MCI;
   checked?: boolean;
   /** Gedimd: nu niet te gebruiken (met onPress volgt dan een uitleg) */
   dimmed?: boolean;
@@ -32,11 +33,13 @@ function Panel({ items, title, icon, top, onBack, onOpen, onDone, style, dim }: 
 }) {
   const checks = items.some((i) => i.checked !== undefined);
   const icons = items.some((i) => i.icon);
+  // Heeft geen enkele regel allebei, dan staan het vinkje en het icoon op dezelfde plek
+  const shared = checks && icons && !items.some((i) => i.icon && i.checked !== undefined);
   const height = items.length * ROW;
   const max = top - (title ? 48 : 0) - 16;
-  // Lange lijst: meteen bij de gekozen regel beginnen
+  // Lange lijst: meteen bij de gekozen regel beginnen, behalve als er bovenaan iets te openen is
   const chosen = items.findIndex((i) => i.checked);
-  const [start] = useState(() => (height > max && chosen > 3 ? Math.min(height - max, (chosen - 2) * ROW) : 0));
+  const [start] = useState(() => (height > max && chosen > 3 && !items[0].items ? Math.min(height - max, (chosen - 2) * ROW) : 0));
   return (
     <PopIn origin={'top' in style ? '20% 0%' : '100% 100%'} style={[{ position: 'absolute' }, style]}>
       <Glass radius={28} style={{ paddingVertical: 8 }}>
@@ -52,10 +55,11 @@ function Panel({ items, title, icon, top, onBack, onOpen, onDone, style, dim }: 
             <Pressable key={i.key} disabled={dim} accessibilityRole="button" accessibilityState={{ checked: i.checked, disabled: i.dimmed }}
               onPress={() => { if (i.items) onOpen(i.key); else { i.onPress?.(); if (!i.stay) onDone(); } }}
               style={({ pressed }) => ({ height: ROW, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, opacity: dim ? 0.45 : i.dimmed ? 0.35 : 1, backgroundColor: pressed ? 'rgba(255,255,255,0.1)' : 'transparent' })}>
-              {checks ? <View style={{ width: 24 }}>{i.checked ? <Ionicons name="checkmark" size={17} color="#fff" /> : null}</View> : null}
-              {icons ? <View style={{ width: 29 }}>{i.icon ? <MaterialCommunityIcons name={i.icon} size={17} color="#fff" /> : null}</View> : null}
+              {checks && !(shared && i.icon) ? <View style={{ width: shared ? 29 : 24 }}>{i.checked ? <Ionicons name="checkmark" size={17} color="#fff" /> : null}</View> : null}
+              {icons && (!shared || i.icon) ? <View style={{ width: 29 }}>{i.icon ? <MaterialCommunityIcons name={i.icon} size={17} color="#fff" /> : null}</View> : null}
               <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 14.5 }}>{i.label}</Text>
               {i.note ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12.5, marginLeft: 8, maxWidth: 90 }}>{i.note}</Text> : null}
+              {i.noteIcon ? <MaterialCommunityIcons name={i.noteIcon} size={14} color="rgba(255,255,255,0.55)" style={{ marginLeft: 4 }} /> : null}
               {i.items ? <Ionicons name="chevron-forward" size={15} color="rgba(255,255,255,0.8)" /> : null}
             </Pressable>
           ))}

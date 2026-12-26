@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Theme } from '@/components/theme';
 import { type LiveGroup, setFolderHidden, setFolderOrder } from '@/lib/live';
 
-export const ROW = 54;
+export const ROW = 60;
 const EDGE = 90;
 
 export interface Scroller { offset(): number; by(delta: number): void }
@@ -152,7 +152,7 @@ function DragRow({ name, content, locked, top, active, ...handlers }: {
   })).current;
   return (
     <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: ROW, zIndex: active ? 2 : 0, transform: [{ translateY: top }] }}>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: active ? 10 : 18, marginHorizontal: active ? 8 : 0, borderRadius: 14, backgroundColor: active ? '#45483f' : 'transparent' }}>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: active ? 10 : 18, marginHorizontal: active ? 8 : 0, borderRadius: 14, backgroundColor: active ? '#3d4754' : 'transparent' }}>
         {content ?? (
           <>
             <View style={{ width: 37 }}><Ionicons name="folder" size={23} color="rgba(255,255,255,0.6)" /></View>

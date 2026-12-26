@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
+import { BigButton } from '@/components/settings/LinkedService';
 import { Text } from '@/components/Text';
 import { SettingsCard, SettingsRow, SettingsScreen } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
@@ -19,7 +20,7 @@ export default function EPGSourcesScreen() {
   // Wijzigingen uit het bron-scherm (toevoegen/bewerken) overnemen
   useEffect(() => { if (playlist) { setSources(customEPGSources(playlist)); setProvider(playlist.epgProvider !== false); } }, [playlist]);
 
-  if (!playlist) return <SettingsScreen title="EPG-bronnen beheren" showBack><Text style={{ color: Theme.secondaryText, textAlign: 'center' }}>Account niet gevonden.</Text></SettingsScreen>;
+  if (!playlist) return <SettingsScreen title="EPG-bronnen" showBack><Text style={{ color: Theme.secondaryText, textAlign: 'center' }}>Account niet gevonden.</Text></SettingsScreen>;
 
   const save = async (next = { provider, sources }) => {
     await library.updatePlaylist({ ...playlist, epgProvider: next.provider, epgSources: next.sources, epgURL: undefined });
@@ -34,7 +35,7 @@ export default function EPGSourcesScreen() {
     ]);
 
   return (
-    <SettingsScreen title="EPG-bronnen beheren" showBack>
+    <SettingsScreen title="EPG-bronnen" showBack>
       <SettingsCard title="Bronnen" footer={!hasProviderEPG ? 'Deze playlist levert zelf geen tv-gids. Voeg een aangepaste bron toe.' : undefined}>
         {hasProviderEPG ? (
           <SettingsRow icon={{ ion: 'radio-outline' }} label="Provider" value={provider ? 'Aan' : 'Uit'} onPress={() => router.push({ pathname: '/epg-provider', params: { id } })} last={!sources.length} />
@@ -50,10 +51,8 @@ export default function EPGSourcesScreen() {
         <SettingsRow icon={{ ion: 'add-circle-outline' }} label="Aangepast" onPress={() => router.push({ pathname: '/epg-source', params: { id } })} last />
       </SettingsCard>
 
-      <SettingsCard title="Beheer">
-        <SettingsRow icon={{ ion: 'arrow-undo-outline' }} label="Standaardinstellingen herstellen" destructive chevron={false} onPress={reset} />
-        <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Opslaan" chevron={false} onPress={() => save()} last />
-      </SettingsCard>
+      <BigButton label="Opslaan" light onPress={() => save()} />
+      <SettingsCard><SettingsRow icon={{ ion: 'arrow-undo-outline' }} label="Standaard herstellen" destructive chevron={false} onPress={reset} last /></SettingsCard>
     </SettingsScreen>
   );
 }

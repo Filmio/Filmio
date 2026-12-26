@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { useSettings } from '@/state/AppState';
 import type { DeviceLink } from './deviceLink';
 import type { ServiceSync } from './sync';
-import { onServer, reportToServer } from './jellyfin';
 import { simklLink } from './simkl';
 import { simklNow, simklScrobble } from './simklService';
 import { simklSync, traktSync } from './syncs';
@@ -26,29 +25,6 @@ const SIMKL: Channel = { link: simklLink, sync: simklSync, now: simklNow, send: 
 export function useScrobble(watching: Playing) {
   useChannel(TRAKT, watching);
   useChannel(SIMKL, watching);
-}
-
-/** Zo vaak hoort de server waar je bent */
-const REPORT = 10_000;
-/** Geeft aan je Jellyfin-server door wat je kijkt en waar je bent, zodat je daar en op andere apparaten verder kunt. */
-export function useServerReport({ url, active, playing, position }: { url: string; active: boolean; playing: boolean; position: number }) {
-  const on = active && onServer(url);
-  const now = useRef({ playing, position });
-  now.current = { playing, position };
-  useEffect(() => {
-    if (!on) return;
-    reportToServer('start', url, now.current.position);
-    let at = now.current.position;
-    const timer = setInterval(() => {
-      at = now.current.position || at;
-      reportToServer('progress', url, at, !now.current.playing);
-    }, REPORT);
-    return () => { clearInterval(timer); reportToServer('stop', url, lastPlace.current || at); };
-  }, [on, url]);
-  // Bij een volgende aflevering springt de tijd al naar nul voordat het stoppen is gemeld
-  const lastPlace = useRef(0);
-  useEffect(() => { lastPlace.current = 0; }, [url]);
-  if (position > 0) lastPlace.current = position;
 }
 
 function useChannel(to: Channel, { item, active, playing, percent, finished, key }: Playing) {

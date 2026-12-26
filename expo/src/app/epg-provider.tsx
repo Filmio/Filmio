@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { BigButton } from '@/components/settings/LinkedService';
 import { Text } from '@/components/Text';
-import { SettingsCard, SettingsRow, SettingsScreen, SettingsSwitch } from '@/components/settingsUI';
+import { SettingsCard, SettingsScreen, SwitchRow } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
 import { useLibrary } from '@/state/AppState';
 
@@ -23,13 +24,10 @@ export default function EPGProviderScreen() {
 
   return (
     <SettingsScreen title="Provider" showBack>
-      <SettingsCard title="Instellingen">
-        <SettingsRow label="Ingeschakeld" chevron={false} last
-          right={<SettingsSwitch value={enabled} onValueChange={setEnabled} />} />
-      </SettingsCard>
       <SettingsCard>
-        <SettingsRow icon={{ ion: 'checkmark-circle-outline' }} label="Opslaan" chevron={false} onPress={save} last />
+        <SwitchRow icon={{ ion: 'power-outline' }} label="Ingeschakeld" value={enabled} onChange={setEnabled} last />
       </SettingsCard>
+      <BigButton label="Opslaan" light onPress={save} />
     </SettingsScreen>
   );
 }

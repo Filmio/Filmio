@@ -139,10 +139,10 @@ export function SourcesPage() {
     <>
       <SettingsCard title="Gegevens">
         {link('TMDB', 'Films en series', 'https://www.themoviedb.org')}
-        {link('JustWatch', 'Aanbod van streamingdiensten', 'https://www.justwatch.com')}
+        {link('JustWatch', 'Streamingaanbod', 'https://www.justwatch.com')}
         {tvdbReady ? link('TVDB', 'Afleveringen', 'https://thetvdb.com') : null}
         {link('OMDb', 'Scores', 'https://www.omdbapi.com')}
-        {link('MDBList', 'Scores en kijkgeschiedenis', 'https://mdblist.com')}
+        {link('MDBList', 'Scores', 'https://mdblist.com')}
         {link('Trakt', 'Kijkgeschiedenis', 'https://trakt.tv')}
         {simklReady ? link('Simkl', 'Kijkgeschiedenis', 'https://simkl.com') : null}
         {onlineSubtitlesReady ? link('OpenSubtitles', 'Ondertitels', 'https://www.opensubtitles.com') : null}

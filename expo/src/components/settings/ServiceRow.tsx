@@ -1,16 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
-import { SettingsRow } from '@/components/settingsUI';
+import { Line, SettingsRow } from '@/components/settingsUI';
 import type { SyncStatus } from '@/lib/sync';
 
 export const SERVICES = {
-  mdblist: { name: 'MDBList', logo: require('../../../assets/services/mdblist.png') as number },
-  trakt: { name: 'Trakt', logo: require('../../../assets/services/trakt.png') as number },
-  simkl: { name: 'Simkl', logo: require('../../../assets/services/simkl.png') as number },
+  mdblist: { name: 'MDBList', logo: require('../../../assets/services/mdblist.png') as number, line: require('../../../assets/services/mdblist-line.png') as number },
+  trakt: { name: 'Trakt', logo: require('../../../assets/services/trakt.png') as number, line: require('../../../assets/services/trakt-line.png') as number },
+  simkl: { name: 'Simkl', logo: require('../../../assets/services/simkl.png') as number, line: require('../../../assets/services/simkl-line.png') as number },
 } as const;
 
 const GREEN = '#34C759';
@@ -27,20 +27,21 @@ export function linkStatus(sync: SyncStatus, busy: boolean, problem = sync.error
   return problem ? { text: problem, dot: RED } : { text: sync.at ? `${ago(sync.at)} bijgewerkt` : 'Gekoppeld', dot: GREEN };
 }
 
-/** Dienst als rij in een glazen kaart: logo, naam en status, in dezelfde stijl als de andere rijen. */
+/** Dienst als rij in een glazen kaart: icoon, naam en status, in dezelfde stijl als de andere rijen. */
 export function ServiceRow({ service, title, status, dot, soon, onPress, last }: {
   service: keyof typeof SERVICES; title?: string; status?: string; dot?: string; /** Komt nog */ soon?: boolean; onPress?(): void; last?: boolean;
 }) {
-  const { name, logo } = SERVICES[service];
+  const { name, line } = SERVICES[service];
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={[title ?? name, status, soon ? 'Binnenkort' : undefined].filter(Boolean).join(', ')}
       style={({ pressed }) => ({ backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent' })}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72, paddingHorizontal: 18, paddingVertical: 10 }}>
-        <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center', opacity: soon ? 0.6 : 1 }}>
-          <Image source={logo} style={{ width: 29, height: 29 }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 66, paddingHorizontal: 18, paddingVertical: 8 }}>
+        {/* Een vakje van lijnen, net als de andere iconen */}
+        <View style={{ width: 26, height: 26, marginHorizontal: 0.5, borderRadius: 8, borderWidth: 1.7, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', opacity: soon ? 0.6 : 1 }}>
+          <Image source={line} style={{ width: 14, height: 14 }} contentFit="contain" />
         </View>
         <View style={{ flex: 1, opacity: soon ? 0.6 : 1 }}>
-          <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, fontWeight: '500' }}>{title ?? name}</Text>
+          <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18 }}>{title ?? name}</Text>
           {status ? (
             <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
               {dot ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: dot }} /> : null}
@@ -51,7 +52,7 @@ export function ServiceRow({ service, title, status, dot, soon, onPress, last }:
         {soon ? <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 16 }}>Binnenkort</Text> : null}
         {onPress ? <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.4)" style={{ marginRight: -6 }} /> : null}
       </View>
-      {last ? null : <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)', marginLeft: 74, marginRight: 18 }} />}
+      {last ? null : <Line icon />}
     </Pressable>
   );
 }
@@ -62,7 +63,7 @@ export function useSyncButton(sync: SyncStatus, syncNow: () => void) {
   useEffect(() => { if (!held) return; const t = setTimeout(() => setHeld(false), 2800); return () => clearTimeout(t); }, [held]);
   const busy = sync.busy || held;
   const button = (
-    <SettingsRow icon={{ ion: 'sync' }} label="Nu bijwerken" chevron={false} last onPress={busy ? undefined : () => { setHeld(true); syncNow(); }}
+    <SettingsRow icon={{ ion: 'sync-outline' }} label="Nu bijwerken" chevron={false} last onPress={busy ? undefined : () => { setHeld(true); syncNow(); }}
       right={busy ? <Loader /> : undefined} />
   );
   return { busy, button };

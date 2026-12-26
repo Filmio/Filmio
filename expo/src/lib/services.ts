@@ -5,7 +5,7 @@ import { buildRow, type Matcher, runLimited, toPosters } from './discover';
 import { loadCatalogue, saveCatalogue } from './catalogue';
 import { cachedHome, saveHome } from './homeCache';
 import { sortPosters } from './sortTitles';
-import { discoverRaw, lookUp, providerIDs } from './tmdb';
+import { discoverRaw, lookUp, networksOf, providerIDs } from './tmdb';
 import type { Movie, PosterItem, Series, TMDBItem } from './types';
 import { posterFromMovie, posterFromSeries, tmdbImage } from './utils';
 
@@ -90,13 +90,13 @@ const numbersOf = async (kind: 'movie' | 'series', s: Known) => s.ids ?? (s.name
 const checks = new Map<string, Promise<PosterItem[] | undefined>>();
 let checksKey = '';
 /** Als titlesOf, maar dan met alles uit de mappen dat volgens het hele aanbod ook echt bij de dienst te zien is. */
-function checkedTitles(kind: 'movie' | 'series', s: Known, m: Matcher, libraryKey: string): Promise<PosterItem[] | undefined> {
+function checkedTitles(kind: 'movie' | 'series', s: Known, m: Matcher, libraryKey: string, /** Ook zonder map in de playlist */ whole = false): Promise<PosterItem[] | undefined> {
   const key = `${libraryKey}|${getPrefs().titleSort}|${getPrefs().metaLang}`;
   if (checksKey !== key) { checks.clear(); checksKey = key; }
   const id = `${s.id}-${kind}`;
   let check = checks.get(id);
   if (!check) {
-    check = compare(kind, s, m).catch(() => undefined);
+    check = compare(kind, s, m, whole).catch(() => undefined);
     checks.set(id, check);
     // Geen verbinding: de volgende keer opnieuw
     check.then((r) => { if (!r && checks.get(id) === check) checks.delete(id); });
@@ -104,9 +104,9 @@ function checkedTitles(kind: 'movie' | 'series', s: Known, m: Matcher, libraryKe
   return check;
 }
 
-async function compare(kind: 'movie' | 'series', s: Known, m: Matcher): Promise<PosterItem[] | undefined> {
+async function compare(kind: 'movie' | 'series', s: Known, m: Matcher, whole: boolean): Promise<PosterItem[] | undefined> {
   const own = inFolders(kind, s, m);
-  const ids = own.length ? await numbersOf(kind, s) : undefined;
+  const ids = own.length || whole ? await numbersOf(kind, s) : undefined;
   if (!ids) return undefined;
   const name = `${s.id}-${kind}`;
   const all = await loadCatalogue(name, kind, ids, s.region ?? 'NL');
@@ -162,6 +162,13 @@ async function titlesOf(kind: 'movie' | 'series', s: Known, m: Matcher, libraryK
 }
 
 export interface ServicePage { id: string; title: string; kind: Kind; items: PosterItem[] }
+/** Het hele aanbod van een dienst, ook wat niet in je playlist staat. Duurt de eerste keer even; undefined als het niet lukt. */
+export async function wholeOffer({ id, kind }: ServicePage, m: Matcher, libraryKey: string): Promise<PosterItem[] | undefined> {
+  const s = SERVICES.find((x) => x.id === id);
+  if (!s) return undefined;
+  const lists = await Promise.all((kind === 'all' ? ['movie', 'series'] as const : [kind]).map((k) => checkedTitles(k, s, m, libraryKey, true)));
+  return lists.every((l) => !!l) ? lists.flat() : undefined;
+}
 /** Titels van een dienst op volgorde van hoe populair ze nu zijn. */
 export async function popularOf({ id, kind, items }: ServicePage, m: Pick<Matcher, 'matchMovie' | 'matchSeries'>): Promise<PosterItem[]> {
   const s = SERVICES.find((x) => x.id === id);
@@ -177,6 +184,31 @@ export async function popularOf({ id, kind, items }: ServicePage, m: Pick<Matche
   return Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.map((l) => l[i])).flat().filter((x) => !!x && own.has(x.id));
 }
 
+/** Zoveel stemmen heeft een titel op zijn minst, zodat je hem waarschijnlijk herkent */
+const KNOWN = '200';
+/**
+ * Titels die echt bij een dienst horen, met een beeld erbij: liefst series die de dienst zelf heeft gemaakt.
+ * makers zijn de nummers waaronder dat gebeurt; die hoeven maar één keer te worden opgezocht.
+ */
+export async function serviceFaces(id: string, makers?: number[]): Promise<{ titles: TMDBItem[]; makers: number[] }> {
+  const s = SERVICES.find((x) => x.id === id);
+  if (!s) return { titles: [], makers: [] };
+  const offered = async (kind: 'movie' | 'series') => {
+    const ids = await numbersOf(kind, s);
+    return ids ? discoverRaw(kind, { with_watch_providers: ids, watch_region: s.region ?? 'NL', sort_by: 'popularity.desc' }) : [];
+  };
+  const shows = makers?.length ? [] : await offered('series');
+  const by = new Set(makers);
+  if (!by.size) await runLimited(shows.slice(0, 14).map((x) => () => networksOf(x.id)), 4, (_, list) => list.forEach((n) => { if (s.folder.test(n.name)) by.add(n.id); }));
+  const own = async (extra: Record<string, string>) => (by.size ? (await discoverRaw('series', { with_networks: [...by].join('|'), sort_by: 'popularity.desc', ...extra })).filter((x) => x.backdropPath) : []);
+  let titles = await own({ 'vote_count.gte': KNOWN });
+  // Een kleine dienst heeft weinig series met veel stemmen
+  if (titles.length < 6) titles = [...titles, ...(await own({})).filter((x) => !titles.some((y) => y.id === x.id))];
+  // Maakt de dienst zelf niets, dan iets bekends uit het aanbod
+  if (titles.length < 3) titles = [...titles, ...shows, ...await offered('movie')].filter((x) => x.backdropPath);
+  return { titles, makers: [...by] };
+}
+
 /** Per pagina wat er het laatst is gevonden, met alle titels erbij */
 const found = new Map<Kind, { key: string; list: FoundService[]; items: Map<string, PosterItem[]>; done: boolean }>();
 const listeners = new Set<() => void>();
@@ -189,7 +221,9 @@ async function search(kind: Kind, m: Matcher, libraryKey: string, key: string, s
   const items = new Map<string, PosterItem[]>();
   const images = new Map<string, string[]>();
   const used = new Set<string>();
-  const before = found.get(kind)?.list ?? [];
+  // Is "Alleen uit mijn playlist" net omgezet, dan klopt de vorige lijst niet meer
+  const last = found.get(kind);
+  const before = last && last.key.includes(':alles') === key.includes(':alles') ? last.list : [];
   const show = (done: boolean) => {
     if (busy.get(kind) !== key) return;
     // Zolang er nog wordt gezocht, blijft staan wat er al stond

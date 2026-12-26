@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Pressable, ScrollView, View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Loader } from '@/components/Loader';
 import { BlurredBackdrop } from '@/components/MediaHome';
@@ -84,11 +84,11 @@ export function Segments<T extends string>({ label, value, options, onChange }: 
   return (
     <View style={{ gap: 9 }}>
       {label ? <Text style={{ color: 'rgba(255,255,255,0.62)', fontSize: 14.5, fontWeight: '600', paddingHorizontal: 6 }}>{label}</Text> : null}
-      <View style={{ flexDirection: 'row', padding: 4, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.1)' }}>
+      <View style={{ flexDirection: 'row', padding: 4, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.12)' }}>
         {options.map((o) => (
           <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: value === o.value }}
-            style={{ flexGrow: 1, height: 40, paddingHorizontal: 8, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: value === o.value ? 'rgba(255,255,255,0.25)' : 'transparent' }}>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 15.5, fontWeight: '600' }}>{o.label}</Text>
+            style={{ flexGrow: 1, height: 40, paddingHorizontal: 8, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: value === o.value ? '#fff' : 'transparent' }}>
+            <Text numberOfLines={1} style={{ color: value === o.value ? '#111' : 'rgba(255,255,255,0.75)', fontSize: 15.5, fontWeight: '600' }}>{o.label}</Text>
           </Pressable>
         ))}
       </View>

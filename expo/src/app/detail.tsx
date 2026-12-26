@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentType, type ReactElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated, Alert, Easing, Linking, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
+  Animated, Alert, Linking, Pressable, ScrollView, Share, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
@@ -20,7 +20,7 @@ import { Theme } from '@/components/theme';
 import { fullParam, Glass, GlassMenu, type MenuAnchor, PosterCard, RatingChips, TitleLogo } from '@/components/ui';
 import { episodeKey, toggleEpisodeReminder, useReminders } from '@/lib/reminders';
 import { artKey, useCustomBackdrop } from '@/lib/customArt';
-import { chooseAndPlay, lastSource, type SourceOption, type SourceRequest, useSourcePrefs } from '@/lib/sources';
+import { chooseAndPlay, lastSource, resumeURL, type SourceOption, type SourceRequest, useSourcePrefs } from '@/lib/sources';
 import type { ServerTitle } from '@/lib/jellyfin';
 import { play } from '@/lib/player';
 import { usePref } from '@/lib/prefs';
@@ -85,6 +85,8 @@ export default function DetailScreen() {
   const [servers, setServers] = useState<ServerTitle[]>();
   const locating = useRef<Promise<ServerTitle[]>>(Promise.resolve([]));
   const [preparing, setPreparing] = useState(false);
+  /** Op de afspeelknop gedrukt voordat alles was opgezocht */
+  const [asked, setAsked] = useState(false);
   const [seasonMeta, setSeasonMeta] = useState<Record<string, TMDB.SeasonEpisode[]>>({});
 
   const kind = subjectKind(subject);
@@ -252,7 +254,7 @@ export default function DetailScreen() {
   const outside = !!(subject.movie ?? subject.series)?.outside;
   const searching = outside && library.hasServer && !servers;
   const canPlay = subject.movie ? !!subject.movie.streamURL : subject.series ? episodes.length > 0 : false;
-  /** Nog aan het zoeken: in de knop draait dan een ringetje */
+  /** Nog aan het zoeken */
   const seeking = preparing || searching || (episodesLoading && !episodes.length);
   const primaryTitle = (() => {
     if (outside && !canPlay && !episodesLoading && !searching) return 'Niet beschikbaar';
@@ -310,8 +312,6 @@ export default function DetailScreen() {
   };
 
   const sourcePrefs = useSourcePrefs();
-  /** Kies je zelf een bron, dan haalt de app elke keer de nieuwste links op. Verder kijken met de vorige bron gaat meteen */
-  const fresh = (resuming: boolean) => sourcePrefs.mode === 'manual' && !(sourcePrefs.resumeLast && resuming);
   /** Bronnen van één server of versie. again: laat de server opnieuw naar links zoeken */
   interface Finder { from: string; find(again: boolean): Promise<SourceOption[]> }
   /** De versies van een film of aflevering op een Jellyfin-server */
@@ -332,37 +332,29 @@ export default function DetailScreen() {
    * Start de film zonder keuze (automatisch, of verder met de vorige bron), dan wacht hij op genoeg om goed te kiezen.
    */
   const open = async (request: Omit<SourceRequest, 'options' | 'later'>, own: SourceOption[], finders: Promise<Finder[]>, otherwise: () => void) => {
-    const go = (options: SourceOption[], later?: SourceRequest['later']) => { if (!left.current) chooseAndPlay({ ...request, options, later }); };
+    const go = (options: SourceOption[], later?: SourceRequest['later'], none?: () => void) => { if (!left.current) chooseAndPlay({ ...request, options, later, none }); };
     if (request.resuming && lastSource(request.key, own)) { go(own); return; }
-    // De pagina zocht je servers al af bij het openen; meestal is dit er dus meteen
-    const known = await inTime(finders, own.length ? 1200 : 25_000, undefined);
-    if (known && !known.length) { if (own.length) go(own); else if (!left.current) otherwise(); return; }
     const manual = sourcePrefs.mode === 'manual';
+    // De pagina zocht je servers al af bij het openen; meestal is dit er dus meteen
+    const known = await inTime(finders, own.length ? 1200 : manual ? 300 : 25_000, undefined);
+    if (known && !known.length) { if (own.length) go(own); else if (!left.current) otherwise(); return; }
     const all = async (list: Finder[], ms: number) => (await Promise.all(list.map((f) => inTime(f.find(false), ms, [])))).flat();
     if (!manual) {
       const theirs = await all(known ?? [], own.length ? 5000 : 60_000);
       if (own.length || theirs.length) go([...own, ...theirs]); else if (!left.current) otherwise();
       return;
     }
-    const again = fresh(!!request.resuming);
-    const search = async (list: Finder[], put: (from: string, options: SourceOption[]) => void, had?: string) => {
+    // Zelf kiezen: de pagina met bronnen meteen openen. Wat een server nog moet opzoeken, komt er daar bij
+    go(own, async (put) => {
+      const list = known ?? await finders;
       await Promise.all(list.map(async (f) => {
-        if (f.from !== had) { const first = await f.find(false); if (first.length) put(f.from, first); }
+        const first = await f.find(false);
+        if (first.length) put(f.from, first);
         // Daarna nog eens opnieuw laten zoeken: er kunnen nieuwe links bij zijn gekomen
-        const newest = again ? await f.find(true) : [];
+        const newest = await f.find(true).catch(() => []);
         if (newest.length) put(f.from, newest);
       }));
-    };
-    // Verder met een bron van je server: dan is die lijst nodig om hem terug te vinden
-    if (own.length && !(request.resuming && sourcePrefs.resumeLast)) { go(own, async (put) => search(known ?? await finders, put)); return; }
-    const list = known ?? [];
-    let first: { from: string; options: SourceOption[] } | undefined;
-    const answers = list.map((f) => f.find(false).then((options) => { if (options.length) first ??= { from: f.from, options }; return options; }));
-    await inTime(Promise.race([Promise.all(answers), ...answers.map((a) => a.then((x) => (x.length ? x : new Promise<never>(() => {}))))]), own.length ? 6000 : 60_000, undefined);
-    if (first) { const got = first; const tagged = got.options.map((o) => ({ ...o, from: got.from })); go([...own, ...tagged], list.length > 1 || again ? (put) => search(list, put, got.from) : undefined); return; }
-    // De server wist nog niets: dan alsnog laten zoeken
-    const late = again ? (await Promise.all(list.map((f) => f.find(true)))).flat() : [];
-    if (own.length || late.length) go([...own, ...late]); else if (!left.current) otherwise();
+    }, otherwise);
   };
 
   /** Bronnen van een film (alle versies uit je playlists), en die van je servers. */
@@ -388,6 +380,10 @@ export default function DetailScreen() {
   const playEpisodeWithSources = async (ep: Episode) => {
     const series = subject.series;
     if (!series) return;
+    // Al eens begonnen: meteen door met de bron die je toen koos
+    const begun = userData.progress[ep.id];
+    const before = begun && !isFinished(begun) ? resumeURL(begun) : undefined;
+    if (before) { playEpisode({ ...ep, streamURL: before }); return; }
     setPreparing(true);
     const number = `S${ep.season}: E${ep.number}`;
     const same = (list: Episode[]) => list.find((x) => x.season === ep.season && x.number === ep.number);
@@ -420,14 +416,16 @@ export default function DetailScreen() {
       key: series.id, title, logoURL: details?.logoURL, wide: true, imageURL: metaFor(ep)?.stillURL ?? ep.imageURL ?? customBackdrop ?? details?.cleanBackdrop ?? backdrop,
       // Dit seizoen nog niet bekeken op de pagina: het beeld van de aflevering dan alsnog opzoeken
       loadImage: tvID && !metaFor(ep)?.stillURL ? async () => (await TMDB.seasonEpisodes(tvID, ep.season)).find((m) => m.number === ep.number)?.stillURL : undefined,
-      resuming: !!p && !isFinished(p) && p.position > 20,
+      resuming: !!p && !isFinished(p) && p.position > 20, episode: number,
     }, own, finders, () => { if (library.onServer(series.playlistID)) nothing(); else playEpisode(ep); }).finally(() => setPreparing(false));
   };
 
   const playPrimary = async () => {
     if (preparing) return;
     const movie = subject.movie;
-    if (movie?.streamURL) {
+    const same = movieResumable ? resumeURL(movieProgress) : undefined;
+    if (movie && same) playMovieSource({ ...movie, streamURL: same });
+    else if (movie?.streamURL) {
       // Met een logo hoort er een beeld zonder tekst bij, anders staat de titel er dubbel
       const scene = customBackdrop ?? details?.cleanBackdrop ?? tmdbBackdrop(subject.tmdb);
       const clean = details?.logoURL ? details.cleanPoster ?? scene : undefined;
@@ -453,6 +451,12 @@ export default function DetailScreen() {
     const timer = setTimeout(() => { started.current = true; playNow.current(); }, 450);
     return () => clearTimeout(timer);
   }, [ready]);
+  // Al gedrukt terwijl de pagina nog zocht: afspelen zodra het kan
+  useEffect(() => {
+    if (!asked || seeking) return;
+    setAsked(false);
+    if (canPlay) playNow.current();
+  }, [asked, seeking, canPlay]);
 
   const share = () => {
     Share.share({ message: full?.tmdbURL ? `${title}\n${full.tmdbURL}` : title }).catch(() => {});
@@ -507,7 +511,7 @@ export default function DetailScreen() {
           {/* Knoppen */}
           <View style={{ paddingHorizontal: PAD, gap: 12 }}>
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-              <PlayButton title={primaryTitle} progress={primaryProgress} busy={seeking} tapped={preparing} disabled={!canPlay} onPress={playPrimary} />
+              <PlayButton title={primaryTitle} progress={primaryProgress} busy={preparing || asked} disabled={!canPlay && !seeking} onPress={() => { if (seeking) setAsked(true); else playPrimary(); }} />
               <CircleButton icon={isFavorite ? 'heart' : 'heart-outline'} color={isFavorite ? '#F0524C' : '#fff'} label={isFavorite ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten'} onPress={() => { if (outside) library.remember(subject); userData.toggleFavorite(itemID); }} />
               {canPlay ? <DownloadButton id={movieDownload?.itemID} seriesID={subject.series?.id} onPress={download} /> : null}
             </View>
@@ -691,31 +695,13 @@ export default function DetailScreen() {
   );
 }
 
-/** Afspeelknop. Tijdens het zoeken wordt alleen het pijltje een draaiend ringetje; de rest van de knop blijft staan. */
-function PlayButton({ title, progress, busy, tapped, disabled, onPress }: { title: string; /** Hoe ver je was, 0 tot 1 */ progress: number; /** Nog aan het zoeken */ busy: boolean; /** Omdat je op de knop drukte */ tapped: boolean; disabled: boolean; onPress(): void }) {
-  const [ring, setRing] = useState(false);
-  const v = useRef(new Animated.Value(0)).current; // 0 = pijltje, 1 = ringetje
-  useEffect(() => {
-    if (busy) {
-      // Is het er zo, dan blijft het pijltje gewoon staan. Bij het openen van de pagina wachten we wat langer
-      const timer = setTimeout(() => {
-        setRing(true);
-        Animated.timing(v, { toValue: 1, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-      }, tapped ? 150 : 600);
-      return () => clearTimeout(timer);
-    }
-    v.stopAnimation();
-    Animated.timing(v, { toValue: 0, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(({ finished }) => { if (finished) setRing(false); });
-  }, [busy, tapped, v]);
-  const appear = (from: number, to: number) => ({ opacity: v.interpolate({ inputRange: [0, 1], outputRange: [from, to] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [from ? 1 : 0.5, to ? 1 : 0.5] }) }] });
+/** Afspeelknop: wit, met hoe ver je was. Zolang hij bezig is, is hij iets doorzichtiger. */
+function PlayButton({ title, progress, busy, disabled, onPress }: { title: string; /** Hoe ver je was, 0 tot 1 */ progress: number; busy: boolean; disabled: boolean; onPress(): void }) {
   return (
     <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ busy, disabled }}
-      style={{ flex: 1, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: progress > 0 ? '#D6D6D6' : '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: disabled && !busy ? 0.45 : 1 }}>
+      style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: progress > 0 ? '#D6D6D6' : '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: disabled ? 0.45 : pressed || busy ? 0.7 : 1 })}>
       {progress > 0 ? <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(8, progress * 100)}%`, backgroundColor: '#fff' }} /> : null}
-      <View style={{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View style={appear(1, 0)}><Ionicons name="play" size={20} color="#000" /></Animated.View>
-        {ring ? <Animated.View style={[StyleSheet.absoluteFill, appear(0, 1)]}><Loader size={22} color="#000" /></Animated.View> : null}
-      </View>
+      <Ionicons name="play" size={20} color="#000" />
       <Text numberOfLines={1} style={{ color: '#000', fontSize: 19, fontWeight: '700' }}>{title}</Text>
     </Pressable>
   );

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { Bouncy, FadeIn } from '@/components/motion';
@@ -10,14 +11,56 @@ import { Theme } from '@/components/theme';
 import { ProgressBar } from '@/components/ui';
 import { type Download, localFile, removeDownload, startDownload, useDownloads } from '@/lib/downloads';
 import { play } from '@/lib/player';
-import { megabytes } from '@/lib/storageInfo';
+import { megabytes, readStorage, type StorageInfo } from '@/lib/storageInfo';
 import { posterFromSeries } from '@/lib/utils';
 import { useLibrary, useUserData } from '@/state/AppState';
 
 const active = (d: Download) => d.state === 'busy' || d.state === 'wait';
 const total = (list: Download[]) => list.reduce((n, d) => n + d.bytes, 0);
 
-/** Downloads (ontwerp C): bovenaan groot wat nu binnenkomt, daaronder wat klaar is. */
+/** Wat ruimte inneemt, van wit naar grijs: dezelfde tint in de balk en voor de naam */
+const PARTS: { label: string; shade: string; size(i: StorageInfo): number }[] = [
+  { label: 'Downloads', shade: 'rgba(255,255,255,1)', size: (i) => i.downloads },
+  { label: 'Cache', shade: 'rgba(255,255,255,0.55)', size: (i) => i.images + i.info + i.web + i.other },
+  { label: 'Bibliotheek', shade: 'rgba(255,255,255,0.28)', size: (i) => i.library },
+];
+
+/** Hoeveel ruimte Watchtivo gebruikt, en waarvoor. */
+function Storage({ downloads }: { /** Verandert het aantal, dan opnieuw meten */ downloads: number }) {
+  const [info, setInfo] = useState<StorageInfo>();
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    // Een verwijderd bestand is niet meteen weg
+    const t = setTimeout(() => { readStorage().then((x) => { if (alive) setInfo(x); }).catch(() => {}); }, 250);
+    return () => { alive = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [downloads]));
+  const parts = info ? PARTS.map((p) => ({ ...p, bytes: p.size(info) })).filter((p) => p.bytes > 0) : [];
+  const sum = parts.reduce((n, p) => n + p.bytes, 0);
+  return (
+    <SettingsCard>
+      <View style={{ paddingHorizontal: 18, paddingTop: 11, paddingBottom: 13, gap: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+          <Text style={{ color: '#fff', fontSize: 32, fontWeight: '700', letterSpacing: -0.8 }}>{info ? megabytes(sum) : '…'}</Text>
+          {info?.free ? <Text style={{ color: Theme.secondaryText, fontSize: 16 }}>{`${megabytes(info.free)} vrij`}</Text> : null}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 3, height: 14, borderRadius: 7, overflow: 'hidden', backgroundColor: sum ? 'transparent' : 'rgba(255,255,255,0.12)' }}>
+          {parts.map((p) => <View key={p.label} style={{ flexGrow: p.bytes / sum, flexBasis: 0, minWidth: 9, backgroundColor: p.shade }} />)}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 7, minHeight: 18 }}>
+          {parts.map((p) => (
+            <View key={p.label} accessible accessibilityLabel={`${p.label}, ${megabytes(p.bytes)}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.shade }} />
+              <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14 }}>{p.label}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    </SettingsCard>
+  );
+}
+
+/** Downloads: bovenaan hoeveel ruimte alles inneemt, dan wat nu binnenkomt en wat klaar is. */
 export function DownloadsPage() {
   const list = useDownloads();
   const library = useLibrary();
@@ -34,15 +77,6 @@ export function DownloadsPage() {
   };
   const label = (d: Download) => [d.request.title, d.request.subtitle].filter(Boolean).join(' · ');
 
-  if (!list.length) {
-    return (
-      <View style={{ alignItems: 'center', gap: 14, paddingTop: 130 }}>
-        <Ionicons name="download-outline" size={54} color="rgba(255,255,255,0.35)" />
-        <Text style={{ color: '#fff', fontSize: 21, fontWeight: '700' }}>Geen downloads</Text>
-      </View>
-    );
-  }
-
   const busy = list.find((d) => d.state === 'busy');
   // De oudste in de wachtrij is als eerste aan de beurt
   const waiting = list.filter((d) => d.state === 'wait').reverse();
@@ -53,24 +87,19 @@ export function DownloadsPage() {
   for (const d of ready) { const k = d.request.seriesID ?? d.id; groups.set(k, [...(groups.get(k) ?? []), d]); }
 
   const seriesArt = (id: string) => { const x = library.series.find((s) => s.id === id); return x ? posterFromSeries(x).posterURL : undefined; };
-  const heading = (title: string, right?: string, press?: () => void) => (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', paddingHorizontal: 6, paddingBottom: 10 }}>
-      <Text style={{ flex: 1, color: '#fff', fontSize: 20, fontWeight: '700' }}>{title}</Text>
-      {right ? <Pressable onPress={press} disabled={!press} hitSlop={12} accessibilityRole="button"><Text style={{ color: press ? '#fff' : Theme.secondaryText, fontSize: 16, fontWeight: press ? '600' : '400' }}>{right}</Text></Pressable> : null}
-    </View>
-  );
+  const edit = { label: editing ? 'Klaar' : 'Wijzig', onPress: () => setEditing(!editing) };
   const row = (d: Download, o: { title: string; sub: string; warn?: boolean; art?: string; icon: keyof typeof Ionicons.glyphMap; onPress(): void; remove: Download[]; cross?: boolean; last: boolean; indent?: boolean }) => {
     const seen = d.state === 'done' && progress[d.id]?.duration ? progress[d.id].position / progress[d.id].duration : 0;
     return (
       <View key={d.id + (o.indent ? '-e' : '')}>
         <Pressable onPress={o.onPress} onLongPress={() => ask(o.remove, o.title)} accessibilityLabel={`${o.title}, ${o.sub}`}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: o.indent ? 34 : 14, paddingRight: 16, paddingVertical: 9, opacity: pressed ? 0.6 : 1 })}>
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: o.indent ? 38 : 18, paddingRight: 16, paddingVertical: 9, opacity: pressed ? 0.6 : 1 })}>
           {editing ? <Pressable onPress={() => ask(o.remove, o.title)} hitSlop={12} accessibilityLabel={`${o.title} verwijderen`}><Ionicons name="remove-circle" size={25} color="#FF6B5E" /></Pressable> : null}
           <View style={{ width: o.indent ? 84 : 92, height: o.indent ? 48 : 58, borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
             {o.art ? <Image source={o.art} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Ionicons name="film-outline" size={22} color="rgba(255,255,255,0.4)" />}
           </View>
           <View style={{ flex: 1, gap: 3 }}>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17, fontWeight: '500' }}>{o.title}</Text>
+            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18 }}>{o.title}</Text>
             <Text numberOfLines={2} style={{ color: o.warn ? '#FFA94D' : 'rgba(255,255,255,0.58)', fontSize: 14 }}>{o.sub}</Text>
             {seen > 0.01 && o.icon === 'play' ? <ProgressBar value={Math.min(1, seen)} height={3} /> : null}
           </View>
@@ -78,16 +107,25 @@ export function DownloadsPage() {
             ? <Pressable onPress={() => removeDownload(d.id)} hitSlop={12} accessibilityLabel={`${o.title} stoppen`}><Ionicons name="close" size={23} color="rgba(255,255,255,0.7)" /></Pressable>
             : <Ionicons name={o.icon} size={22} color="rgba(255,255,255,0.8)" />}
         </Pressable>
-        {o.last ? null : <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)', marginLeft: 120, marginRight: 18 }} />}
+        {o.last ? null : <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.14)', marginLeft: 124, marginRight: 18 }} />}
       </View>
     );
   };
 
   return (
     <>
+      <Storage downloads={ready.length} />
+      {!list.length ? (
+        <SettingsCard>
+          <View style={{ height: 150, alignItems: 'center', justifyContent: 'center', gap: 11 }}>
+            <Ionicons name="download-outline" size={38} color="rgba(255,255,255,0.45)" />
+            <Text style={{ color: '#fff', fontSize: 18, fontWeight: '600' }}>Geen downloads</Text>
+          </View>
+        </SettingsCard>
+      ) : null}
       {busy ? (
         <FadeIn distance={10}>
-          <View style={{ height: 230, borderRadius: 30, overflow: 'hidden', backgroundColor: '#34506B' }}>
+          <View style={{ height: 230, borderRadius: 28, overflow: 'hidden', backgroundColor: '#34506B' }}>
             {busy.request.imageURL ? <Image source={busy.request.imageURL} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} /> : null}
             <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0.1)', 'rgba(0,0,0,0.85)']} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
             <View style={{ flex: 1, padding: 18, justifyContent: 'space-between' }}>
@@ -113,23 +151,15 @@ export function DownloadsPage() {
       ) : null}
 
       {waiting.length ? (
-        <View>
-          {heading('In de wachtrij', `${waiting.length}`)}
-          <SettingsCard>{waiting.map((d, i) => row(d, { title: d.request.title, sub: d.request.subtitle ?? 'Film', art: d.request.imageURL, icon: 'close', cross: true, onPress: () => ask([d], label(d)), remove: [d], last: i === waiting.length - 1 }))}</SettingsCard>
-        </View>
+        <SettingsCard title={`In de wachtrij · ${waiting.length}`}>{waiting.map((d, i) => row(d, { title: d.request.title, sub: d.request.subtitle ?? 'Film', art: d.request.imageURL, icon: 'close', cross: true, onPress: () => ask([d], label(d)), remove: [d], last: i === waiting.length - 1 }))}</SettingsCard>
       ) : null}
 
       {failed.length ? (
-        <View>
-          {heading('Niet gelukt', ready.length ? undefined : editing ? 'Klaar' : 'Wijzig', () => setEditing(!editing))}
-          <SettingsCard>{failed.map((d, i) => row(d, { title: d.request.title, sub: [d.request.subtitle, 'Tik om opnieuw te proberen'].filter(Boolean).join(' · '), warn: true, art: d.request.imageURL, icon: 'refresh', onPress: () => startDownload(d.request), remove: [d], last: i === failed.length - 1 }))}</SettingsCard>
-        </View>
+        <SettingsCard title="Niet gelukt" action={ready.length ? undefined : edit}>{failed.map((d, i) => row(d, { title: d.request.title, sub: [d.request.subtitle, 'Tik om opnieuw te proberen'].filter(Boolean).join(' · '), warn: true, art: d.request.imageURL, icon: 'refresh', onPress: () => startDownload(d.request), remove: [d], last: i === failed.length - 1 }))}</SettingsCard>
       ) : null}
 
       {ready.length ? (
-        <View>
-          {heading(`Klaar om te kijken · ${megabytes(total(ready))}`, editing ? 'Klaar' : 'Wijzig', () => setEditing(!editing))}
-            <SettingsCard>
+            <SettingsCard title="Klaar" action={edit}>
               {[...groups].map(([key, items], g) => {
                 const lastGroup = g === groups.size - 1;
                 const d = items[0];
@@ -145,7 +175,6 @@ export function DownloadsPage() {
                 );
               })}
             </SettingsCard>
-        </View>
       ) : null}
     </>
   );

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
-import { SettingsCard, SettingsSwitch } from '@/components/settingsUI';
+import { SettingsCard, SwitchRow } from '@/components/settingsUI';
 import { askPermission, useEpisodeAlerts } from '@/lib/episodeAlerts';
 import { setPrefs, usePrefs } from '@/lib/prefs';
 import { cancelReminder, cancelReminders, nextDaily, useReminders } from '@/lib/reminders';
@@ -55,19 +55,11 @@ export function NotificationsPage() {
     }),
   ].sort((a, b) => a.at - b.at);
 
-  const toggle = (key: 'notifyReminders' | 'notifyEpisodes', label: string, icon: keyof typeof Ionicons.glyphMap) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 66, paddingHorizontal: 18, gap: 14 }}>
-      <View style={{ width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}><Ionicons name={icon} size={22} color="#fff" /></View>
-      <Text style={{ flex: 1, color: '#fff', fontSize: 18 }}>{label}</Text>
-      <SettingsSwitch value={prefs[key]} onValueChange={(v) => turn(key, v)} accessibilityLabel={label} />
-    </View>
-  );
   return (
     <>
-      <SettingsCard>
-        {toggle('notifyReminders', 'Herinneringen', 'notifications-outline')}
-        <Line left={74} />
-        {toggle('notifyEpisodes', 'Nieuwe afleveringen', 'tv-outline')}
+      <SettingsCard title="Meldingen">
+        <SwitchRow icon={{ ion: 'notifications-outline' }} label="Herinneringen" value={prefs.notifyReminders} onChange={(on) => turn('notifyReminders', on)} />
+        <SwitchRow icon={{ ion: 'tv-outline' }} label="Nieuwe afleveringen" value={prefs.notifyEpisodes} onChange={(on) => turn('notifyEpisodes', on)} last />
       </SettingsCard>
       <SettingsCard title="Gepland">
         {!planned.length ? <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: 17, paddingHorizontal: 20, paddingVertical: 14 }}>Niets gepland</Text> : null}
@@ -78,7 +70,7 @@ export function NotificationsPage() {
                 {p.art ? <Image source={p.art} style={p.fit === 'cover' ? StyleSheet.absoluteFill : { width: 48, height: 34 }} contentFit={p.fit} /> : <Ionicons name={p.icon} size={21} color="rgba(255,255,255,0.6)" />}
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17, fontWeight: '500' }}>{p.title}</Text>
+                <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18 }}>{p.title}</Text>
                 <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14 }}>{p.sub.filter(Boolean).join(' · ')}</Text>
               </View>
               {p.remove ? <Pressable onPress={p.remove} hitSlop={12} accessibilityLabel={`Herinnering voor ${p.title} verwijderen`}><Ionicons name="close" size={22} color="rgba(255,255,255,0.7)" /></Pressable> : null}

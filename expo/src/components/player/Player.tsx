@@ -20,7 +20,7 @@ import { localFile, useDownloads } from '@/lib/downloads';
 import { findTrack, languageName, LANGUAGES, trackNames, usePrefs } from '@/lib/prefs';
 import { type Chapter, chapterSegments, episodeSegments, merge, type Segment, segmentAt, timelineMarks } from '@/lib/segments';
 import { type ChosenSubtitle, chosenSubtitle, type Cue, keepSubtitle, type OnlineSubtitle, onlineSubtitlesReady, openSubtitle, searchSubtitles, SubtitleError, type SubtitleTarget, useCue } from '@/lib/openSubtitles';
-import { formatSize, sortSources, techFromName } from '@/lib/sources';
+import { formatSize, sameSource, sortSources, techFromName } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
 import { episodeDisplayTitle, metaLine, stash, tmdbYear } from '@/lib/utils';
 import { SubtitleText } from '@/components/SubtitleText';
@@ -28,7 +28,7 @@ import { useLibrary, useUserData } from '@/state/AppState';
 import { AppleSurface } from './AppleSurface';
 import { useFreeRotation } from '@/lib/orientation';
 import { serverItem, withoutVersion } from '@/lib/jellyfin';
-import { useScrobble, useServerReport } from '@/lib/scrobble';
+import { useScrobble } from '@/lib/scrobble';
 import { channelSources } from '@/components/live/sources';
 import { castAvailable, connectCast, findDevices, stopCast, useCast } from '@/lib/cast';
 import { CastSurface } from './CastSurface';
@@ -487,7 +487,6 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
 
 
   // MARK: Trakt en Simkl: doorgeven wat je kijkt, terwijl je kijkt
-  useServerReport({ url: request.url, active: vod && known, playing, position: time.position });
   useScrobble({
     item: `${request.itemID}|${episode?.id ?? ''}`, active: vod && known && (!request.seriesID || !!episode), playing,
     percent: time.duration > 0 ? (time.position / time.duration) * 100 : 0, finished: (percent) => percent > 93,
@@ -568,7 +567,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     }
     if (!chosenTracks.current.subtitles && t.subtitles.length) {
       chosenTracks.current.subtitles = true;
-      const wanted = choices.subtitles === 'always' || choices.subtitles === (live ? 'live' : 'vod');
+      const wanted = !live && choices.subtitles === 'vod';
       const pick = (wanted ? findTrack(t.subtitles, choices.subtitleLang) : undefined)
         ?? (choices.forced ? findTrack(t.subtitles, choices.subtitleLang || 'nl', true) : undefined);
       if (pick && pick.id !== t.subtitleID) { selectSubtitle(pick.id); next.subtitleID = pick.id; }
@@ -641,6 +640,34 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     return () => clearTimeout(t);
   }, [sleep]);
 
+  const current = useRef(request);
+  current.current = request;
+  const closed = useRef(false);
+  useEffect(() => { closed.current = false; return () => { closed.current = true; }; }, []);
+  /** De server kent dit nummer niet meer: zoek dezelfde bron opnieuw op, en anders neemt de server de eerste die er wel is. */
+  const findAgain = async (was: PlaybackRequest, other: string, startAt: number) => {
+    const here = serverItem(was.url);
+    const list = here ? await Promise.race([library.versions(here.playlist, here.item, true).catch(() => []), new Promise<never[]>((done) => setTimeout(() => done([]), 20_000))]) : [];
+    // Ondertussen iets anders gekozen
+    if (current.current !== was || closed.current) return;
+    const again = sameSource(was.seriesID ?? was.itemID, list);
+    switchTo({ ...was, url: again && again.url !== was.url ? again.url : other, startAt });
+  };
+
+  // Verder met een bron van je server: ondertussen kijken of hij daar nog zo heet, dan hoef je niet op een foutmelding te wachten
+  useEffect(() => {
+    const was = current.current;
+    const here = was.startAt && !live && !file ? serverItem(was.url) : undefined;
+    const version = was.url.match(/[?&]mediaSourceId=([^&]+)/i)?.[1];
+    if (!here || !version) return;
+    library.versions(here.playlist, here.item).then((list) => {
+      if (current.current !== was || closed.current || ran.current === was.itemID || !list.length || list.some((x) => x.url.includes(version))) return;
+      const again = sameSource(was.seriesID ?? was.itemID, list);
+      if (again) switchTo({ ...was, url: again.url });
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // MARK: Meldingen van de speler
   const onStatus = (next: 'loading' | 'ready' | 'error', message?: string) => {
     if (next === 'error' && live && !casting && !wantsPlay.current && started) {
@@ -663,7 +690,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       if (!known && !revivals.current.length && (engine !== 'apple' || appleCanOpen(request.url)) && revive()) return;
       // De gekozen versie bestaat op de server niet meer: dan de eerste die er wel is
       const other = withoutVersion(request.url);
-      if (other) { switchTo({ ...request, url: other, startAt: time.position || request.startAt }); return; }
+      if (other) { setStatus('loading'); findAgain(request, other, time.position || request.startAt || 0); return; }
       setErrorText(engine === 'apple' && !appleCanOpen(request.url)
         ? `Dit is een .${fileType(request.url)}-bestand. Dat speelt pas in de eigen Watchtivo-app, niet in Expo Go.`
         : message ?? 'Deze stream kan niet worden afgespeeld.');
@@ -829,30 +856,37 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   ];
   /** 1 of 0,5 s */
   const seconds = (n: number) => `${n.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
-  const firstLanguage = choices.subtitleLang || choices.metaLang.slice(0, 2);
-  const onlineItems = (language: string): MenuItem[] => {
-    const list = results[language];
-    if (list === undefined) return [{ key: 'busy', label: 'Zoeken…', dimmed: true, stay: true }];
-    if (list === 'failed') return [{ key: 'again', label: 'Zoeken lukt niet, probeer opnieuw', stay: true, onPress: () => { lookFor(language).catch(() => {}); } }];
-    if (!list.length) return [{ key: 'none', label: `Niets in het ${languageName(language) ?? language}`, dimmed: true, stay: true }];
-    return list.map((s) => ({ key: String(s.fileID), label: s.label, note: s.uses ? `${s.uses < 10_000 ? s.uses.toLocaleString('nl-NL') : `${Math.round(s.uses / 1000)}k`}×` : undefined, checked: mine?.fileID === s.fileID, onPress: () => { showOnline({ fileID: s.fileID, label: `${languageName(language) ?? ''} ${s.label}`.trim(), offset: 0 }, request.itemID).catch(() => {}); } }));
+  /** Je eigen taal, en Engels: daar is bijna altijd iets in te vinden */
+  const firstLanguages = [...new Set([choices.subtitleLang || choices.metaLang.slice(0, 2), 'en'])];
+  /** Wat er in deze talen is gevonden: de naam van de taal, met erachter hoe vaak hij is opgehaald */
+  const onlineItems = (languages: string[]): MenuItem[] => {
+    const lists = languages.map((l) => results[l]);
+    const items = lists.flatMap((list, i): MenuItem[] => (Array.isArray(list) ? list.slice(0, i ? 4 : undefined).map((s) => {
+      const label = languageName(languages[i]) ?? languages[i];
+      return { key: String(s.fileID), label, note: s.uses.toLocaleString('nl-NL'), noteIcon: 'download', checked: mine?.fileID === s.fileID, onPress: () => { showOnline({ fileID: s.fileID, label, offset: 0 }, request.itemID).catch(() => {}); } };
+    }) : []));
+    if (lists.includes(undefined)) items.push({ key: 'busy', label: 'Zoeken…', dimmed: true, stay: true });
+    else if (!items.length && lists.includes('failed')) items.push({ key: 'again', label: 'Zoeken lukt niet, probeer opnieuw', stay: true, onPress: () => search(languages) });
+    else if (!items.length) items.push({ key: 'none', label: 'Geen ondertitels gevonden', dimmed: true, stay: true });
+    return items;
   };
+  const search = (languages: string[]) => languages.forEach((l) => { lookFor(l).catch(() => {}); });
   const menuItems: MenuItem[] = menu?.kind === 'cast' ? castItems : menu?.kind === 'subtitles'
     ? [
+        ...(canSearch ? [{ key: 'search', label: 'OpenSubtitles', icon: 'web' as const, onOpen: () => search(firstLanguages), items: [
+          ...onlineItems(firstLanguages),
+          { key: 'languages', label: 'Andere taal', icon: 'translate' as const, items: LANGUAGES.filter((l) => !firstLanguages.includes(l.code)).map((l) => ({ key: l.code, label: l.name, onOpen: () => search([l.code]), items: onlineItems([l.code]) })) },
+        ] } satisfies MenuItem] : []),
         { key: 'off', label: 'Uit', checked: !tracks.subtitleID && !mine, onPress: () => { stopOnline(); selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
         ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { stopOnline(); selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
         ...(mine ? [
-          { key: 'online', label: mine.label, note: 'Online', checked: true, stay: true },
+          { key: 'online', label: mine.label, note: 'Online', noteIcon: 'web', checked: true, stay: true },
           { key: 'shift', label: 'Gelijkzetten', icon: 'timer-outline' as const, note: seconds(mine.offset), items: [
             { key: 'now', label: mine.offset ? `Staat ${seconds(Math.abs(mine.offset))} ${mine.offset > 0 ? 'later' : 'eerder'}` : 'Staat gelijk met de film', dimmed: true, stay: true },
             ...([-0.5, -0.1, 0.1, 0.5] as const).map((by) => ({ key: String(by), label: `${seconds(Math.abs(by))} ${by > 0 ? 'later' : 'eerder'}`, icon: (by > 0 ? 'plus' : 'minus') as MenuItem['icon'], stay: true, onPress: () => shiftOnline(by) })),
             { key: 'zero', label: 'Weer op 0,0 s', icon: 'restore' as const, dimmed: !mine.offset, stay: true, onPress: () => shiftOnline(0) },
           ] },
         ] satisfies MenuItem[] : []),
-        ...(canSearch ? [{ key: 'search', label: 'Online zoeken', icon: 'magnify' as const, onOpen: () => { lookFor(firstLanguage).catch(() => {}); }, items: [
-          ...onlineItems(firstLanguage),
-          { key: 'languages', label: 'Andere taal', icon: 'translate' as const, items: LANGUAGES.filter((l) => l.code !== firstLanguage).map((l) => ({ key: l.code, label: l.name, onOpen: () => { lookFor(l.code).catch(() => {}); }, items: onlineItems(l.code) })) },
-        ] } satisfies MenuItem] : []),
       ]
     : menu?.kind === 'audio'
       ? tracks.audio.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.audioID === t.id, onPress: () => { surface.current?.selectAudio(t.id); setTracks((x) => ({ ...x, audioID: t.id })); } }))
@@ -883,7 +917,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   // Ondertitels schuiven rustig mee als de bediening verschijnt of verdwijnt
   const controls = visible && !locked && panel !== 'episodes';
   const cueShift = useRef(new Animated.Value(0)).current;
-  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 : 0) + (card ? CARD_HEIGHT + 12 : skipButton ? 52 : 0));
+  /** Rechtop staat de aflevering op een eigen regel; wat boven de knoppen hangt, schuift dan mee */
+  const extra = !landscape && !live && subtitle ? 22 : 0;
+  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 + extra : 0) + (card ? CARD_HEIGHT + 12 : skipButton ? 52 : 0));
   useEffect(() => { Animated.timing(cueShift, { toValue: cueTo, duration: reduceMotion() ? 0 : 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [cueTo, cueShift]);
   const shownCue = mine ? onlineCue : cue;
   const cueStyle = choices.subtitleStyle.system ? { position: 'bottom' as const, margin: 0 } : choices.subtitleStyle;
@@ -936,7 +972,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
         )}
       </Animated.View>
 
-      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 : 14)} />
+      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 + extra : 14)} />
 
       <NextCard next={card} left={time.duration - time.position} total={time.duration - nextFrom} auto={choices.autoNext} right={insets.right + 24} bottom={Math.max(insets.bottom, 14) + 10} width={Math.min(356, width - insets.left - insets.right - 48)}
         onPlay={() => { if (following) pickEpisode(following).catch(() => {}); }} onDismiss={() => setNoCard(request.itemID)} />

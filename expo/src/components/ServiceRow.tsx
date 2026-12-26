@@ -23,7 +23,7 @@ export const ServiceFace = memo(function ServiceFace({ title, image }: { title?:
   );
 });
 
-/** Diensten of filmreeksen naast elkaar; elke tegel wisselt rustig tussen de titels ervan, of toont je eigen foto. */
+/** Diensten of filmreeksen naast elkaar; een filmreeks wisselt rustig tussen zijn films, een dienst toont het beeld van vandaag of je eigen foto. */
 export function ServiceRow({ heading, services, live, onOpen }: { heading: string; services: Service[]; /** Alleen wisselen zolang je de pagina ziet */ live: boolean; onOpen(s: Service): void }) {
   const own = useServiceImages();
   const untitled = useUntitledServices();

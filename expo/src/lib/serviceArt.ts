@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import AsyncStorage from '@/lib/store';
 
 /**
- * Eigen foto per streamingdienst (Bewerken → Diensten, ingedrukt houden). Zonder foto wisselt de tegel zelf van beeld.
+ * Eigen foto per streamingdienst (Bewerken → Diensten, ingedrukt houden). Zonder foto krijgt de tegel elke dag een ander beeld (serviceDay).
  * We bewaren alleen de bestandsnaam: de map van de app krijgt bij een update van iOS soms een ander adres.
  */
 const KEY = 'watchtivo.serviceImages';
@@ -22,7 +22,7 @@ const drop = (name?: string) => {
   try { const f = new File(Paths.document, name); if (f.exists) f.delete(); } catch { /* opruimen is optioneel */ }
 };
 
-/** uri: de gekozen foto; zonder uri weer wisselende beelden. */
+/** uri: de gekozen foto; zonder uri weer elke dag een ander beeld. */
 export async function setServiceImage(id: string, uri?: string) {
   await ready;
   const { [id]: old, ...rest } = names;

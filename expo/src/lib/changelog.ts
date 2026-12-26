@@ -26,6 +26,85 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.104.0', date: '2026-12-26', title: "Different titles in every row, and OpenSubtitles",
+    intro: "Films and Series show much more of what you have, because every row is different. Finding subtitles and choosing a source are simpler too.",
+    improved: [
+      { title: "Every title once on the page", text: "A film that is both action and thriller used to show up in both rows, and new titles were also in Recent toegevoegd. On Films and Series a title is now only in one category: the highest one it belongs to. The next rows show other titles instead. Tap the arrow next to a category to see everything in it, including titles you already saw higher up. Only if you have very few titles in a category, some may still appear twice." },
+      { title: "Choose source opens at once", text: "When you tap Afspelen and still have to choose a source, that page now always opens right away, also for titles that are only on your media server. The sources appear as soon as they are found. If there turns out to be only one, it starts by itself." },
+      { title: "One loading icon everywhere", text: "Next to Andere bronnen you now see the same loading icon as in the rest of the app. The play button on the page of a film or series no longer has a spinning ring in it. Tap it while the page is still loading and your film starts as soon as it can." },
+      { title: "OpenSubtitles in the player", text: "The subtitles menu in the player now has OpenSubtitles at the top, instead of Online zoeken at the bottom. Open it and you see what is available: just the name of the language, with next to it how many times that subtitle has been downloaded. Tap one and it is on. You see your own subtitle language and English; other languages are under Andere taal. The one that best fits your file is at the top." },
+      { title: "Everything a streaming service has", text: "If you turned off Alleen uit mijn playlist, the page of a streaming service now shows everything that service offers, not only the best known titles. The first time this takes a moment to load." },
+    ],
+    fixed: [
+      { title: "Alleen uit mijn playlist works right away", text: "In Settings, Synchroniseren, this switch decides whether you only see films and series from your playlist, or everything. After changing it, the big slide, Trending and the categories on Films and Series stayed the same until your content was loaded again. Now those pages and the streaming services change immediately." },
+    ],
+  },
+  {
+    version: '1.103.0', date: '2026-12-26', title: "Resume with the source you chose",
+    intro: "You choose a source once. After that, a film or episode simply continues with that source.",
+    improved: [
+      { title: "One setting for resuming", text: "In Settings, Videospeler, there were two switches that did almost the same: Laatste bron hervatten and Direct verder kijken. Only Laatste bron hervatten is left. When it is on, both Verder kijken and the Hervat button on the page of a film or series continue right away with the source you chose before. When it is off, you choose a source every time." },
+      { title: "Subtitles: on or off for films and series", text: "In Settings, Videospeler, the choice Ondertitels is now simply Uit or Films & series. The options for live TV and Altijd are gone. If you had chosen Altijd, it is now Films & series. While watching a channel you can still turn on subtitles yourself in the player." },
+      { title: "Clearer settings", text: "In Settings, Videospeler, the switch that skips intros by itself is called Intro automatisch overslaan again. In Settings, Weergave, the choices for Score are now in the order IMDb, TMDB and Rotten Tomatoes, and the explanation below it is gone." },
+    ],
+    fixed: [
+      { title: "No more choosing the same source again", text: "With Bronkeuze set to Handmatig, the Hervat button could still ask you to choose a source, because a media server sometimes gives the same source a new number. The app now remembers the source itself, so Hervat starts right away." },
+      { title: "The same source is found again", text: "If a media server no longer knows the old link, the player looks for the same source in the new list and continues where you were. Before, it took whatever the server listed first. Only if your source is really gone, you get another one." },
+      { title: "A first time stays a first time", text: "If a film or episode is in Verder kijken because you watched it somewhere else, for example through Trakt, you have not chosen a source here yet. Then you still get to choose one the first time." },
+    ],
+  },
+  {
+    version: '1.102.0', date: '2026-12-26', title: "A new image for every streaming service, every day",
+    intro: "The row with streaming services on Films and Series is calmer, and the images now really belong to the service.",
+    improved: [
+      { title: "One image a day", text: "The tiles under Streamingdiensten used to change image every few seconds. Each service now keeps the same image all day, and gets a different one the next day. It takes at least ten days before the same title comes back, unless a service only has a few." },
+      { title: "Images from the service itself", text: "The image now comes from a series the service made itself, preferably without any text in it. If a service does not make its own series, you see a well-known title from what it offers. Two services never show the same title on the same day." },
+      { title: "Your own photo still goes first", text: "Did you choose your own photo for a service? That stays. You can change it in Bewerken, Diensten: hold a service to choose a photo, or choose Elke dag een ander beeld to go back." },
+    ],
+  },
+  {
+    version: '1.101.1', date: '2026-12-26', title: "Episode below the title",
+    intro: "Small changes in the player and on the Tracking page.",
+    improved: [
+      { title: "Season and episode below the title", text: "While you watch a series, the season, episode number and episode name are now below the name of the series instead of above it. When you hold your iPhone upright, that line gets the full width, so long episode names stay readable." },
+      { title: "Matching icons on the Tracking page", text: "MDBList, Trakt and Simkl now have an icon in the same thin line style as the rest of Settings, instead of a solid white circle." },
+    ],
+  },
+  {
+    version: '1.101.0', date: '2026-12-26', title: "Storage and downloads together",
+    intro: "Your downloads and the space they use are now on one page, and the app keeps its own cache tidy.",
+    improved: [
+      { title: "One page for downloads and storage", text: "Open Settings, Downloads. At the top you see how much space Watchtivo uses, how much is still free on your iPhone, and how it is divided over downloads, cache and your library. Your downloads are right below. The separate page Opslagbeheer is gone from Settings." },
+      { title: "The cache cleans itself", text: "The button to clear the cache is gone, because you no longer need it. Every 30 days the app removes saved images and film details by itself, and images never take up more than about 1 GB. They are fetched again when you need them. Without an internet connection the app waits, so you never end up without posters. Your downloads, sources, profiles, favourites and viewing progress are never touched." },
+      { title: "Watch progress no longer goes through Jellyfin", text: "The option to sync watch progress is gone from Jellyfin accounts, and Watchtivo no longer exchanges what you watch with that server. Your progress stays in the app, and Trakt, Simkl and MDBList keep it in sync if you linked one of them in Settings, Tracking." },
+    ],
+  },
+  {
+    version: '1.100.0', date: '2026-12-26', title: "One style for all settings",
+    intro: "Every settings page now looks and works the same, from the main page to the smallest page inside it.",
+    improved: [
+      { title: "The same look on every page", text: "Settings used to mix several styles: some headings were small and grey, others large, and only some rows had an icon. Now every group has a large heading above its card, and every setting has its own icon in front." },
+      { title: "Shorter names that fit on one line", text: "Long names and choices no longer break off. For example, Videospeler films & series is now Speler films (it still covers series too), and Versies sorteren is now Sorteren under the heading Versies. All settings are still on the same page as before." },
+      { title: "Clear buttons", text: "The most important button on a page, such as Opslaan, Verbinden or Account toevoegen, is always white. Anything that deletes or clears is always red, and is separate from the save button so you do not tap it by accident." },
+      { title: "Edit content is easier to follow", text: "In Settings, Synchroniseren, Inhoud bewerken, hidden folders now stay in their place in a lighter shade, instead of moving to a list at the bottom. Tap the eye to show or hide a folder, tap the name to rename it. Alles tonen and Alles verbergen now work per playlist." },
+      { title: "Your sources at a glance", text: "On the Bronnen page the type of account is below its name, with a coloured dot that shows whether it works. If something is wrong, such as an expired account, it says so there." },
+    ],
+    fixed: [
+      { title: "Back button when choosing rows", text: "The pages where you choose which rows you see on Films and Series had a check mark on the right to close them, while all other pages have a back button on the left. They now have the back button too. Your choices are saved right away, as before." },
+    ],
+  },
+  {
+    version: '1.99.0', date: '2026-12-26', title: "See what takes up space",
+    intro: "The storage page is new: one bar shows what Watchtivo uses on your iPhone, and what you get back by clearing the cache.",
+    added: [
+      { title: "New storage page", text: "Open Settings, Opslagbeheer. At the top you see how much Watchtivo uses in total and how much is still free on your iPhone. The bar below shows how that is divided over downloads, images, your library, film details and temporary files. Tap Downloads to go straight to your downloads." },
+      { title: "Know what clearing gives back", text: "Next to Cache wissen you now see how much space it frees up. Only images and film details are cleared, and the app fetches those again by itself. Your sources, profiles, favourites, viewing progress and downloads stay." },
+    ],
+    improved: [
+      { title: "No more Premium in Settings", text: "The Premium row at the bottom of Settings only led to a page saying it was coming later, so it is gone for now. Everything you could use before still works." },
+    ],
+  },
+  {
     version: '1.98.0', date: '2026-12-25', title: "Faster everywhere",
     intro: "The app reacts sooner when you tap something, sources open right away, and the page of a film or series shows the best trailers.",
     improved: [

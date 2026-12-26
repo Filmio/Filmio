@@ -72,7 +72,7 @@ export default function SetupScreen() {
     save();
     setTimeout(() => { picked.current = false; if (!next) { finish(); return; } setFrom(1); setStep(next); }, 260);
   };
-  const saveSubs = (code: string) => setPrefs(code ? { subtitleLang: code, subtitles: prefs.subtitles === 'off' ? 'vod' : prefs.subtitles } : { subtitleLang: '', subtitles: 'off' });
+  const saveSubs = (code: string) => setPrefs(code ? { subtitleLang: code, subtitles: 'vod' } : { subtitleLang: '', subtitles: 'off' });
 
   if (step === 'audio') return (
     <SetupStep key={step} {...frame} title="Standaard audiotaal" text={`De taal van het geluid bij films en series.\n${LATER}`} onSkip={() => go(at + 1)}>
@@ -90,7 +90,6 @@ export default function SetupScreen() {
       <Segments label="Grootte" value={String(prefs.subtitleStyle.size)} options={SIZES} onChange={(size) => setSubtitleStyle({ size: Number(size), system: false })} />
       <Segments label="Stijl" value={lookOf(prefs.subtitleStyle)} onChange={(look) => setSubtitleStyle({ ...LOOKS[look], system: false })}
         options={[{ value: 'shadow', label: 'Schaduw' }, { value: 'box', label: 'Vlak' }, { value: 'yellow', label: 'Geel' }]} />
-      <Segments label="Tonen bij" value={prefs.subtitles === 'off' ? undefined : prefs.subtitles} onChange={(subtitles) => setPrefs({ subtitles })} options={[{ value: 'vod', label: 'Films en series' }, { value: 'live', label: 'Live tv' }, { value: 'always', label: 'Altijd' }]} />
     </SetupStep>
   );
 }

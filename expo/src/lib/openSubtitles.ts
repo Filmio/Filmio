@@ -12,12 +12,12 @@ import { fetchWithTimeout, J, type Json } from './utils';
 const API = 'https://api.opensubtitles.com/api/v1';
 const HEADERS = { 'Api-Key': OPENSUBTITLES_KEY, 'User-Agent': 'Watchtivo v1.0', 'X-User-Agent': 'Watchtivo v1.0', Accept: 'application/json' };
 export const onlineSubtitlesReady = OPENSUBTITLES_KEY.length > 0;
-/** Zoveel resultaten staan er hooguit in het menu */
-const RESULTS = 12;
+/** Zoveel resultaten per taal staan er hooguit in het menu */
+const RESULTS = 8;
 /** Sommige talen heten daar anders */
 const CODES: Record<string, string> = { pt: 'pt-br,pt-pt', zh: 'zh-cn,zh-tw' };
 
-export interface OnlineSubtitle { fileID: number; label: string; /** Zo vaak is hij gebruikt */ uses: number }
+export interface OnlineSubtitle { fileID: number; /** Zo vaak is hij opgehaald door gebruikers van OpenSubtitles */ uses: number }
 export interface Cue { start: number; end: number; text: string }
 /** Welke film of aflevering; tmdb is bij een aflevering het nummer van de serie */
 export interface SubtitleTarget { tmdb: number; season?: number; episode?: number }
@@ -53,10 +53,9 @@ export async function searchSubtitles(target: SubtitleTarget, language: string, 
     const machine = a.ai_translated === true || a.machine_translated === true;
     const uses = J.int(a.download_count) ?? 0;
     const shared = [...words(release)].filter((w) => mine.has(w)).length;
-    const label = `${[q, k].filter(Boolean).join(' ') || release.replace(/[._]+/g, ' ').trim() || 'Ondertitel'}${a.hearing_impaired === true ? ' (SDH)' : ''}${machine ? ' (vertaald)' : ''}`;
     const score = shared * 2 + (k && k === kind ? 4 : 0) + (q && q === quality ? 2 : 0) + Math.log10(uses + 1) + (a.from_trusted === true ? 1 : 0) - (a.hearing_impaired === true ? 3 : 0) - (machine ? 8 : 0);
-    return [{ fileID, label, uses, score }];
-  }).sort((a, b) => b.score - a.score).slice(0, RESULTS).map(({ fileID, label, uses }): OnlineSubtitle => ({ fileID, label, uses }));
+    return [{ fileID, uses, score }];
+  }).sort((a, b) => b.score - a.score).slice(0, RESULTS).map(({ fileID, uses }): OnlineSubtitle => ({ fileID, uses }));
   found.set(key, list);
   return list;
 }

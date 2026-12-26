@@ -12,20 +12,21 @@ import { DownloadsPage } from '@/components/settings/DownloadsPage';
 import { MdbListPage } from '@/components/settings/MdbListPage';
 import { SimklPage, TraktPage } from '@/components/settings/CodePage';
 import { NotificationsPage } from '@/components/settings/NotificationsPage';
-import { StoragePage, WatchStatePage } from '@/components/settings/OtherPages';
+import { WatchStatePage } from '@/components/settings/OtherPages';
 import { ButtonsPage, LanguagePage, PicturePage, PlayerPage, SubtitlesPage } from '@/components/settings/PlayerPages';
-import { SettingsCard, SettingsRow, SettingsScreen, SettingsSwitch } from '@/components/settingsUI';
+import { SettingsCard, SettingsScreen, SwitchRow } from '@/components/settingsUI';
+import { BigButton } from '@/components/settings/LinkedService';
 import { Theme } from '@/components/theme';
 import { ProfileAvatar } from '@/components/ui';
 import { type Profile, useSettings } from '@/state/AppState';
 
 const PAGES: Record<string, [title: string, page: ComponentType]> = {
   verbindingen: ['Bronnen', AccountsPage], inhoud: ['Synchroniseren', ContentPage], overzicht: ['Overzicht bewerken', LayoutPages],
-  downloads: ['Downloads', DownloadsPage], opslag: ['Opslagbeheer', StoragePage],
+  downloads: ['Downloads', DownloadsPage],
   speler: ['Videospeler', PlayerPage], beeld: ['Beeld', PicturePage], knoppen: ['Knoppenvolgorde', ButtonsPage], sorteren: ['Versies sorteren', SortPage], ondertitels: ['Ondertiteling', SubtitlesPage],
   kijkstatus: ['Tracking', WatchStatePage], mdblist: ['MDBList', MdbListPage], trakt: ['Trakt', TraktPage], simkl: ['Simkl', SimklPage], profielen: ['Profielen', Profiles],
-  uiterlijk: ['Weergave', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk indelen', TabsPage], labels: ['Zenderlabels en categorieën verbergen', LabelsPage], meldingen: ['Herinneringen', NotificationsPage],
-  taal: ['Taal', LanguagePage], premium: ['Premium', ComingSoon], over: ['', AboutPage], bronnen: ['Bronnen en licenties', SourcesPage],
+  uiterlijk: ['Weergave', LookPage], thema: ['Kleurthema', ThemePage], tabbalk: ['Tabbalk', TabsPage], labels: ['Labels verbergen', LabelsPage], meldingen: ['Herinneringen', NotificationsPage],
+  taal: ['Taal', LanguagePage], over: ['', AboutPage], bronnen: ['Bronnen en licenties', SourcesPage],
 };
 const LANGUAGE_TITLES: Record<string, string> = { audioLang: 'Audiotaal', subtitleLang: 'Ondertiteltaal' };
 
@@ -64,8 +65,7 @@ function Profiles() {
   return (
     <>
       <SettingsCard footer={settings.showWhoOnStart ? undefined : 'Zet aan om meerdere profielen te gebruiken, elk met eigen playlists en instellingen.'}>
-        <SettingsRow label="Profielen inschakelen" chevron={false} last onPress={() => settings.setShowWhoOnStart(!settings.showWhoOnStart)}
-          right={<SettingsSwitch value={settings.showWhoOnStart} onValueChange={settings.setShowWhoOnStart} />} />
+        <SwitchRow icon={{ ion: 'people-outline' }} label="Profielen inschakelen" value={settings.showWhoOnStart} onChange={settings.setShowWhoOnStart} last />
       </SettingsCard>
       {settings.showWhoOnStart ? (
         <>
@@ -74,7 +74,7 @@ function Profiles() {
           <Pressable key={p.id} onPress={() => router.push({ pathname: '/new-profile', params: { id: p.id } })} onLongPress={() => manage(p)} style={({ pressed }) => ({ backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent' })}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingHorizontal: 18 }}>
               <ProfileAvatar size={42} profile={p} index={i} />
-              <Text numberOfLines={1} style={{ color: '#fff', fontSize: 19, flex: 1 }}>{p.name}</Text>
+              <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, flex: 1 }}>{p.name}</Text>
               {p.id === settings.activeProfileID ? <Text style={{ color: Theme.secondaryText, fontSize: 16 }}>Actief</Text> : null}
               <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.4)" />
             </View>
@@ -82,10 +82,7 @@ function Profiles() {
           </Pressable>
         ))}
       </SettingsCard>
-      <SettingsCard>
-        <SettingsRow icon={{ ion: 'person-add-outline' }} label="Profiel toevoegen" chevron={false} last
-          onPress={() => router.push('/new-profile')} />
-      </SettingsCard>
+      <BigButton icon="add" light label="Profiel toevoegen" onPress={() => router.push('/new-profile')} />
         </>
       ) : null}
     </>

@@ -168,8 +168,6 @@ export interface Playlist {
   epgProvider?: boolean;
   /** Extra (aangepaste) EPG-bronnen. */
   epgSources?: EPGSource[];
-  /** Jellyfin: kijkvoortgang gelijk houden (standaard aan) */
-  syncProgress?: boolean;
 }
 
 export interface EPGSource {
@@ -208,6 +206,8 @@ export interface WatchProgress {
   position: number;
   duration: number;
   updatedAt: number;
+  /** In Watchtivo zelf gekeken: streamURL is dan de bron die je koos. Zonder dit komt hij van een dienst als Trakt */
+  chosen?: boolean;
   /** Uit Verder kijken gehaald; komt terug zodra je weer verder kijkt */
   dismissed?: boolean;
 }

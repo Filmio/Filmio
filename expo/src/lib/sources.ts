@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { getPrefs, LANGUAGES } from './prefs';
-import type { StreamTech } from './types';
+import type { StreamTech, WatchProgress } from './types';
 import { stash } from './utils';
 
 // MARK: - Instellingen (Instellingen → Bronnen)
@@ -22,8 +22,8 @@ export interface SourcePrefs {
   /** Zelf kiezen: de volgorde, en wat ervan meetelt. Niets aangevinkt = zoals de server ze geeft */
   order: SortKey[];
   ticked: SortKey[];
+  /** Verder kijken en Hervatten gaan meteen door met de bron die je eerder koos */
   resumeLast: boolean;
-  continueDirect: boolean;
 }
 
 export const SOURCE_MODES: { value: SourceMode; label: string }[] = [
@@ -41,10 +41,12 @@ export const SOURCE_SORTS: { value: SourceSort; label: string }[] = [
 
 const prefsKey = (id: string) => (id === 'default' ? 'watchtivo.sourcePrefs' : `watchtivo.sourcePrefs.${id}`);
 const LAST_KEY = 'watchtivo.lastSources';
-const STANDARD: SourcePrefs = { mode: 'manual', sort: 'picture', order: Object.keys(SORT_KEYS) as SortKey[], ticked: ['picture', 'hdr', 'sound'], resumeLast: true, continueDirect: true };
+const STANDARD: SourcePrefs = { mode: 'manual', sort: 'picture', order: Object.keys(SORT_KEYS) as SortKey[], ticked: ['picture', 'hdr', 'sound'], resumeLast: true };
 let profile = 'default';
 let prefs = STANDARD;
-let last: Record<string, string> = {};
+/** Per film of serie de laatst gekozen bron; voor 1.103.0 alleen het nummer */
+let last: Record<string, string | Picked> = {};
+interface Picked { id: string; name: string; size?: number }
 const listeners = new Set<() => void>();
 AsyncStorage.getItem(LAST_KEY).then((l) => { if (l) last = JSON.parse(l); }).catch(() => {});
 /** Elk profiel heeft eigen keuzes; een nieuw profiel begint met de standaard. */
@@ -54,7 +56,7 @@ export function setSourceProfile(id: string) {
   listeners.forEach((f) => f());
   AsyncStorage.getItem(prefsKey(id)).then((p) => {
     if (!p || profile !== id) return;
-      const { mode, sort, order, ticked, resumeLast, continueDirect } = JSON.parse(p) as { mode?: string; sort?: string; order?: string[]; ticked?: string[]; resumeLast?: boolean; continueDirect?: boolean };
+      const { mode, sort, order, ticked, resumeLast } = JSON.parse(p) as { mode?: string; sort?: string; order?: string[]; ticked?: string[]; resumeLast?: boolean };
       const known = (list?: string[]) => (list ?? []).filter((k): k is SortKey => k in SORT_KEYS);
       prefs = {
         // Eerdere keuzes "Beste kwaliteit" en "Eerste bron" speelden ook meteen af
@@ -63,13 +65,12 @@ export function setSourceProfile(id: string) {
         sort: SOURCE_SORTS.find((x) => x.value === sort)?.value ?? (mode === 'best' || sort === 'quality' ? 'picture' : 'custom'),
         order: [...new Set([...known(order), ...(sort === 'size' ? ['large' as const] : []), ...STANDARD.order])],
         ticked: ticked ? known(ticked) : sort === 'size' ? ['large'] : sort === 'server' || !sort ? [] : STANDARD.ticked,
-        resumeLast: resumeLast ?? STANDARD.resumeLast, continueDirect: continueDirect ?? STANDARD.continueDirect,
+        resumeLast: resumeLast ?? STANDARD.resumeLast,
       };
       listeners.forEach((f) => f());
   }).catch(() => {});
 }
 
-export const getSourcePrefs = () => prefs;
 export function setSourcePrefs(patch: Partial<SourcePrefs>) {
   prefs = { ...prefs, ...patch };
   AsyncStorage.setItem(prefsKey(profile), JSON.stringify(prefs)).catch(() => {});
@@ -121,6 +122,10 @@ export interface SourceRequest {
   options: SourceOption[];
   /** Bronnen die nog worden opgezocht: put zet of vervangt wat er van één server of versie komt */
   later?(put: (from: string, options: SourceOption[]) => void): Promise<unknown>;
+  /** Bij een serie, zolang er nog geen bron is: bv. "S1: E2" */
+  episode?: string;
+  /** Er is niets gevonden */
+  none?(): void;
   /** Hervatten (dan mag de laatst gekozen bron direct spelen) */
   resuming?: boolean;
 }
@@ -211,8 +216,8 @@ export function sortSources(options: SourceOption[], by: SourcePrefs = prefs): S
   return rated.sort((a, b) => { for (let i = 0; i < rules.length; i++) if (a.points[i] !== b.points[i]) return b.points[i] > a.points[i] ? 1 : -1; return 0; }).map((x) => x.o);
 }
 
-export function rememberSource(key: string, id: string) {
-  last = { ...last, [key]: id };
+export function rememberSource(key: string, o: SourceOption) {
+  last = { ...last, [key]: { id: o.id, name: o.rawName, size: o.tech?.sizeBytes } };
   AsyncStorage.setItem(LAST_KEY, JSON.stringify(last)).catch(() => {});
 }
 
@@ -235,13 +240,27 @@ export function distinct(options: SourceOption[]): SourceOption[] {
 }
 
 /** De bron van de vorige keer, als die er nog bij staat en je verder kijkt. */
-export const lastSource = (key: string, options: SourceOption[]) => (prefs.resumeLast ? options.find((o) => o.id === last[key]) : undefined);
+export const lastSource = (key: string, options: SourceOption[]) => { const l = last[key]; const id = typeof l === 'string' ? l : l?.id; return prefs.resumeLast && id ? options.find((o) => o.id === id) : undefined; };
+
+/** Het adres van de bron waarmee je hier eerder keek, om zonder vragen door te gaan. */
+export function resumeURL(p?: WatchProgress): string | undefined {
+  if (!prefs.resumeLast || !p?.streamURL || p.streamURL.startsWith('file:')) return undefined;
+  return p.chosen || last[p.seriesID ?? p.id] ? p.streamURL : undefined;
+}
+
+const plain = (name: string) => name.toLowerCase().replace(/s\d+\W?e\d+/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** Zoekt de gekozen bron terug in een nieuwe lijst: een server geeft dezelfde bron na een tijd soms een ander nummer. */
+export function sameSource<T extends { name: string; tech?: StreamTech }>(key: string, list: T[]): T | undefined {
+  const l = last[key];
+  if (!l || typeof l === 'string') return undefined;
+  return list.find((x) => x.name === l.name) ?? list.find((x) => !!l.size && x.tech?.sizeBytes === l.size) ?? list.find((x) => plain(x.name) === plain(l.name));
+}
 
 /** Afspelen volgens Instellingen → Speler → Bronnen: direct, of eerst het scherm "Kies bron". Is er maar één bron, dan altijd direct. */
 export function chooseAndPlay(req: SourceRequest) {
-  if (!req.options.length) return;
+  if (!req.options.length && !req.later) return;
   const options = distinct(req.options);
-  const playOption = (o: SourceOption) => { rememberSource(req.key, o.id); o.play(); };
+  const playOption = (o: SourceOption) => { rememberSource(req.key, o); o.play(); };
   if (options.length === 1 && !req.later) { playOption(options[0]); return; }
   const prev = req.resuming ? lastSource(req.key, req.options) : undefined;
   if (prev) { playOption(prev); return; }

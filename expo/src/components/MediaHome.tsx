@@ -10,7 +10,7 @@ import {
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { play, requestFromProgress } from '@/lib/player';
-import { getSourcePrefs } from '@/lib/sources';
+import { resumeURL } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
 import {
   type DetailSubject, type HeroEntry, type Movie, type PosterItem, progressFraction, remainingMinutes, type Series, type TMDBItem, type WatchProgress,
@@ -26,9 +26,11 @@ import { learnGenres } from '@/lib/genres';
 import { cachedHome, type Extras, type Opening, saveHome, type TopRow } from '@/lib/homeCache';
 import { useDownloads } from '@/lib/downloads';
 import { loadBecause, loadNewEpisodes } from '@/lib/homeExtras';
+import { useServiceDay } from '@/lib/serviceDay';
 import { type ServicePage, useServices } from '@/lib/services';
 import { posterNow } from '@/lib/posters';
 import { sortTitles } from '@/lib/sortTitles';
+import { spreadRows } from '@/lib/spreadRows';
 import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt';
 import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
 import { downloadLine, DownloadsRow, episodeLine, NewEpisodesRow, SurpriseCard, WideFace } from './HomeExtras';
@@ -51,6 +53,12 @@ const MaskedView = MaskedViewBase as unknown as ComponentType<{ style?: StylePro
 
 export type HomeKind = 'all' | 'movie' | 'series';
 const outsideSubject = (s: DetailSubject) => !!(s.movie ?? s.series)?.outside;
+const inPlaylist = <T extends { id: string }>(list: T[]) => list.filter((x) => !('subject' in x) || !outsideSubject(x.subject as DetailSubject));
+/** De extra rijen met alleen wat er volgens keep mag blijven staan */
+const onlyIn = (e: Extras, keep: <T extends { id: string }>(list: T[]) => T[]): Extras => ({
+  topRated: keep(e.topRated ?? []), short: keep(e.short ?? []), newEpisodes: keep(e.newEpisodes ?? []),
+  because: e.because && { ...e.because, items: keep(e.because.items) }, collections: e.collections?.map((c) => ({ ...c, items: keep(c.items) })).filter((c) => c.items.length > 1),
+});
 const TAB_OF = { all: 'index', movie: 'films', series: 'series' } as const;
 /** Van deze pagina loopt de slide door op de achtergrond van Live en Instellingen */
 let leader: HomeKind = 'movie';
@@ -85,10 +93,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     const page = cachedHome(kind);
     if (!page) return undefined;
     const own = <T extends { id: string }>(list: T[]) => list.filter((x) => { const mine = library.movieByID(x.id) ?? library.seriesByID(x.id); return (mine && !mine.outside) || (library.showOutside && 'subject' in x && outsideSubject(x.subject as DetailSubject)); });
-    return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.filter((r) => r.id.startsWith('genre-')).map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length), extras: {
-      ...page.extras, topRated: own(page.extras?.topRated ?? []), short: own(page.extras?.short ?? []), newEpisodes: own(page.extras?.newEpisodes ?? []),
-      because: page.extras?.because && { ...page.extras.because, items: own(page.extras.because.items) }, collections: page.extras?.collections?.map((c) => ({ ...c, items: own(c.items) })),
-    } as Extras };
+    return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.filter((r) => r.id.startsWith('genre-')).map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length), extras: page.extras ? onlyIn(page.extras, own) : {} };
   });
   const [hero, setHero] = useState<HeroEntry[]>(saved?.hero ?? []);
   const heroRef = useRef(hero);
@@ -209,7 +214,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library.snapshot.movies, settings.mdblistKey, kind, prefs.metaLang]);
+  }, [library.snapshot.movies, library.showOutside, settings.mdblistKey, kind, prefs.metaLang]);
 
   useEffect(() => { if (heroIndex >= hero.length && heroIndex > 0) setHeroIndex(Math.max(0, hero.length - 1)); }, [hero.length, heroIndex]);
 
@@ -305,6 +310,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   }, [library.homeReady, library.contentKey, kind]);
   const [genreRows, setGenreRows] = useState<{ id: string; title: string; items: PosterItem[] }[]>(saved?.rows ?? []);
   const services = useServices(kind, library.homeReady && show('services'));
+  const serviceDay = useServiceDay(services.list, library.homeReady && show('services'));
   useEffect(() => {
     let cancelled = false;
     const matcher = {
@@ -330,20 +336,25 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       rows.map((r, j) => ({ id: r.id, title: r.title, items: found[j] ?? prev.find((p) => p.id === r.id)?.items ?? [] })).filter((r) => r.items.length);
     setGenreRows(merge);
     whenStill().then(() => runLimited(cancelled ? [] : rows.map((r) => r.load), 4, (i, items) => {
-      if (items.length) { found[i] = items.slice(0, 30); wholeRows.current.set(rows[i].id, items); } // niets gevonden kan ook "geen verbinding" zijn
-      if (cancelled) return;
-      setGenreRows((prev) => {
-        const next = merge(prev);
-        if (kind !== 'all' && library.snapshot.loadedAt) saveHome(kind, { rows: next });
-        return next;
-      });
+      if (items.length) { found[i] = items; wholeRows.current.set(rows[i].id, items); } // niets gevonden kan ook "geen verbinding" zijn
+      if (!cancelled) setGenreRows(merge);
     }));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, library.snapshot.movies, layout, prefs.titleSort, prefs.metaLang, genreVersion]);
+  }, [kind, library.snapshot.movies, library.showOutside, layout, prefs.titleSort, prefs.metaLang, genreVersion]);
 
   // Rijen die je zelf aanzet bij Bewerken → Algemeen; ze laden pas als de rest van de pagina staat
   const [extras, setExtras] = useState<Extras>(saved?.extras ?? {});
+  // "Alleen uit mijn playlist" net aangezet: alles van daarbuiten meteen weg, ook als het opnieuw ophalen niet lukt
+  const wasOutside = useRef(library.showOutside);
+  useEffect(() => {
+    const before = wasOutside.current;
+    wasOutside.current = library.showOutside;
+    if (library.showOutside || !before) return;
+    setHero(inPlaylist); setTrendingMovies(inPlaylist); setTrendingSeries(inPlaylist);
+    setGenreRows((prev) => prev.map((r) => ({ ...r, items: inPlaylist(r.items) })).filter((r) => r.items.length));
+    setExtras((e) => onlyIn(e, inPlaylist));
+  }, [library.showOutside]);
   const downloads = useDownloads();
   const untitled = useUntitledServices();
   const keep = useCallback((patch: Extras) => setExtras((prev) => {
@@ -414,6 +425,17 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   const topRatedRow = useMemo(() => (extras.topRated ?? []).slice(0, 30), [extras.topRated]);
   const shortRow = useMemo(() => (extras.short ?? []).slice(0, 30), [extras.short]);
 
+  // Elke titel maar één keer op de pagina, ook als hij bij meer categorieën hoort
+  const above = [show('trending') && trendingAll, wantMovies && show('recentMovies') && recentMovies, wantSeries && show('recentSeries') && recentSeries, show('topRated') && topRatedRow, wantMovies && show('short') && shortRow];
+  const before = useRef<typeof genreRows>([]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shownRows = useMemo(() => (before.current = spreadRows(genreRows, above.filter((x) => !!x), before.current)), [genreRows, ...above]);
+  useEffect(() => {
+    if (kind === 'all' || !library.homeReady || !shownRows.length) return;
+    const timer = setTimeout(() => saveHome(kind, { rows: shownRows }), 1200);
+    return () => clearTimeout(timer);
+  }, [kind, library.homeReady, shownRows]);
+
   // Alle rijen onder de slide, in de volgorde van Bewerken; ze komen na elkaar binnen
   const sections: { key: string; node: ReactNode }[] = [];
   /** Dezelfde rijen in het kort, voor als je straks een profiel kiest */
@@ -437,7 +459,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       ) });
     },
     services: () => {
-      const list = inOrder(services.list, (s) => s.id, layout?.order?.providers).filter((s) => layout?.providers[s.id] !== false);
+      const list = inOrder(services.list, (s) => s.id, layout?.order?.providers).filter((s) => layout?.providers[s.id] !== false).map((s) => ({ ...s, images: serviceDay[s.id] ? [serviceDay[s.id]] : s.images.slice(0, 1) }));
       if (!list.length) return;
       inShort.push(() => ({ title: 'Streamingdiensten', services: true, items: list.slice(0, 3).map((s) => ({ id: s.id, image: s.images[0], name: untitled.has(s.id) ? undefined : s.title })) }));
       sections.push({ key: 'services', node: <ServiceRow heading="Streamingdiensten" services={list} live={active && onTop} onOpen={(s) => { services.titles(s.id).then((items) => router.push({ pathname: '/service', params: { key: stash({ id: s.id, title: s.title, kind, items } satisfies ServicePage) } })).catch(() => {}); }} /> });
@@ -473,7 +495,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     },
   };
   for (const r of inOrder(FIXED_ROWS, (x) => x.id, layout?.order?.fixed)) if (show(r.id)) fixedRows[r.id]();
-  for (const r of genreRows) row(r.id, r.title, r.items, () => wholeRows.current.get(r.id) ?? r.items);
+  for (const r of shownRows) row(r.id, r.title, r.items, () => wholeRows.current.get(r.id) ?? r.items);
   // Onthouden hoe de bovenkant eruitziet: die staat er dan meteen bij het kiezen van dit profiel
   const shortRef = useRef(inShort);
   shortRef.current = inShort;
@@ -486,7 +508,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       saveHome(kind, { top: (end < 0 ? top : top.slice(0, end)) as TopRow[] });
     }, 1500);
     return () => clearTimeout(timer);
-  }, [kind, library.homeReady, trendingAll, continueWatching, recentMovies, recentSeries, favoriteRow, genreRows, services.list, extras, layout, settings.showPosterTitles]);
+  }, [kind, library.homeReady, trendingAll, continueWatching, recentMovies, recentSeries, favoriteRow, genreRows, services.list, serviceDay, extras, layout, settings.showPosterTitles]);
 
   return (
     <View style={{ flex: 1, backgroundColor: Theme.background }}>
@@ -689,7 +711,6 @@ function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
   const frame = useRef<any>(null);
   const menu = useHoldMenu(frame);
   const library = useLibrary();
-  // Instellingen → Bronnen → "Verder kijken direct afspelen": anders eerst de infopagina
   const find = () => ({
     movie: progress.kind === 'movie' ? library.movieByID(progress.id) : undefined,
     series: progress.seriesID ? library.seriesByID(progress.seriesID) : undefined,
@@ -711,10 +732,11 @@ function ContinueWatchingCard({ progress }: { progress: WatchProgress }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress.id, bare]);
   const open = () => {
-    if (getSourcePrefs().continueDirect) { play(requestFromProgress(progress)); return; }
+    // Meteen door met de bron van de vorige keer
+    if (resumeURL(progress)) { play(requestFromProgress(progress)); return; }
+    // Hier nog nooit een bron gekozen (bijvoorbeeld verder van een ander apparaat), of "Laatste bron hervatten" staat uit
     const { movie, series } = find();
-    if (movie) openDetail({ subject: { movie } });
-    else if (series) openDetail({ subject: { series } });
+    if (movie || series) router.push({ pathname: '/detail', params: { key: stash(movie ? { movie } : { series }), autoplay: '1' } });
     else play(requestFromProgress(progress));
   };
   const card = <WideFace image={progress.imageURL} logo={progress.logoURL} title={progress.title} line={continueLine(progress)} done={progressFraction(progress)} />;

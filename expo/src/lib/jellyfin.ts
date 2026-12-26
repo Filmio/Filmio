@@ -24,7 +24,6 @@ interface Session { base: string; username: string; token: string; userID: strin
 export interface SourceVersion { id: string; url: string; name: string; tech?: StreamTech }
 /** Een titel zoals de server hem kent */
 export interface ServerTitle { playlistID: string; serverID: string; movie?: Movie; series?: Series }
-export interface ServerState { id: string; kind: 'movie' | 'series'; title: ServerTitle; tmdb: TMDBItem; episode?: { id: string; season: number; number: number }; position: number; duration: number; at: number; image?: string }
 
 const cleanAddress = (server: string) => server.trim().replace(/[#?].*$/, '').replace(/\/web(\/.*)?$/i, '').replace(/\/+$/, '');
 /** Zonder http(s) ervoor proberen we allebei; thuis is dat meestal http */
@@ -353,50 +352,6 @@ export class JellyfinClient {
     if (!serverID) return undefined;
     return { playlistID: this.playlist.id, serverID, ...(J.str(o.Type) === 'Series' ? { series: this.series(s, o) } : { movie: this.movie(s, o) }) };
   }
-  private identity(o: Json, kind: 'movie' | 'series'): TMDBItem {
-    const title = cleanTitle(J.str(o.Name) ?? '').title;
-    const year = yearOf(o);
-    return { id: J.int(provider(o, 'tmdb')) ?? 0, mediaType: kind, title, originalTitle: J.str(o.OriginalTitle) ?? title, overview: J.str(o.Overview) ?? '', voteAverage: J.num(o.CommunityRating) ?? 0, releaseDate: year ? `${year}-01-01` : undefined };
-  }
-
-  // MARK: Waar je gebleven was
-
-  /** Wat je op de server hebt bekeken of nog kijkt, het nieuwste eerst */
-  async watching(): Promise<{ busy: ServerState[]; seen: ServerState[] }> {
-    const s = await this.open();
-    const fields = 'ProviderIds,DateCreated,Genres,Overview';
-    const resume = await this.either('/UserItems/Resume', '/Users/{user}/Items/Resume', { MediaTypes: 'Video', Limit: '40', Fields: fields });
-    const busy = resume.ok ? J.arr(J.obj(await resume.json())?.Items).map((x) => J.obj(x)).filter((x): x is Json => !!x) : [];
-    const { list } = await this.items({ Recursive: 'true', Filters: 'IsPlayed', IncludeItemTypes: 'Movie,Episode', SortBy: 'DatePlayed', SortOrder: 'Descending', Limit: '200', Fields: fields });
-    const state = (o: Json): ServerState[] => {
-      const id = J.str(o.Id);
-      const user = J.obj(o.UserData);
-      const duration = (J.num(o.RunTimeTicks) ?? 0) / TICKS;
-      if (!id) return [];
-      const base = { id, position: (J.num(user?.PlaybackPositionTicks) ?? 0) / TICKS, duration, at: time(user?.LastPlayedDate) ?? 0, image: J.str(o.Type) === 'Episode' ? this.image(s, o, 'Primary', 780) : this.image(s, o, 'Backdrop', 780) };
-      if (J.str(o.Type) !== 'Episode') { const title = this.title(s, o); return title ? [{ ...base, kind: 'movie', title, tmdb: this.identity(o, 'movie') }] : []; }
-      const seriesID = J.str(o.SeriesId);
-      const season = J.int(o.ParentIndexNumber);
-      const number = J.int(o.IndexNumber);
-      if (!seriesID || season === undefined || number === undefined) return [];
-      // Van een aflevering kennen we alleen de naam van de serie, niet het nummer
-      const show: Json = { Id: seriesID, Name: o.SeriesName, Type: 'Series' };
-      const title = this.title(s, show);
-      return title ? [{ ...base, kind: 'series', title, tmdb: this.identity(show, 'series'), episode: { id, season, number } }] : [];
-    };
-    return { busy: busy.flatMap(state), seen: list.flatMap(state) };
-  }
-
-  async report(action: 'start' | 'progress' | 'stop', url: string, position: number, paused: boolean) {
-    if (this.playlist.syncProgress === false) return;
-    const id = url.match(/\/Videos\/([^/]+)\//)?.[1];
-    if (!id) return;
-    const source = url.match(/[?&]mediaSourceId=([^&]+)/i)?.[1];
-    await this.request({ start: '/Sessions/Playing', progress: '/Sessions/Playing/Progress', stop: '/Sessions/Playing/Stopped' }[action], {}, {
-      method: 'POST', body: JSON.stringify({ ItemId: id, MediaSourceId: source ? decodeURIComponent(source) : id, PositionTicks: Math.round(position * TICKS), IsPaused: paused, CanSeek: true, PlayMethod: 'DirectPlay' }),
-    }, 15_000);
-  }
-
   async accountInfo(): Promise<AccountInfo> {
     const info = await this.json('/System/Info/Public', {}, undefined, 15_000);
     // Klopt de sessie nog? Zo niet, dan logt dit opnieuw in
@@ -436,11 +391,9 @@ export function currentStream(url: string): string {
 }
 /** Bestaat de gekozen versie niet meer, dan kiest de server zelf de eerste die er wel is */
 export const withoutVersion = (url: string) => (clientOf(url) && /[?&]mediaSourceId=/i.test(url) && /\/stream(\.|\?)/.test(url) ? url.replace(/mediaSourceId=[^&]*&?/i, '') : undefined);
-export const reportToServer = (action: 'start' | 'progress' | 'stop', url: string, position: number, paused = false) => { clientOf(url)?.report(action, url, position, paused).catch(() => {}); };
 /** Welke titel van welke server er bij dit adres hoort */
 export function serverItem(url: string): { item: string; playlist: string } | undefined {
   const item = url.match(/\/Videos\/([^/]+)\//)?.[1];
   const client = clientOf(url);
   return item && client ? { item, playlist: client.playlist.id } : undefined;
 }
-export const onServer = (url: string) => !!clientOf(url);

@@ -6,7 +6,7 @@ import { Loader } from '@/components/Loader';
 import { tvdbReady } from '@/lib/tvdb';
 import { Text } from '@/components/Text';
 import { DragRow } from '@/components/DragRow';
-import { openSettingsPage, PickerRow, SettingsCard, SettingsRow, SwitchRow } from '@/components/settingsUI';
+import { openSettingsPage, PickerRow, SettingsCard, SettingsHeading, SettingsRow, SwitchRow } from '@/components/settingsUI';
 import { channelCleaner, cleanCategories, loadHints, readyHints } from '@/lib/cleanNames';
 import type { LibrarySnapshot, MediaCategory } from '@/lib/types';
 import { setLiveView, useLiveState } from '@/lib/live';
@@ -15,7 +15,8 @@ import { clearTitles } from '@/lib/posters';
 import { ALL_TABS, TAB_ITEMS } from '@/lib/tabs';
 import { clearMetadata } from '@/lib/tmdb';
 import { useLibrary, useSettings } from '@/state/AppState';
-import { CenterButton } from './PlayerPages';
+import { Segments } from '@/components/SetupStep';
+import { BigButton } from './LinkedService';
 
 const set = <K extends keyof Prefs>(key: K) => (value: Prefs[K]) => setPrefs({ [key]: value });
 export function LookPage() {
@@ -26,31 +27,31 @@ export function LookPage() {
   return (
     <>
       <SettingsCard title="Algemeen">
-        <PickerRow label="App-taal" value="nl" options={[{ value: 'nl', label: 'Nederlands' }]} onChange={() => {}} />
-        <PickerRow label="Metadata-taal" value={prefs.metaLang} options={META_LANGUAGES} onChange={(metaLang) => { if (metaLang === prefs.metaLang) return; setPrefs({ metaLang }); clearMetadata(); clearTitles(); }} />
-        <PickerRow label="Metadata-bron" value={prefs.posterSource} onChange={set('posterSource')} options={[{ value: 'tmdb', label: 'TMDB' }, { value: 'playlist', label: 'Provider' }]} />
-        <PickerRow label="Afleveringsgegevens" value={tvdbReady ? prefs.episodeSource : 'tmdb'} onChange={(episodeSource) => { if (episodeSource === prefs.episodeSource) return; setPrefs({ episodeSource }); clearMetadata(); }}
+        <PickerRow icon={{ ion: 'language-outline' }} label="App-taal" value="nl" options={[{ value: 'nl', label: 'Nederlands' }]} onChange={() => {}} />
+        <PickerRow icon={{ ion: 'globe-outline' }} label="Metadata-taal" value={prefs.metaLang} options={META_LANGUAGES} onChange={(metaLang) => { if (metaLang === prefs.metaLang) return; setPrefs({ metaLang }); clearMetadata(); clearTitles(); }} />
+        <PickerRow icon={{ ion: 'server-outline' }} label="Metadata-bron" value={prefs.posterSource} onChange={set('posterSource')} options={[{ value: 'tmdb', label: 'TMDB' }, { value: 'playlist', label: 'Provider' }]} />
+        <PickerRow icon={{ ion: 'albums-outline' }} label="Afleveringen" value={tvdbReady ? prefs.episodeSource : 'tmdb'} onChange={(episodeSource) => { if (episodeSource === prefs.episodeSource) return; setPrefs({ episodeSource }); clearMetadata(); }}
           options={[{ value: 'tmdb', label: 'TMDB' }, ...(tvdbReady ? [{ value: 'tvdb' as const, label: 'TVDB' }] : [])]} />
-        <PickerRow label="Opstartpagina" value={prefs.tabs.includes(prefs.startPage) ? prefs.startPage : prefs.tabs[0]} onChange={set('startPage')} options={prefs.tabs.map((t) => ({ value: t, label: TAB_ITEMS[t].label }))} />
-        <PickerRow label="Tijdnotatie" value={prefs.clock} onChange={set('clock')} last options={[{ value: '24', label: '24-uurs (13:00)' }, { value: '12', label: '12-uurs (1:00 pm)' }]} />
+        <PickerRow icon={{ ion: 'home-outline' }} label="Opstartpagina" value={prefs.tabs.includes(prefs.startPage) ? prefs.startPage : prefs.tabs[0]} onChange={set('startPage')} options={prefs.tabs.map((t) => ({ value: t, label: TAB_ITEMS[t].label }))} />
+        <PickerRow icon={{ ion: 'time-outline' }} label="Tijdnotatie" value={prefs.clock} onChange={set('clock')} last options={[{ value: '24', label: '24-uurs (13:00)' }, { value: '12', label: '12-uurs (1:00 pm)' }]} />
       </SettingsCard>
       <SettingsCard title="Thema's">
-        <SettingsRow icon={{ mci: 'layers-outline' }} label="Kleurthema" value="Frosted glass (dynamisch)" onPress={() => openSettingsPage('thema')} last />
+        <SettingsRow icon={{ mci: 'layers-outline' }} label="Kleurthema" value="Frosted glass" onPress={() => openSettingsPage('thema')} last />
       </SettingsCard>
       <SettingsCard title="Tabbalk">
-        <SettingsRow icon={{ mci: 'dock-bottom' }} label="Tabbalk indelen" value={prefs.tabs.map((t) => TAB_ITEMS[t].label).join(', ')} onPress={() => openSettingsPage('tabbalk')} last />
+        <SettingsRow icon={{ mci: 'dock-bottom' }} label="Indeling" value={prefs.tabs.map((t) => TAB_ITEMS[t].label).join(', ')} onPress={() => openSettingsPage('tabbalk')} last />
       </SettingsCard>
       <SettingsCard title="Live tv">
-        <PickerRow label="Live TV startweergave" value={view} onChange={(v) => { setLiveView(v); }} options={[{ value: 'list', label: 'Lijst' }, { value: 'grid', label: 'Grid' }, { value: 'guide', label: 'TV-gids' }]} />
-        <SwitchRow label="Kanaalnamen verbergen" value={prefs.hideChannelNames} onChange={set('hideChannelNames')} />
-        <SwitchRow label="Logo's tonen zoals aangeleverd" value={prefs.rawLogos} onChange={set('rawLogos')} last />
+        <PickerRow icon={{ ion: 'tv-outline' }} label="Startweergave" value={view} onChange={(v) => { setLiveView(v); }} options={[{ value: 'list', label: 'Lijst' }, { value: 'grid', label: 'Grid' }, { value: 'guide', label: 'TV-gids' }]} />
+        <SwitchRow icon={{ ion: 'eye-off-outline' }} label="Kanaalnamen verbergen" value={prefs.hideChannelNames} onChange={set('hideChannelNames')} />
+        <SwitchRow icon={{ ion: 'image-outline' }} label="Originele logo's" value={prefs.rawLogos} onChange={set('rawLogos')} last />
       </SettingsCard>
-      <SettingsCard title="Posterweergave" footer="Geldt voor alle film- en serieposters.">
-        <SwitchRow label="Titel tonen" value={settings.showPosterTitles} onChange={settings.setShowPosterTitles} />
-        <PickerRow label="Score" value={prefs.posterScore} onChange={set('posterScore')} last options={[{ value: 'none', label: 'Geen' }, { value: 'imdb', label: 'IMDb' }, { value: 'rt', label: 'Rotten Tomatoes' }, { value: 'tmdb', label: 'TMDB' }]} />
+      <SettingsCard title="Posterweergave">
+        <SwitchRow icon={{ ion: 'text-outline' }} label="Titel tonen" value={settings.showPosterTitles} onChange={settings.setShowPosterTitles} />
+        <PickerRow icon={{ ion: 'star-outline' }} label="Score" value={prefs.posterScore} onChange={set('posterScore')} last options={[{ value: 'none', label: 'Geen' }, { value: 'imdb', label: 'IMDb' }, { value: 'tmdb', label: 'TMDB' }, { value: 'rt', label: 'Rotten Tomatoes' }]} />
       </SettingsCard>
       <SettingsCard title="Opgeschoonde titels">
-        <SettingsRow label="Zenderlabels en categorieën verbergen" onPress={() => openSettingsPage('labels')} last />
+        <SettingsRow icon={{ ion: 'pricetag-outline' }} label="Labels verbergen" onPress={() => openSettingsPage('labels')} last />
       </SettingsCard>
     </>
   );
@@ -157,13 +158,7 @@ export function LabelsPage() {
   ], 'plain-text', '', undefined, { userInterfaceStyle: 'dark' });
   return (
     <>
-      <View style={{ flexDirection: 'row', padding: 3, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.1)' }}>
-        {([['channels', 'Zenders'], ['folders', 'Mappen']] as const).map(([id, label]) => (
-          <Pressable key={id} onPress={() => setTab(id)} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} style={{ flex: 1, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === id ? 'rgba(255,255,255,0.24)' : 'transparent' }}>
-            <Text style={{ color: tab === id ? '#fff' : 'rgba(255,255,255,0.65)', fontWeight: '600', fontSize: 15.5 }}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Segments value={tab} options={[{ value: 'channels', label: 'Zenders' }, { value: 'folders', label: 'Mappen' }]} onChange={setTab} />
       {shown.length ? (
         <SettingsCard title="Voorbeeld">
           <View style={{ paddingHorizontal: 18, paddingTop: 8, paddingBottom: 14, gap: 12 }}>
@@ -190,8 +185,8 @@ export function LabelsPage() {
           <View style={pills}>{free.map((h) => <Pill key={h.label} label={h.label} count={h.count} on={false} onPress={() => save([...labels, h.label])} />)}</View>
         </SettingsCard>
       ) : null}
-      <SettingsCard><SettingsRow icon={{ ion: 'add' }} label="Eigen tekst toevoegen" chevron={false} onPress={addOwn} last /></SettingsCard>
-      {labels.length ? <CenterButton label="Alles weer tonen" onPress={() => save([])} /> : null}
+      <BigButton icon="add" light label="Eigen tekst toevoegen" onPress={addOwn} />
+      {labels.length ? <BigButton label="Alles weer tonen" onPress={() => save([])} /> : null}
     </>
   );
 }
@@ -204,8 +199,7 @@ export function ThemePage() {
   );
 }
 
-const Head = ({ text }: { text: string }) => <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 15, fontWeight: '600', letterSpacing: 2, paddingHorizontal: 20 }}>{text}</Text>;
-const box = { borderRadius: 30, padding: 12, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.08)' } as const;
+const box = { borderRadius: 28, padding: 12, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.08)' } as const;
 
 /** Onderdeel onder de balk: sleep het de balk in, of tik om het achteraan te zetten. */
 function TabChip({ tab, onMove, onDrop, onTap }: { tab: TabID; /** Midden van de knop, in het venster */ onMove(x: number, y: number): void; onDrop(): void; onTap(): void }) {
@@ -285,8 +279,8 @@ export function TabsPage() {
   };
   return (
     <>
-      <View style={{ gap: 10 }}>
-        <Head text="TABBALK" />
+      <View>
+        <SettingsHeading title="Tabbalk" />
         <View style={box}>
           <View ref={bar} collapsable={false} style={{ alignSelf: 'center', flexDirection: 'row', borderRadius: 32, paddingHorizontal: 6, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' }}>
             <DragRow key={tabs.length} ids={tabs} size={size} height={62} gap={gap} onChange={(ids) => setPrefs({ tabs: ids as TabID[] })} onRemove={remove} render={(id) => item(TAB_ITEMS[id as TabID])} />
@@ -294,17 +288,17 @@ export function TabsPage() {
           </View>
         </View>
       </View>
-      <View style={{ gap: 10 }}>
-        <Head text="NIET IN DE BALK" />
+      <View>
+        <SettingsHeading title="Niet in de balk" />
         <View style={[box, { flexDirection: 'row', flexWrap: 'wrap', gap: 10, minHeight: 66 }]}>
           {rest.map((t) => (
             <TabChip key={t} tab={t} onMove={hover} onDrop={() => { if (gap !== undefined) add(t, gap); dragging.current = false; }} onTap={() => add(t, tabs.length)} />
           ))}
           {rest.length ? null : <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 15, padding: 10 }}>Alles staat in de balk.</Text>}
         </View>
-        <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14, paddingHorizontal: 20 }}>Sleep onderdelen in, uit of binnen de balk.</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14, paddingHorizontal: 20, marginTop: 10 }}>Sleep onderdelen in, uit of binnen de balk.</Text>
       </View>
-      <CenterButton label="Standaard herstellen" onPress={() => setPrefs({ tabs: TABS_DEFAULT, startPage: 'films' })} />
+      <BigButton label="Standaard herstellen" onPress={() => setPrefs({ tabs: TABS_DEFAULT, startPage: 'films' })} />
     </>
   );
 }

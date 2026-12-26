@@ -1,8 +1,9 @@
 import AsyncStorage from '@/lib/store';
+import { isOffline } from '@/lib/refreshErrors';
 import * as Files from 'expo-file-system/legacy';
 import { Image } from 'expo-image';
 
-export interface StorageInfo { images: number; info: number; web: number; other: number; library: number; downloads: number }
+export interface StorageInfo { images: number; info: number; web: number; other: number; library: number; downloads: number; /** Nog vrij op het toestel */ free?: number }
 /** Opgezochte gegevens die vanzelf opnieuw worden opgehaald. */
 const INFO_KEYS = /^watchtivo\.(ratings|tmdbPosters|tmdbTitles|discover|tile|genre)/;
 
@@ -17,7 +18,8 @@ async function size(uri: string): Promise<number> {
 }
 
 export async function readStorage(): Promise<StorageInfo> {
-  const out: StorageInfo = { images: 0, info: 0, web: 0, other: 0, library: 0, downloads: 0 };
+  const free = await Files.getFreeDiskStorageAsync().catch(() => undefined);
+  const out: StorageInfo = { free, images: 0, info: 0, web: 0, other: 0, library: 0, downloads: 0 };
   const cache = Files.cacheDirectory;
   if (cache) {
     for (const n of await Files.readDirectoryAsync(cache).catch(() => [] as string[])) {
@@ -41,7 +43,7 @@ export async function readStorage(): Promise<StorageInfo> {
 }
 
 /** Wist alleen wat vanzelf terugkomt; playlists, profielen, tv-gids en downloads blijven staan. */
-export async function clearCache() {
+async function clearCache() {
   await Promise.all([Image.clearDiskCache(), Image.clearMemoryCache()]).catch(() => {});
   const keys = (await AsyncStorage.getAllKeys().catch(() => [] as readonly string[])).filter((k) => INFO_KEYS.test(k));
   await AsyncStorage.multiRemove(keys).catch(() => {});
@@ -52,4 +54,21 @@ export async function clearCache() {
     if (/watchtivo-catalogue|sdimage|hackemist|expo-?image|imagepicker/i.test(n)) await Files.deleteAsync(cache + encodeURI(n), { idempotent: true }).catch(() => {});
   }
 }
-export const megabytes = (bytes: number) => (bytes < 1000 ? `${bytes} bytes` : bytes < 1e6 ? `${Math.round(bytes / 1e3)} kB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1).replace('.', ',')} MB` : `${(bytes / 1e9).toFixed(2).replace('.', ',')} GB`);
+
+const TIDIED_AT = 'watchtivo.cacheTidiedAt';
+/** Zo lang mogen afbeeldingen en filminfo blijven staan */
+const KEEP = 30 * 864e5;
+/** Ruimt de cache vanzelf op, eens in de 30 dagen. Zonder internet niet: dan zijn posters niet opnieuw op te halen. */
+export async function tidyCache() {
+  const last = Number(await AsyncStorage.getItem(TIDIED_AT)) || 0;
+  const now = Date.now();
+  // De eerste keer, of als de klok is teruggezet: vanaf nu tellen
+  if (!last || last > now) { await AsyncStorage.setItem(TIDIED_AT, String(now)); return; }
+  if (now - last < KEEP || await isOffline()) return;
+  await AsyncStorage.setItem(TIDIED_AT, String(now));
+  await clearCache();
+}
+/** Nooit meer dan 1 GB aan afbeeldingen: het oudste gaat er dan vanzelf uit */
+export const limitImages = () => { try { Image.configureCache({ maxDiskSize: 1e9 }); } catch {} };
+
+export const megabytes = (bytes: number) => (bytes < 1000 ? `${bytes} bytes` : bytes < 1e6 ? `${Math.round(bytes / 1e3)} kB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(bytes < 1e8 ? 1 : 0).replace('.', ',')} MB` : `${(bytes / 1e9).toFixed(bytes < 1e11 ? 1 : 0).replace('.', ',')} GB`);
