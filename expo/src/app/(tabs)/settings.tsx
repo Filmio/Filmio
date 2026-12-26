@@ -7,7 +7,7 @@ export default function SettingsTab() {
     <SettingsScreen title="Instellingen" enter>
       <SettingsCard title="Bibliotheek">
         <SettingsRow icon={{ ion: 'link-outline' }} label="Bronnen" subtitle="Playlists en mediaservers" onPress={() => openSettingsPage('verbindingen')} />
-        <SettingsRow icon={{ ion: 'sync-outline' }} label="Synchroniseren" subtitle="Titels, zenders en tv-gids" onPress={() => openSettingsPage('inhoud')} />
+        <SettingsRow icon={{ ion: 'sync-outline' }} label="Inhoud" subtitle="Titels, zenders en tv-gids" onPress={() => openSettingsPage('inhoud')} />
         <SettingsRow icon={{ ion: 'arrow-down-circle-outline' }} label="Downloads" subtitle="Films, afleveringen en opslag" onPress={() => openSettingsPage('downloads')} last />
       </SettingsCard>
 

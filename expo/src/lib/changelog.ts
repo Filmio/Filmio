@@ -26,12 +26,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.108.2',
+    date: '2026-12-26',
+    title: 'A clearer name in Settings',
+    intro: 'The settings page about your films, series and channels has a name that says what is in it.',
+    improved: [
+      { title: 'Synchroniseren is now called Inhoud', text: 'In Settings, the page Synchroniseren is now called Inhoud. It is in the same place and everything on it stays the same: refreshing your content and tv guide, editing folders and the overview, sorting, and the switch Alleen uit mijn bronnen.' },
+    ],
+  },
+  {
     version: '1.108.1',
     date: '2026-12-26',
     title: 'Everything a streaming service released',
     intro: 'With Alleen uit mijn bronnen switched off, the page of a streaming service now shows its complete list of own films and series.',
     improved: [
-      { title: 'The complete list', text: 'Turn off Alleen uit mijn bronnen under Settings, Synchroniseren, and open a streaming service. You now get every film and series the service released itself that the app can find, also titles that are not in your sources. Before, the app stopped after a few hundred films, and films that the service does not offer in the Netherlands at the moment were missing.' },
+      { title: 'The complete list', text: 'Turn off Alleen uit mijn bronnen under Settings, Inhoud, and open a streaming service. You now get every film and series the service released itself that the app can find, also titles that are not in your sources. Before, the app stopped after a few hundred films, and films that the service does not offer in the Netherlands at the moment were missing.' },
       { title: 'Films appear sooner', text: 'Films the service made under its own name now show up right away when you open the page. Others are added while you look around, and are remembered for next time.' },
     ],
   },
