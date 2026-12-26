@@ -25,7 +25,7 @@ const endTrial = () => { AsyncStorage.removeItem(TRIAL).catch(() => {}); };
 
 interface NativeHandle { command(name: string, value: string): Promise<void>; info(): Promise<StreamInfo> }
 interface NativeEvent {
-  type: 'status' | 'playing' | 'time' | 'tracks' | 'cue' | 'chapters' | 'end';
+  type: 'status' | 'playing' | 'time' | 'tracks' | 'cue' | 'chapters' | 'end' | 'still';
   status?: 'loading' | 'ready' | 'error';
   message?: string;
   playing?: boolean;
@@ -37,6 +37,9 @@ interface NativeEvent {
   subtitleID?: string;
   text?: string;
   chapters?: Chapter[];
+  /** Bij still: het nummer van de vraag en het beeld */
+  id?: string;
+  image?: string;
 }
 type NativeViewProps = ViewProps & {
   ref?: Ref<NativeHandle>;
@@ -48,10 +51,14 @@ type NativeViewProps = ViewProps & {
 let NativeView: ComponentType<NativeViewProps> | undefined;
 if (nativeModule) NativeView = requireNativeView<NativeViewProps>('WatchtivoEngines');
 
+const STILL_PATIENCE = 8000;
+
 /** Afspelen met KSPlayer of AetherEngine. */
 export function NativeSurface({ engine, ref, url, title, subtitle, live, startAt, startVolume, aspect, prefs, ...on }: SurfaceProps & { engine: NativeEngine }) {
   const view = useRef<NativeHandle>(null);
   const send = (name: string, value: string | number = '') => { view.current?.command(name, String(value)).catch(() => {}); };
+  const asked = useRef(0);
+  const waiting = useRef(new Map<string, (image?: string) => void>());
   useImperativeHandle(ref, () => ({
     play: () => send('play'),
     pause: () => send('pause'),
@@ -60,6 +67,14 @@ export function NativeSurface({ engine, ref, url, title, subtitle, live, startAt
     setVolume: (v) => send('volume', v),
     selectAudio: (id) => send('audio', id),
     selectSubtitle: (id) => send('subtitle', id ?? ''),
+    still: (seconds, extra) => new Promise((done) => {
+      const id = String(++asked.current);
+      // Geen antwoord: dan zonder beeld verder
+      const timer = setTimeout(() => { waiting.current.delete(id); done(undefined); }, STILL_PATIENCE);
+      waiting.current.set(id, (image) => { clearTimeout(timer); waiting.current.delete(id); done(image || undefined); });
+      send('still', `${id}|${seconds}|${extra ? 1 : 0}`);
+    }),
+    endStills: () => send('stillsDone'),
     info: () => view.current?.info() ?? Promise.resolve({}),
   }), []);
   // Pas als de speler loopt neemt hij het geluid over
@@ -82,6 +97,7 @@ export function NativeSurface({ engine, ref, url, title, subtitle, live, startAt
       else if (e.type === 'cue') on.onCue?.(e.text ?? '');
       else if (e.type === 'chapters') on.onChapters?.(e.chapters ?? []);
       else if (e.type === 'end') on.onEnd?.();
+      else if (e.type === 'still') waiting.current.get(e.id ?? '')?.(e.image);
     }} />
   );
 }

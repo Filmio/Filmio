@@ -36,12 +36,13 @@ const liquidGlass = (() => {
   }
 })();
 
-/** Glazen capsule: echte Liquid Glass op iOS 26, anders een blur zoals in het ontwerp. */
+/** Glazen capsule: echte Liquid Glass op iOS 26 en later, anders een blur zoals in het ontwerp. Geef het glas geen eigen kleur:
+ *  dan volgt het niet meer wat je op je iPhone kiest bij Instellingen → Weergave → Liquid Glass. */
 export function Glass({ children, style, radius = 999, clear }: { children: ReactNode; style?: StyleProp<ViewStyle>; radius?: number; /** Zonder kleur: de pagina schijnt er meer doorheen */ clear?: boolean }) {
   if (liquidGlass && glassModule) {
     const { GlassView } = glassModule;
     return (
-      <GlassView glassEffectStyle="regular" isInteractive={!clear} colorScheme="dark" tintColor={clear ? undefined : 'rgba(70,76,60,0.35)'} style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>
+      <GlassView glassEffectStyle="regular" isInteractive={!clear} colorScheme="dark" style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>
         {children}
       </GlassView>
     );
@@ -56,16 +57,30 @@ export function Glass({ children, style, radius = 999, clear }: { children: Reac
 }
 
 /** Knoppen in de speler: helder glas, zodat het beeld erdoorheen schijnt. Ook in het voorbeeld bij Knoppenvolgorde. */
-export function ButtonGlass({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function ButtonGlass({ children, style, radius = 999 }: { children: ReactNode; style?: StyleProp<ViewStyle>; radius?: number }) {
   if (liquidGlass && glassModule) {
     const { GlassView } = glassModule;
-    return <GlassView glassEffectStyle="clear" isInteractive colorScheme="dark" tintColor="rgba(255,255,255,0.06)" style={[{ borderRadius: 999, overflow: 'hidden' }, style]}>{children}</GlassView>;
+    return <GlassView glassEffectStyle="clear" isInteractive colorScheme="dark" style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>{children}</GlassView>;
   }
   return (
-    <View style={[{ borderRadius: 999, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.34)' }, style]}>
+    <View style={[{ borderRadius: radius, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.34)' }, style]}>
       <BlurView intensity={16} tint="default" style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0.12)']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
       {children}
+    </View>
+  );
+}
+
+/** Glas als achtergrond van een kaart, tegel of paneel; volgt net als de knoppen de keuze op je iPhone. */
+export function GlassBack({ radius, dim = 0.08, blur = 30 }: { radius: number; /** Zonder Liquid Glass: hoe licht en hoe wazig */ dim?: number; blur?: number }) {
+  if (liquidGlass && glassModule) {
+    const { GlassView } = glassModule;
+    return <GlassView pointerEvents="none" glassEffectStyle="regular" colorScheme="dark" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} />;
+  }
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+      <BlurView intensity={blur} tint="dark" style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(255,255,255,${dim})` }]} />
     </View>
   );
 }

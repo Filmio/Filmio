@@ -12,7 +12,7 @@ const IDS_KEY = 'watchtivo.mdbSync.ids';
 /** Zo vaak kijken we bij de dienst of er iets is veranderd, zolang de app open is */
 const EVERY = 5 * 60_000;
 /** Terug in de app: meteen kijken, behalve als dat net al is gebeurd */
-const RECENT = 30_000;
+const RECENT = 10_000;
 /** Kijkvoortgang en bekeken titels ook zonder teken van verandering af en toe helemaal nalopen */
 const FULL = 30 * 60_000;
 /** Zoveel series per keer: van elke serie moeten de afleveringen bij je aanbieder worden opgehaald */
@@ -26,6 +26,12 @@ interface Saved {
   sent?: Record<string, string>; dropped?: string[];
   /** Wat er na de vorige keer aan voortgang en bekeken titels bekend was */
   playing?: string[]; seen?: string[];
+  /** Wat de dienst de vorige keer op Verder kijken had staan, met de tijd erbij */
+  shown?: Record<string, number>;
+  /** Vorige keer opeens bijna alles weg: pas geloven als het de volgende keer nog zo is */
+  vanished?: string[];
+  /** Hier weggehaald en daar ook verwijderd, maar daar nog niet zien verdwijnen */
+  cleared?: Record<string, number>;
   /** Staat wel bij de dienst, maar niet in je playlists */
   missing?: string[];
   /** Zoveel favorieten passen er niet meer bij */
@@ -50,7 +56,7 @@ export interface SyncService {
   send(auth: string, action: 'add' | 'remove', keys: string[], size: number): Promise<string[]>;
   fetchPlaying(auth: string): Promise<Map<string, RemotePosition>>;
   sendPosition(auth: string, key: string, percent: number): Promise<void>;
-  clearPosition(auth: string, playback: number): Promise<void>;
+  clearPosition(auth: string, key: string, playback?: number): Promise<void>;
   fetchSeen(auth: string): Promise<Map<string, RemoteSeen>>;
   sendSeen(auth: string, keys: string[], when: (key: string) => number): Promise<void>;
   /** Wordt deze titel op dit moment al live doorgegeven door de speler? */
@@ -59,6 +65,10 @@ export interface SyncService {
   elsewhere?(key: string): TMDBItem | undefined;
   /** Zo vaak kijken (ms) als de dienst dat minder vaak wil */
   every?: number;
+  /** Laat niet altijd weten dat er iets van Verder kijken is gehaald: dan elke keer zelf kijken */
+  quietPlaying?: boolean;
+  /** Zoveel dagen blijft een plek daar staan */
+  keeps?: number;
   /** Bewaart per film of serie maar één plek waar je gebleven bent */
   onePerTitle?: boolean;
 }
@@ -115,7 +125,7 @@ export function createSync(service: SyncService, useLink: () => string) {
   async function setSync(profile: string, part: SyncPart, on: boolean) {
     const old = await load(profile);
     // Opnieuw aanzetten begint schoon: dan wordt er alleen aangevuld en niets verwijderd
-    await save(profile, { ...old, [part]: on, ...(part === 'on' ? { both: {}, sent: {}, dropped: [] } : part === 'progress' ? { playing: [] } : { seen: [] }) });
+    await save(profile, { ...old, [part]: on, ...(part === 'on' ? { both: {}, sent: {}, dropped: [] } : part === 'progress' ? { playing: [], shown: {}, vanished: [], cleared: {} } : { seen: [] }) });
     if (status.profile === profile) show({ [part]: on, error: undefined });
     if (on) request();
   }
@@ -152,6 +162,8 @@ export function createSync(service: SyncService, useLink: () => string) {
     const seenActivity = useRef<string>(undefined);
     const fullAt = useRef(0);
     const confirming = useRef(false);
+    /** Zoveel titels hebben een plek waar je gebleven bent */
+    const visible = useRef(0);
 
     /** light: favorieten altijd, de rest alleen als er iets veranderd is */
     const run = async (light = false) => {
@@ -210,7 +222,9 @@ export function createSync(service: SyncService, useLink: () => string) {
           await save(profile, next);
         }
 
-        if (rest && (wants.progress || wants.watched)) {
+        const positions = wants.progress && (rest || !!service.quietPlaying);
+        const marks = wants.watched && rest;
+        if (positions || marks) {
           // Bij elke titel waar je aan begonnen bent het nummer zoeken: films op zichzelf, afleveringen via hun serie
           const movies = new Map(lib.movies.map((m) => [m.id, m]));
           const series = new Map(lib.series.map((x) => [x.id, x]));
@@ -228,11 +242,24 @@ export function createSync(service: SyncService, useLink: () => string) {
           const lists = new Map<string, Promise<Episode[]>>();
           const episodesOf = (x: Series) => { let l = lists.get(x.id); if (!l) { l = latest.current.library.episodes(x).catch(() => []); lists.set(x.id, l); } return l; };
 
-          if (wants.progress) {
-            const local = new Map([...known].filter(([, p]) => p.position > 20 && !isFinished(p)).map(([k, p]) => [k, { percent: (p.position / p.duration) * 100, at: p.updatedAt }]));
+          if (positions) {
+            const local = new Map([...known].filter(([, p]) => p.position > 20 && !p.dismissed && !isFinished(p)).map(([k, p]) => [k, { percent: (p.position / p.duration) * 100, at: p.updatedAt }]));
             const remote = await service.fetchPlaying(key);
             if (!same()) return;
-            const plan = planProgress(local, remote, new Set(saved.playing), saved.at ?? 0);
+            const since = saved.at ?? 0;
+            const removed = new Map(Object.entries(saved.cleared ?? {}));
+            for (const [k, p] of known) if (p.dismissed) removed.set(k, p.dismissedAt ?? Math.max(p.updatedAt, since) + 60_000);
+            const plan = planProgress({ local, remote, before: new Set(saved.playing), shown: saved.shown ?? {}, removed, since, keeps: service.keeps });
+            // Opeens een heleboel tegelijk weg is eerder een storing: dan eerst nog een keer kijken
+            const sure = plan.drop.length < 5 || plan.drop.every((k) => saved.vanished?.includes(k));
+            next.vanished = sure ? [] : plan.drop;
+            const dropped = new Set(sure ? plan.drop.filter((k) => !service.watching?.(k)) : []);
+            const parts = [...remote.keys()].map((k) => k.split(':', 2).join(':'));
+            for (const k of [...dropped]) {
+              // De hele serie is daar weg: dan ook geen oudere aflevering ervan laten opduiken
+              const title = k.split(':', 2).join(':');
+              if (k.startsWith('episode:') && !parts.includes(title)) for (const other of local.keys()) if (other.startsWith(`${title}:`) && !service.watching?.(other)) dropped.add(other);
+            }
             const pulled: WatchProgress[] = [];
             const done = new Set<string>();
             for (const k of plan.pull.sort((a, b) => remote.get(b)!.at - remote.get(a)!.at).slice(0, 40)) {
@@ -240,7 +267,7 @@ export function createSync(service: SyncService, useLink: () => string) {
               const mine = known.get(k);
               // Net afgekeken op dit toestel: dat is nieuwer dan wat de dienst nog weet
               if (mine && isFinished(mine) && mine.updatedAt >= r.at) { plan.clear.push(k); continue; }
-              const entry = mine ? { ...mine } : await (async (): Promise<WatchProgress | undefined> => {
+              const entry = mine ? { ...mine, dismissed: undefined, dismissedAt: undefined } : await (async (): Promise<WatchProgress | undefined> => {
                 if (r.item.mediaType === 'movie') {
                   const m = movieOf(r.item);
                   const minutes = r.minutes ?? (m ? (await TMDB.detailsOrUndefined(r.item))?.runtime : undefined);
@@ -256,7 +283,7 @@ export function createSync(service: SyncService, useLink: () => string) {
               pulled.push({ ...entry, position: (r.percent / 100) * entry.duration, updatedAt: r.at || started });
             }
             const titles = new Set<string>();
-            const push = plan.push.filter((k) => !service.watching?.(k)).sort((a, b) => local.get(b)!.at - local.get(a)!.at)
+            const push = plan.push.filter((k) => !service.watching?.(k) && !dropped.has(k)).sort((a, b) => local.get(b)!.at - local.get(a)!.at)
               // De nieuwste aflevering telt; een oudere zou die overschrijven
               .filter((k) => { const title = k.split(':', 2).join(':'); if (!service.onePerTitle || !titles.has(title)) { titles.add(title); return true; } return false; });
             for (const k of push.slice(0, 40)) await service.sendPosition(key, k, local.get(k)!.percent);
@@ -264,15 +291,18 @@ export function createSync(service: SyncService, useLink: () => string) {
               const r = remote.get(k)!;
               // Staat de titel nu niet in je bibliotheek (map verborgen, playlist uit), dan heb je hem niet zelf weggehaald
               if (!own(r.item)) { done.add(k); continue; }
-              const id = r.playback;
-              if (id && !service.watching?.(k)) await service.clearPosition(key, id);
+              if (!service.watching?.(k)) await service.clearPosition(key, k, r.playback);
             }
             if (!same()) return;
             if (pulled.length) latest.current.user.mergeProgress(pulled);
-            next.playing = [...new Set([...local.keys(), ...done])].filter((k) => !push.slice(40).includes(k));
+            if (dropped.size) latest.current.user.dismissAll([...dropped].flatMap((k) => known.get(k)?.id ?? []), since);
+            next.cleared = Object.fromEntries(plan.clear.map((k) => [k, removed.get(k) ?? started]));
+            const kept = sure ? [] : plan.drop;
+            next.shown = Object.fromEntries([...[...remote].filter(([k]) => local.has(k) || done.has(k)).map(([k, r]) => [k, r.at] as const), ...kept.map((k) => [k, saved.shown![k]] as const)]);
+            next.playing = [...new Set([...local.keys(), ...done])].filter((k) => !dropped.has(k) && !push.slice(40).includes(k));
           }
 
-          if (wants.watched) {
+          if (marks) {
             const remote = await service.fetchSeen(key);
             if (!same()) return;
             const mine = new Set([...known].filter(([, p]) => data.watched.has(p.id)).map(([k]) => k));
@@ -341,7 +371,11 @@ export function createSync(service: SyncService, useLink: () => string) {
     useEffect(() => {
       if (!ready) return;
       dirty.current = true;
-      const t = setTimeout(() => runRef.current(), 20_000);
+      // Iets weggehaald: dat gaat er meteen achteraan
+      const count = Object.values(user.progress).filter((p) => !p.dismissed).length;
+      const less = count < visible.current;
+      visible.current = count;
+      const t = setTimeout(() => runRef.current(), less ? 1500 : 20_000);
       return () => clearTimeout(t);
     }, [ready, user.progress]);
     useEffect(() => {

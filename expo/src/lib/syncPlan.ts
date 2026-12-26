@@ -56,24 +56,40 @@ export function planSync({ local, favorites, remote, before, sent = {}, dropped 
 
 /** Hoe ver je bent. key: "movie:603" of "episode:1399:1:2" (serie, seizoen, aflevering) */
 export interface Position { percent: number; at: number }
-export interface ProgressPlan { push: string[]; pull: string[]; clear: string[] }
+export interface ProgressPlan { push: string[]; pull: string[]; clear: string[]; /** Bij de dienst weggehaald: hier ook uit Verder kijken */ drop: string[] }
+export interface ProgressInput {
+  local: Map<string, Position>; remote: Map<string, Position>;
+  /** Wat er na de vorige keer hier bekend was */
+  before: ReadonlySet<string>;
+  /** Wat de dienst de vorige keer echt liet zien, met de tijd erbij */
+  shown: Record<string, number>;
+  /** Hier uit Verder kijken gehaald of gewist, en wanneer */
+  removed: Map<string, number>;
+  /** Wanneer er voor het laatst is gesynchroniseerd (0 = nog nooit) */
+  since: number;
+  /** Zoveel dagen bewaart de dienst een plek; wat daarna verdwijnt, heb je niet zelf weggehaald */
+  keeps?: number;
+  now?: number;
+}
 
-/**
- * Kijkvoortgang: de laatste keer kijken telt. Verdwijnt er iets bij de dienst, dan blijft het bij jou gewoon staan.
- * since: wanneer er voor het laatst is gesynchroniseerd (0 = nog nooit)
- */
-export function planProgress(local: Map<string, Position>, remote: Map<string, Position>, before: ReadonlySet<string>, since: number): ProgressPlan {
-  const plan: ProgressPlan = { push: [], pull: [], clear: [] };
+/** Kijkvoortgang: de laatste keer kijken telt, en weghalen aan de ene kant is weghalen aan de andere kant. */
+export function planProgress({ local, remote, before, shown, removed, since, keeps, now = Date.now() }: ProgressInput): ProgressPlan {
+  const plan: ProgressPlan = { push: [], pull: [], clear: [], drop: [] };
+  const expired = (key: string) => !!keeps && now - shown[key] > (keeps - 1) * 86_400_000;
   for (const [key, l] of local) {
     const r = remote.get(key);
     if (r && Math.abs(r.percent - l.percent) < 1) continue;
     if (r && r.at > l.at) plan.pull.push(key);
-    else if (r || !before.has(key) || l.at > since) plan.push.push(key);
+    else if (r) plan.push.push(key);
+    // Stond er de vorige keer nog, en sindsdien keek je hier niet verder: dan is hij daar weggehaald
+    else if (key in shown && l.at <= since) { if (!expired(key)) plan.drop.push(key); }
+    else if (!before.has(key) || l.at > since) plan.push.push(key);
   }
   for (const [key, r] of remote) {
     if (local.has(key)) continue;
+    const gone = removed.get(key);
     // Stond hier wel, nu niet meer: bij jou uit Verder kijken gehaald of afgekeken. Daarna elders verder gekeken? Dan terug.
-    if (before.has(key) && r.at <= since + 60_000) plan.clear.push(key);
+    if (gone !== undefined ? r.at <= gone : before.has(key) && r.at <= since + 60_000) plan.clear.push(key);
     else plan.pull.push(key);
   }
   return plan;

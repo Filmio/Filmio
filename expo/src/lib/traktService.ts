@@ -57,14 +57,23 @@ async function send(link: string, action: 'add' | 'remove', keys: string[], size
   return done;
 }
 
+/** Haal je bij Trakt een serie uit Verder kijken, dan zet Trakt hem op deze lijst; de plek waar je was blijft er gewoon staan. */
+const quit = new Map<string, Map<number, number>>();
+async function fetchQuit(link: string): Promise<Map<number, number>> {
+  try {
+    const out = new Map<number, number>();
+    for (const o of await pages(link, '/users/hidden/dropped')) { const id = tmdbOf(J.obj(o.show)); if (id) out.set(id, Date.parse(J.str(o.hidden_at) ?? '') || 0); }
+    quit.set(link, out);
+  } catch { /* dan de vorige lijst */ }
+  return quit.get(link) ?? new Map();
+}
+
 async function fetchPlaying(link: string): Promise<Map<string, RemotePosition>> {
-  const { json } = await traktCall(link, 'GET', '/sync/playback');
-  if (!Array.isArray(json)) throw new SyncError('Trakt geeft geen antwoord');
+  const [rows, stopped] = await Promise.all([pages(link, '/sync/playback'), fetchQuit(link)]);
   const out = new Map<string, RemotePosition>();
-  for (const row of json) {
-    const o = J.obj(row);
-    const percent = J.num(o?.progress);
-    if (!o || !percent || percent <= 0 || percent >= 100) continue;
+  for (const o of rows) {
+    const percent = J.num(o.progress);
+    if (!percent || percent <= 0 || percent >= 100) continue;
     const movie = J.obj(o.movie);
     const showing = J.obj(o.show);
     const episode = J.obj(o.episode);
@@ -74,6 +83,7 @@ async function fetchPlaying(link: string): Promise<Map<string, RemotePosition>> 
     if (!id || (!movie && (season === undefined || !number))) continue;
     const key = movie ? `movie:${id}` : `episode:${id}:${season}:${number}`;
     const at = Date.parse(J.str(o.paused_at) ?? '') || 0;
+    if (!movie && (stopped.get(id) ?? -1) >= at) continue;
     const old = out.get(key);
     if (old && old.at >= at) continue;
     out.set(key, { percent, at, playback: J.int(o.id), item: asItem(id, movie ? 'movie' : 'series', movie ?? showing), season, number });
@@ -175,6 +185,7 @@ export const traktService: SyncService = {
   },
   fetchList, send, fetchPlaying, fetchSeen, sendSeen,
   sendPosition: (link, key, percent) => traktScrobble(link, leaveAction(percent, false), key, percent),
-  clearPosition: async (link, id) => { await traktCall(link, 'DELETE', `/sync/playback/${id}`, undefined, [404]); },
+  quietPlaying: true,
+  clearPosition: async (link, _key, id) => { if (id) await traktCall(link, 'DELETE', `/sync/playback/${id}`, undefined, [404]); },
   watching: (key) => key === now,
 };

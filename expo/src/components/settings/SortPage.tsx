@@ -1,7 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import type Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ChoiceTile, Mark } from '@/components/ChoiceTile';
 import { DragList } from '@/components/live/ReorderFolders';
 import { Bouncy, FadeIn } from '@/components/motion';
 import { SettingsCard } from '@/components/settingsUI';
@@ -31,14 +32,9 @@ export function SortPage() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {SOURCE_SORTS.map(({ value, label }) => {
           const on = sort === value;
-          const color = on ? '#111' : '#fff';
           return (
-            <Bouncy key={value} onPress={() => { Haptics.selectionAsync().catch(() => {}); setSourcePrefs({ sort: value }); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${label}, ${text[value]}`}
-              outerStyle={{ width: '48%', flexGrow: 1 }} style={{ height: 132, borderRadius: 26, padding: 17, backgroundColor: on ? '#fff' : 'rgba(255,255,255,0.09)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' }}>
-              <Ionicons name={ICONS[value]} size={27} color={color} />
-              <View style={{ flex: 1 }} />
-              <Text numberOfLines={1} style={{ color, fontSize: 17.5, fontWeight: '700' }}>{label}</Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color, opacity: 0.65, fontSize: 13, marginTop: 4 }}>{text[value]}</Text>
+            <Bouncy key={value} onPress={() => { Haptics.selectionAsync().catch(() => {}); setSourcePrefs({ sort: value }); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${label}, ${text[value]}`} outerStyle={{ width: '48%', flexGrow: 1 }}>
+              <ChoiceTile on={on} icon={ICONS[value]} label={label} text={text[value]} height={108} />
             </Bouncy>
           );
         })}
@@ -51,9 +47,7 @@ export function SortPage() {
                 const on = ticked.includes(key as SortKey);
                 return (
                   <Pressable onPress={() => tick(key as SortKey)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={name} style={{ flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center', gap: 13 }}>
-                    <View style={{ width: 26, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#fff' : 'transparent', borderWidth: 2, borderColor: on ? '#fff' : 'rgba(255,255,255,0.4)' }}>
-                      {on ? <Ionicons name="checkmark" size={18} color="#111" /> : null}
-                    </View>
+                    <Mark on={on} faint />
                     <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 17, opacity: on ? 1 : 0.7 }}>{name}</Text>
                   </Pressable>
                 );

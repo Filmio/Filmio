@@ -26,6 +26,52 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.106.0', date: '2026-12-26', title: "A calmer page for subtitles",
+    intro: "The page where you choose how subtitles look is now three cards instead of one long list.",
+    improved: [
+      { title: "Subtitles in three cards", text: "Go to Settings, Ondertiteling. Below the example there are three cards: Tekst, Achtergrond en rand, and Plek. Each one shows in a single line what you chose. Tap a card to open it; the one that was open closes by itself. All choices are still there." },
+      { title: "Back to standard with one tap", text: "Changed something? Then Standaard herstellen appears below the cards, and one tap brings back the original look. The switch Standaardstijl gebruiken is no longer needed and is gone. If you had it on, your subtitles look the same as before." },
+    ],
+  },
+  {
+    version: '1.105.2', date: '2026-12-26', title: "Other sources, sorted by where they come from",
+    intro: "In the player you now see at a glance which source comes from a playlist and which from your Jellyfin server.",
+    improved: [
+      { title: "Andere bronnen with headings", text: "Tap the three dots in the player and open Andere bronnen. There is now a heading for each playlist and each Jellyfin server, with its name. Below it you see the title of the film or series, followed by the picture quality and the size of the file. The source you are watching has a check mark. If nothing is known about the quality, you see the name your provider gave it." },
+    ],
+  },
+  {
+    version: '1.105.1', date: '2026-12-26', title: "Clearer menus in the player",
+    intro: "The menus for subtitles and sound are easier to read, and you can see where a film comes from.",
+    improved: [
+      { title: "OpenSubtitles and Gelijkzetten at the top", text: "Tap the subtitles button in the player. OpenSubtitles is at the top, followed by Gelijkzetten if you are using a subtitle from there. Below that you find Uit and the subtitles that are in the file itself. A subtitle you chose from OpenSubtitles no longer appears as a separate line at the bottom: you see a check mark behind OpenSubtitles, and inside it which one is on." },
+      { title: "See what kind of sound a track has", text: "Tap the sound button in the player. Behind each language you now read what it is, for example Engels (Dolby Atmos 5.1) or Nederlands (Dolby Digital 5.1), instead of an unclear code. In the app from FlareStore (version 1.106.0 or later) this works for every track; elsewhere you see it when the name of the file mentions it." },
+      { title: "Where does this film come from?", text: "Stream info, under the three dots in the player, now starts with Bron. There you see whether you are watching from a playlist, your Jellyfin server or a download, and what it is called." },
+    ],
+  },
+  {
+    version: '1.105.0', date: '2026-12-26', title: "Smooth transitions, and Verder kijken in sync",
+    intro: "Skipping an intro and starting the next episode now look calm instead of abrupt. And what you remove from Verder kijken also disappears from Trakt, MDBList and Simkl, and the other way around.",
+    added: [
+      { title: "A calm start of the next episode", text: "When the next episode starts, the picture and sound slowly fade out, you see the number and title of the new episode, and then it begins. You no longer see a black flash or a frozen picture while it loads." },
+      { title: "Skipping an intro fades too", text: "Tap Intro overslaan, or let it happen automatically, and the picture goes dark for a moment and comes back after the intro. The sound fades along." },
+      { title: "Films and series outside the app", text: "Go to the Home Screen of your iPhone while something is playing, and it continues in the small window of the iPhone. You can then use other apps or a website. This already worked for live tv and now also for films and series. For the app from FlareStore you need version 1.106.0 or later. Subtitles are not shown in that window." },
+      { title: "See where you are while you drag", text: "Drag over the time bar of a film or series and a small picture of that moment appears above your finger, with the time in it. In the app from FlareStore (version 1.106.0 or later) the player collects these pictures itself while you watch. Is there no picture yet for a moment? Then you see only the time. Many subscriptions allow just one connection at a time; Watchtivo then never opens a second one, so your film is not interrupted." },
+      { title: "Skip recaps automatically", text: "In Settings, Video player, under Afleveringen, there is a new switch: Samenvatting automatisch overslaan. It is about the recap of earlier episodes at the start. Until now one switch was used for both the intro and the recap; if you had that on, both are still on." },
+    ],
+    improved: [
+      { title: "New look for tapping twice", text: "Tap twice on the left or right of a tilted picture to skip. You now see the same round button as in the player: the arrow turns with every tap, and below it you see how many seconds you have skipped." },
+      { title: "The same glass everywhere in the player", text: "Intro overslaan, Volgende aflevering, the card at the end of an episode, the messages and the name of a chapter now use the same clear glass as the other player buttons." },
+      { title: "A cross to close live tv", text: "At the top left of a live channel there is now a cross, just like with films and series. It closes the player and takes you back. The small window inside the app is gone, because it had to open the channel again. Watching in a small window still works outside the app." },
+      { title: "Sorting versions looks like Bewerken", text: "Settings, Video player, Sorteren now has the same tiles as Bewerken: your choice gets a white ring and a check mark, the rest is dimmed. The list under Zelf kiezen uses the same check marks." },
+      { title: "Glass that follows your iPhone", text: "Your iPhone has a setting that makes Liquid Glass clearer or more solid. Watchtivo gave its glass a fixed colour of its own, so little changed there. That colour is gone, and the cards in Settings and the tiles in Bewerken are now real glass as well. On an iPhone without Liquid Glass everything stays as it was." },
+      { title: "Bewerken opens on Algemeen", text: "Tap Bewerken at the bottom of Films or Series and you always start on the Algemeen tab. Before, that was Categorieën." },
+    ],
+    fixed: [
+      { title: "Removing something from Verder kijken now syncs both ways", text: "Removed a title from Verder kijken in the app, or reset its history? It stayed on Trakt, MDBList and Simkl, because the app did not pass that on. And if you removed something there, it stayed in the app. Now it disappears on the other side as well. From the app this happens within a few seconds; changes made elsewhere are picked up when you return to Watchtivo and every few minutes while it is open. If you watch the title again later, it simply comes back." },
+    ],
+  },
+  {
     version: '1.104.0', date: '2026-12-26', title: "Different titles in every row, and OpenSubtitles",
     intro: "Films and Series show much more of what you have, because every row is different. Finding subtitles and choosing a source are simpler too.",
     improved: [

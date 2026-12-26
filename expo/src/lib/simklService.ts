@@ -224,12 +224,14 @@ export const simklService: SyncService = {
   listName: 'lijst Plan to Watch',
   every: 15 * 60_000,
   onePerTitle: true,
+  // Zonder abonnement bewaart Simkl een plek zeven dagen
+  keeps: 7,
   async activity(link) { const a = await activities(link); return `${J.str(a.all)}|${removedStamp(a)}|${['tv_shows', 'movies', 'anime'].map((k) => J.str(J.obj(a[k])?.playback) ?? '').join('|')}`; },
   fetchList,
   elsewhere: (key) => { const e = entriesOf(key)[0]?.[1]; return e && itemOf(e); },
   send, fetchPlaying, fetchSeen, sendSeen,
   sendPosition: (link, key, percent) => simklScrobble(link, leaveAction(percent, false), key, percent),
-  async clearPosition(link, id) { await call(link, 'DELETE', `/sync/playback/${id}`, undefined, [404]); asked = undefined; },
+  async clearPosition(link, _key, id) { if (id) await call(link, 'DELETE', `/sync/playback/${id}`, undefined, [404]); asked = undefined; },
   watching: (key) => key === now,
 };
 /** Bij ontkoppelen ook de bewaarde stand weg */

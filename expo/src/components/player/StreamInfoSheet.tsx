@@ -31,7 +31,10 @@ function Group({ title, rows }: { title: string; rows: [string, ReactNode][] }) 
   );
 }
 
-export function StreamInfoSheet({ load, quality, engine, onClose }: { load(): Promise<StreamInfo>; quality: number; engine: string; onClose(): void }) {
+/** Waar de bron vandaan komt */
+export interface Origin { kind: 'Playlist' | 'Jellyfin-server' | 'Download'; name: string }
+
+export function StreamInfoSheet({ load, quality, engine, origin, onClose }: { origin?: Origin; load(): Promise<StreamInfo>; quality: number; engine: string; onClose(): void }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [info, setInfo] = useState<StreamInfo>({});
@@ -72,6 +75,7 @@ export function StreamInfoSheet({ load, quality, engine, onClose }: { load(): Pr
             </View>
           </View>
           <ScrollView style={{ maxHeight: height - insets.top - 120 }} contentContainerStyle={{ gap: 20, paddingTop: 8 }}>
+            <Group title="Bron" rows={origin ? [['Afkomstig van', origin.kind], ['Naam', origin.name]] : []} />
             <Group title="Beeld" rows={picture} />
             <Group title="Afspeel" rows={playback} />
           </ScrollView>

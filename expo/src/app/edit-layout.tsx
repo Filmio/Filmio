@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -9,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ChoiceTile, Mark, Ring } from '@/components/ChoiceTile';
 import { DragGrid } from '@/components/DragGrid';
 import { makeScroller } from '@/components/live/ReorderFolders';
 import { BlurredBackdrop } from '@/components/MediaHome';
@@ -133,7 +133,7 @@ function EditLayout({ kind }: { kind: Kind }) {
   const { width } = useWindowDimensions();
   const ambient = useAmbientURL();
   const layout = usePageLayout(kind) ?? defaultLayout(kind);
-  const [tab, setTab] = useState<Group>('genres');
+  const [tab, setTab] = useState<Group>('fixed');
   const order = layout.order?.[tab];
   const services = useServices(kind, true);
   const serviceDay = useServiceDay(services.list);
@@ -221,24 +221,13 @@ function EditLayout({ kind }: { kind: Kind }) {
     if (tab === 'fixed') {
       const info = fixedInfo[t.key];
       return (
-        <View style={[styles.tile, { padding: 14, justifyContent: 'space-between', opacity: on ? 1 : 0.5 }]}>
-          <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.08)' }]} />
-          <Ionicons name={t.icon} size={28} color="#fff" />
-          <View>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>{t.label}</Text>
-            <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.65)', fontSize: 13, marginTop: 2 }}>{info?.text}</Text>
-            {info?.progress !== undefined ? (
-              <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)', marginTop: 6, overflow: 'hidden' }}>
-                <View style={{ width: `${Math.round(info.progress * 100)}%`, height: '100%', backgroundColor: '#fff' }} />
-              </View>
-            ) : null}
-          </View>
-          <View style={{ position: 'absolute', top: 10, right: 10 }}>
-            <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color="#fff" />
-          </View>
-          {on ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ring, { borderColor: 'rgba(255,255,255,0.55)' }]} /> : null}
-        </View>
+        <ChoiceTile on={on} icon={t.icon} label={t.label} text={info?.text}>
+          {info?.progress !== undefined ? (
+            <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)', marginTop: 6, overflow: 'hidden' }}>
+              <View style={{ width: `${Math.round(info.progress * 100)}%`, height: '100%', backgroundColor: '#fff' }} />
+            </View>
+          ) : null}
+        </ChoiceTile>
       );
     }
     return (
@@ -252,9 +241,9 @@ function EditLayout({ kind }: { kind: Kind }) {
         )}
         {named ? <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.8)']} style={StyleSheet.absoluteFill} /> : null}
         <View style={{ position: 'absolute', top: 8, right: 8 }}>
-          <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? '#fff' : 'rgba(255,255,255,0.7)'} />
+          <Mark on={on} faint />
         </View>
-        {on ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ring]} /> : null}
+        {on ? <Ring /> : null}
         {named ? <Text numberOfLines={1} style={{ position: 'absolute', left: 10, right: 10, bottom: 8, color: on ? '#fff' : 'rgba(255,255,255,0.6)', fontSize: 16, fontWeight: '700' }}>{t.label}</Text> : null}
       </View>
     );
@@ -306,5 +295,4 @@ function EditLayout({ kind }: { kind: Kind }) {
 
 const styles = StyleSheet.create({
   tile: { flex: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.06)' },
-  ring: { borderRadius: 16, borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)' },
 });

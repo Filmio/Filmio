@@ -8,7 +8,6 @@ export type ToolID = 'episodes' | 'subtitles' | 'audio' | 'more' | 'rotate';
 export type TabID = 'index' | 'films' | 'series' | 'live' | 'find';
 
 export interface SubtitleStyle {
-  system: boolean;
   font: string;
   size: number;
   color: string;
@@ -21,7 +20,7 @@ export interface SubtitleStyle {
   italic: boolean;
 }
 export const SUBTITLE_DEFAULT: SubtitleStyle = {
-  system: false, font: 'system', size: 30, color: '#FFFFFF', background: 'none', edge: 'shadow', edgeColor: '#000000', position: 'bottom', margin: 0, bold: false, italic: false,
+  font: 'system', size: 30, color: '#FFFFFF', background: 'none', edge: 'shadow', edgeColor: '#000000', position: 'bottom', margin: 0, bold: false, italic: false,
 };
 export const TOOLS_DEFAULT: ToolID[] = ['episodes', 'subtitles', 'audio', 'more', 'rotate'];
 export const TABS_DEFAULT: TabID[] = ['films', 'series', 'live'];
@@ -54,6 +53,7 @@ export interface Prefs {
   nextBefore: number;
   skipIntro: boolean;
   autoSkipIntro: boolean;
+  autoSkipRecap: boolean;
   back: number;
   forward: number;
   liveRewind: boolean;
@@ -88,7 +88,7 @@ const DEFAULTS: Prefs = {
   channelSort: 'manual', channelFavSort: 'default', channelFolderSort: 'default', titleSort: 'recent', titleFavSort: 'default',
   onlyPlaylist: true, hideAnime: false, hideAdult: false,
   engineLive: 'auto', engineVOD: 'auto', audioLang: '', subtitles: 'vod', subtitleLang: '', forced: false, asyncDecode: true,
-  tools: TOOLS_DEFAULT, autoNext: true, nextButton: true, nextBefore: 0, skipIntro: true, autoSkipIntro: false, back: 10, forward: 10,
+  tools: TOOLS_DEFAULT, autoNext: true, nextButton: true, nextBefore: 0, skipIntro: true, autoSkipIntro: false, autoSkipRecap: false, back: 10, forward: 10,
   liveRewind: true, liveWindow: 60, liveStep: 15, subtitleStyle: SUBTITLE_DEFAULT, subtitleNormal30: true,
   metaLang: 'nl-NL', posterSource: 'tmdb', episodeSource: 'tmdb', startPage: 'films', clock: '24', tabs: TABS_DEFAULT,
   hideChannelNames: false, rawLogos: true,
@@ -118,6 +118,8 @@ export async function loadPrefs(id: string) {
     // Ondertitels bij live tv zijn geen keuze meer
     if ((saved.subtitles as string) === 'always') saved.subtitles = 'vod';
     if ((saved.subtitles as string) === 'live') saved.subtitles = 'off';
+    // Eerst was dit één keuze voor intro en samenvatting samen
+    if (saved.autoSkipRecap === undefined && saved.autoSkipIntro) saved.autoSkipRecap = true;
     // De speler van Apple is geen keuze meer
     for (const k of ['engineLive', 'engineVOD'] as const) if ((saved[k] as string) === 'apple' || !saved.engineOnce) delete saved[k];
     // In 1.79.0 was TheTVDB nog een metadata-bron; nu is het een keuze voor afleveringen
@@ -133,6 +135,9 @@ export async function loadPrefs(id: string) {
     for (const k of ['hiddenLabels', 'hiddenFolderLabels'] as const) if (saved[k] && !ownChoice(saved[k])) delete saved[k];
     if (saved.subtitleStyle?.size === 22 && !saved.subtitleNormal30) saved.subtitleStyle.size = SUBTITLE_DEFAULT.size;
     delete saved.subtitleNormal30;
+    // "Standaardstijl gebruiken" was eerst een schakelaar; nu herstel je de standaard met één knop
+    const { system, ...style } = (saved.subtitleStyle ?? {}) as Partial<SubtitleStyle> & { system?: boolean };
+    if (saved.subtitleStyle) saved.subtitleStyle = system ? SUBTITLE_DEFAULT : { ...SUBTITLE_DEFAULT, ...style };
     // De knop Afleveringen stond eerst altijd vooraan en is nu ook te verplaatsen
     if (saved.tools && !saved.tools.includes('episodes')) saved.tools = ['episodes', ...saved.tools];
     if (saved.tabs) { saved.tabs = saved.tabs.filter((t) => t !== 'index'); if (!saved.tabs.length) delete saved.tabs; }
