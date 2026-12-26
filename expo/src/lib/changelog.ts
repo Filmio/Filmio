@@ -26,6 +26,27 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.110.0',
+    date: '2026-12-26',
+    title: 'Catch-up in every folder',
+    intro: 'Watch back programmes on channels that did not offer it before, see titles you actually know in the genres, and a more reliable Continue Watching.',
+    added: [
+      { title: 'Catch-up borrowed from another folder', text: 'Your provider often keeps past programmes for a channel in one folder, but not for the same channel in another folder. Watchtivo now finds that same channel and uses its catch-up, so you can watch back from whichever folder you open. It works across all your playlists, and only when both the name and the country of the channel match.' },
+    ],
+    improved: [
+      { title: 'Well-known titles in the genres', text: 'Action, Adventure, Comedy and all other genres now show films and series people know, with what is popular this week first. This goes for the rows on Movies and Series and for the genres on the search page. With "Only from my sources" turned off you see a lot more of them, and unknown titles from your playlist are no longer added at the end.' },
+      { title: 'Smoother next episode card', text: 'The card with the next episode now glides in from the corner, its picture is ready in advance, and the white button fills up evenly instead of in small jumps.' },
+      { title: 'Skip button a little higher', text: 'The button to skip an intro or recap now sits further from the bottom edge, so it is easier to reach and no longer close to the time bar.' },
+      { title: 'OpenSubtitles in your own language', text: 'You now only see subtitles in the language you chose in Settings, Player. English is no longer mixed in. Other languages are still there under "Other language".' },
+      { title: 'Shorter source in stream info', text: 'Stream info now simply says "Jellyfin" as the source.' },
+    ],
+    fixed: [
+      { title: 'Series missing from Continue Watching', text: 'A series could disappear from Continue Watching while its page still offered to resume. A linked service sometimes briefly forgets where you were, and Watchtivo took that as you removing the title. It now checks a second time first. Series that went missing in the last four days are put back once.' },
+      { title: 'Resume on an episode you had finished', text: 'If you marked an episode as watched before the end, the page kept offering to resume it. It now moves on to the next episode.' },
+      { title: 'Series from your server kept in Continue Watching', text: 'If your server took a series off its list, it also vanished from Continue Watching. Watchtivo now remembers the series you are watching.' },
+    ],
+  },
+  {
     version: '1.109.0',
     date: '2026-12-26',
     title: 'Your own image for a streaming service, also from a link',

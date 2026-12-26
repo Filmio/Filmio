@@ -95,6 +95,8 @@ export interface Matcher {
   matchSeries(t: TMDBItem): Series | undefined;
   movies: Movie[];
   series: Series[];
+  /** Ook titels die niet in je playlists staan ("Alleen uit mijn bronnen" uit) */
+  outside?: boolean;
   categories: { id: string; name: string; raw?: string }[];
 }
 
@@ -110,6 +112,18 @@ export function toPosters(items: TMDBItem[], m: Pick<Matcher, 'matchMovie' | 'ma
   return uniqueBy(out, (p) => p.id);
 }
 
+/** Zoveel stemmen heeft een titel die mensen kennen; TMDB noemt ook onbekende titels populair zodra er even naar gekeken wordt */
+const KNOWN = { movie: '500', series: '150' };
+/** Bij een klein genre als Documentaire ligt de lat lager, anders blijft er te weinig over */
+const LESS_KNOWN = { movie: '100', series: '40' };
+/** Wat iedereen kent in een genre: eerst wat deze week veel wordt bekeken, dan de populairste. */
+async function popularIn(kind: 'movie' | 'series', genre: number): Promise<TMDBItem[]> {
+  const ask = (pages: number, votes: string) => pagesOf(kind, pages, { with_genres: String(genre), sort_by: 'popularity.desc', 'vote_count.gte': votes });
+  const [week, known] = await Promise.all([TMDB.trendingOrEmpty(kind), ask(10, KNOWN[kind])]);
+  const list = [...week.filter((t) => t.genreIDs?.includes(genre) && (t.votes ?? 0) >= 50), ...known];
+  return known.length < 100 ? [...list, ...await ask(5, LESS_KNOWN[kind])] : list;
+}
+
 async function candidates(def: TileDef): Promise<TMDBItem[]> {
   const src = def.source;
   if (src.kind === 'collection') return (await TMDB.collectionParts(src.id)) ?? [];
@@ -118,12 +132,9 @@ async function candidates(def: TileDef): Promise<TMDBItem[]> {
     const pages = await Promise.all(Array.from({ length: src.pages ?? 3 }, (_, i) => TMDB.discoverRaw(src.media, { ...src.params, page: String(i + 1) })));
     return pages.flat();
   }
-  const lists: Promise<TMDBItem[]>[] = [];
-  for (let page = 1; page <= 5; page++) {
-    if (src.movieGenre) lists.push(TMDB.discoverRaw('movie', { with_genres: String(src.movieGenre), sort_by: 'popularity.desc', page: String(page) }));
-    if (src.tvGenre && page <= 3) lists.push(TMDB.discoverRaw('series', { with_genres: String(src.tvGenre), sort_by: 'popularity.desc', page: String(page) }));
-  }
-  return (await Promise.all(lists)).flat();
+  const [films, shows] = await Promise.all([src.movieGenre ? popularIn('movie', src.movieGenre) : [], src.tvGenre ? popularIn('series', src.tvGenre) : []]);
+  // Films en series om en om, de populairste voorop
+  return Array.from({ length: Math.max(films.length, shows.length) }, (_, i) => [films[i], shows[i]]).flat().filter((t) => !!t);
 }
 
 /** Vult één tegel met titels uit de playlist. */
@@ -136,7 +147,8 @@ export async function resolveTile(def: TileDef, m: Matcher, libraryKey: string):
   let items = toPosters(await candidates(def), m);
 
   // Genres: vul aan met playlist-categorieën die die naam dragen (bijv. "NL | Actie").
-  if (def.source.kind === 'genre') {
+  // Staan ook titels van buiten je playlists aan, dan zijn er al genoeg bekende.
+  if (def.source.kind === 'genre' && !m.outside) {
     const keys = def.source.keywords.map(normalize);
     // Eerst de (paar honderd) categorienamen controleren, daarna snel filteren op ID.
     const cats = new Set(m.categories.filter((c) => { const n = normalize(c.raw ?? c.name); return keys.some((k) => n.includes(k)); }).map((c) => c.id));
@@ -226,18 +238,17 @@ export async function resolveGenreRow(kind: 'movie' | 'series', row: (typeof GEN
   freshRows(libraryKey);
   const cached = rowCache.get(id);
   if (cached) return cached;
-  const [week, popular] = await Promise.all([TMDB.trendingOrEmpty(kind), pagesOf(kind, 10, { with_genres: String(genre), sort_by: 'popularity.desc', 'vote_count.gte': '20' })]);
-  const found = toPosters([...week.filter((t) => t.genreIDs?.includes(genre)), ...popular], m).slice(0, ROW_MAX);
-  if (found.length >= FEW_POPULAR) { rowCache.set(id, found); return found; }
+  const found = toPosters(await popularIn(kind, genre), m).slice(0, ROW_MAX);
+  if (found.length >= FEW_POPULAR || (m.outside && found.length)) { rowCache.set(id, found); return found; }
   await genresLoaded;
   return buildRow(kind, `${row.title}-${version}`, { with_genres: String(genre) }, (x, category) => hasGenre(x, genre, row.keywords) || (!!category && matches(category, row.keywords)), m, libraryKey, 'rating')
     .then((rest) => uniqueBy([...found, ...rest], (p) => p.id));
 }
 
 /** Alles van een genretegel: de bekendste titels voorop, en daarachter wat er verder in je playlist bij hoort. */
-export function tileItems(def: TileDef, items: PosterItem[], library: { movies: Movie[]; series: Series[] }): PosterItem[] {
+export function tileItems(def: TileDef, items: PosterItem[], library: { movies: Movie[]; series: Series[]; showOutside: boolean }): PosterItem[] {
   const src = def.source;
-  if (src.kind !== 'genre') return items;
+  if (src.kind !== 'genre' || library.showOutside) return items;
   return uniqueBy([
     ...items,
     ...(src.movieGenre ? library.movies.filter((x) => hasGenre(x, src.movieGenre!, src.keywords)).map((x) => posterFromMovie(x)) : []),

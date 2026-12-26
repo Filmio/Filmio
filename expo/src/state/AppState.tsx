@@ -310,6 +310,10 @@ function LibraryProvider({ children }: { children: ReactNode }) {
   }, [base, folderLabels]);
   const snapshot = useMemo<LibrarySnapshot>(() => ({ ...base, channels, categories }), [base, channels, categories]);
 
+  /** Zenders die het terugkijken van een andere map lenen: ook daarvan blijven voorbije programma's in de gids staan */
+  const sharedRef = useRef<Channel[]>([]);
+  sharedRef.current = useMemo(() => base.channels.filter((c) => c.catchup?.twin), [base]);
+
   /** Tv-gids van alle playlists met live tv, samengevoegd. */
   // Geeft false als er wel bronnen zijn, maar er geen enkele kon worden opgehaald.
   const loadAllEPG = useCallback(async (show: (detail: string, f: number) => void, skip?: Set<string>): Promise<boolean> => {
@@ -324,7 +328,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       if (p.enabled === false || p.showLive === false || !s || skip?.has(p.id)) continue;
       const ids = new Set(s.channels.map((c) => c.epgID).filter((x): x is string => !!x));
       if (!ids.size) continue;
-      const replay = new Set(s.channels.filter((c) => c.catchup).map((c) => c.epgID).filter((x): x is string => !!x));
+      const replay = new Set([...s.channels.filter((c) => c.catchup), ...sharedRef.current].map((c) => c.epgID).filter((x): x is string => !!x));
       for (const url of guideURLs(p, s)) jobs.push({ url, ids, replay, playlist: p.id });
     }
     if (!jobs.length && !skip?.size) setEPG({});
@@ -545,6 +549,8 @@ function LibraryProvider({ children }: { children: ReactNode }) {
   const outsideMovies = new Map(outside.movies.filter((m) => showOutside || (m.playlistID && usable.has(m.playlistID))).map((m) => [m.id, m]));
   const outsideSeries = new Map(outside.series.filter((x) => showOutside || (x.playlistID && usable.has(x.playlistID))).map((x) => [x.id, x]));
   const servers = visiblePlaylists.filter((p) => p.kind === 'jellyfin' && p.showVOD !== false);
+  /** Een serie van je server kan later uit de lijst van de server verdwijnen; wat je keek hoort er dan nog steeds bij */
+  const keptSeries = new Map([...outsideSeries.values()].reverse().filter((x) => x.tmdbID && x.playlistID && usable.has(x.playlistID)).map((x) => [x.tmdbID!, x]));
   const ownMovie = (t: TMDBItem) => index.movieByTMDB.get(t.id) ?? bestMatch(index.movieByTitle, t);
   const ownSeries = (t: TMDBItem) => index.seriesByTMDB.get(t.id) ?? bestMatch(index.seriesByTitle, t);
   const movieByID = (id: string) => index.movieByID.get(id) ?? outsideMovies.get(id);
@@ -631,6 +637,9 @@ function LibraryProvider({ children }: { children: ReactNode }) {
       }
     },
     async channelGuide(channel) {
+      // Terugkijken geleend van een andere map: daar staat ook wat er al geweest is
+      const twin = channel.catchup?.twin && snapshot.channels.find((c) => c.id === channel.catchup!.twin);
+      if (twin) { const list = await value.channelGuide(twin); if (list.some((x) => x.stop < Date.now())) return list; }
       const p = playlists.find((x) => x.id === channel.playlistID);
       const s = p && snapshots[p.id];
       if (!p || !s) return [];
@@ -676,7 +685,7 @@ function LibraryProvider({ children }: { children: ReactNode }) {
     categories: (kind) => byKind.get(kind) ?? [],
     ownMovie, ownSeries, movieByID, seriesByID, showOutside,
     matchMovie: (t) => ownMovie(t) ?? (showOutside && t.id && released(t) ? outsideMovies.get(`movie-tmdb${t.id}`) ?? { id: `movie-tmdb${t.id}`, ...outsideFields(t) } : undefined),
-    matchSeries: (t) => ownSeries(t) ?? (showOutside && t.id && released(t) ? outsideSeries.get(`series-tmdb${t.id}`) ?? { id: `series-tmdb${t.id}`, sourceID: '', episodes: [], ...outsideFields(t) } : undefined),
+    matchSeries: (t) => ownSeries(t) ?? (showOutside && t.id && released(t) ? outsideSeries.get(`series-tmdb${t.id}`) ?? keptSeries.get(t.id) ?? { id: `series-tmdb${t.id}`, sourceID: '', episodes: [], ...outsideFields(t) } : undefined),
     remember({ movie, series }) {
       setOutside((prev) => {
         const add = <T extends { id: string }>(list: T[], x?: T) => (x ? [x, ...list.filter((y) => y.id !== x.id)].slice(0, OUTSIDE_MAX) : list);
@@ -765,6 +774,18 @@ interface UserDataValue {
 
 const UserDataContext = createContext<UserDataValue | null>(null);
 
+/** Eenmalig: afleveringen van de laatste dagen die het synchroniseren ten onrechte uit Verder kijken haalde, komen terug */
+async function bringBack(key: string, progress: Record<string, WatchProgress>, watched: Set<string>) {
+  const done = `${key}.terug`;
+  if (await readString(done)) return progress;
+  await writeString(done, '1');
+  const lost = Object.entries(progress).filter(([id, p]) => p.kind === 'series' && p.dismissed && !isFinished(p) && !watched.has(id) && Date.now() - p.updatedAt < 4 * 864e5);
+  if (!lost.length) return progress;
+  const next = { ...progress, ...Object.fromEntries(lost.map(([id, p]) => [id, { ...p, dismissed: undefined, dismissedAt: undefined }])) };
+  writeJSON(key, next);
+  return next;
+}
+
 function UserDataProvider({ children }: { children: ReactNode }) {
   const { activeProfileID, ready: settingsReady } = useSettings();
   // Elk profiel heeft eigen kijkgegevens; het eerste profiel gebruikt de bestaande opslag.
@@ -801,9 +822,10 @@ function UserDataProvider({ children }: { children: ReactNode }) {
         readJSON(k(Keys.progress), {}), readJSON<string[]>(k(Keys.favorites), []),
         readJSON<string[]>(k(Keys.watched), []),
       ]);
+      const back = await bringBack(k(Keys.progress), pr, new Set(wat));
       if (!alive) return;
       holds.current = activeProfileID;
-      setProgress(pr);
+      setProgress(back);
       setFavorites(new Set(fav));
       setWatched(new Set(wat));
       setLoadedProfile(activeProfileID);

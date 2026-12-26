@@ -190,6 +190,8 @@ export function createSync(service: SyncService, useLink: () => string) {
         const now = wants.progress || wants.watched ? await service.activity(key).catch(() => undefined) : undefined;
         const rest = !light || dirty.current || !now || now !== seenActivity.current || Date.now() - fullAt.current > FULL;
         let sent = false;
+        /** Er is iets weg bij de dienst, maar nog maar één keer gezien */
+        let doubt = false;
 
         if (wants.on) {
           const local = new Map<string, string>();
@@ -254,10 +256,12 @@ export function createSync(service: SyncService, useLink: () => string) {
             const removed = new Map(Object.entries(saved.cleared ?? {}));
             for (const [k, p] of known) if (p.dismissed) removed.set(k, p.dismissedAt ?? Math.max(p.updatedAt, since) + 60_000);
             const plan = planProgress({ local, remote, before: new Set(saved.playing), shown: saved.shown ?? {}, shownPercent: saved.shownPercent, removed, since, keeps: service.keeps });
-            // Opeens een heleboel tegelijk weg is eerder een storing: dan eerst nog een keer kijken
-            const sure = plan.drop.length < 5 || plan.drop.every((k) => saved.vanished?.includes(k));
-            next.vanished = sure ? [] : plan.drop;
-            const dropped = new Set(sure ? plan.drop.filter((k) => !service.watching?.(k)) : []);
+            // Een dienst laat een plek soms even niet zien, bijvoorbeeld vlak na het kijken. Pas als hij twee keer weg is, telt het
+            const sure = plan.drop.filter((k) => saved.vanished?.includes(k));
+            const unsure = plan.drop.filter((k) => !saved.vanished?.includes(k));
+            next.vanished = unsure;
+            doubt = unsure.length > 0;
+            const dropped = new Set(sure.filter((k) => !service.watching?.(k)));
             const parts = [...remote.keys()].map((k) => k.split(':', 2).join(':'));
             for (const k of [...dropped]) {
               // De hele serie is daar weg: dan ook geen oudere aflevering ervan laten opduiken
@@ -299,9 +303,12 @@ export function createSync(service: SyncService, useLink: () => string) {
             }
             if (!same()) return;
             if (pulled.length) latest.current.user.mergeProgress(pulled);
+            // Bijna uit en daar weg: bij de dienst telt hij als bekeken
+            const done80 = [...dropped].filter((k) => (local.get(k)?.percent ?? 0) >= 80).flatMap((k) => known.get(k)?.id ?? []);
+            if (done80.length) latest.current.user.markWatchedAll(done80);
             if (dropped.size) latest.current.user.dismissAll([...dropped].flatMap((k) => known.get(k)?.id ?? []), since);
             next.cleared = Object.fromEntries(plan.clear.map((k) => [k, removed.get(k) ?? started]));
-            const kept = sure ? [] : plan.drop;
+            const kept = unsure;
             next.shown = Object.fromEntries([...[...remote].filter(([k]) => local.has(k) || done.has(k)).map(([k, r]) => [k, r.at] as const), ...kept.map((k) => [k, saved.shown![k]] as const)]);
             next.shownPercent = Object.fromEntries([...[...remote].filter(([k]) => k in next.shown!).map(([k, r]) => [k, r.percent] as const), ...kept.map((k) => [k, saved.shownPercent![k]] as const)]);
             next.playing = [...new Set([...local.keys(), ...done])].filter((k) => !dropped.has(k) && !push.slice(40).includes(k));
@@ -343,10 +350,10 @@ export function createSync(service: SyncService, useLink: () => string) {
         const { on, progress, watched } = await load(profile);
         if (!same()) return;
         await save(profile, { ...next, on, progress, watched, at: Date.now(), began: started });
-        if (rest) { dirty.current = false; seenActivity.current = now; fullAt.current = Date.now(); }
+        if (rest || doubt) { dirty.current = doubt; seenActivity.current = now; fullAt.current = Date.now(); }
         show({ at: Date.now(), error: undefined, missing: next.missing, over: next.over });
         // Net iets doorgegeven: even later nakijken of het er echt staat. Pas dan telt een wijziging op de website weer als nieuw
-        if (sent && !confirming.current) { confirming.current = true; setTimeout(() => { if (here.current) runRef.current(true); }, 12_000); } else confirming.current = false;
+        if ((sent || doubt) && !confirming.current) { confirming.current = true; setTimeout(() => { if (here.current) runRef.current(true); }, 12_000); } else confirming.current = false;
       } catch (e) {
         confirming.current = false;
         if (here.current) show({ error: e instanceof SyncError ? e.message : `Geen verbinding met ${service.name}` });

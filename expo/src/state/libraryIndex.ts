@@ -1,3 +1,4 @@
+import { shareCatchup } from '@/lib/catchup';
 import { mapped } from '@/lib/slices';
 import { type Channel, emptySnapshot, type LibrarySnapshot, type Movie, type Playlist, type Series } from '@/lib/types';
 import { groupKey as rawGroupKey, normalize as rawNormalize } from '@/lib/utils';
@@ -51,6 +52,7 @@ function* buildBase({ playlists, snapshots, hiddenMedia, hideAnime, hideAdult }:
     out.categories.push(...folders.map((c) => ({ ...c, id: pre + c.id, playlistID: p.id, key: `${p.id}|${c.id}` })));
     out.loadedAt = Math.max(out.loadedAt, s.loadedAt);
   }
+  yield* shareCatchup(out.channels, new Map(out.categories.map((c) => [c.id, c.name])));
   return out;
 }
 

@@ -1,4 +1,5 @@
 import type { Channel, PlaybackRequest, Programme } from './types';
+import { groupKey } from './utils';
 
 /**
  * Terugkijken: sommige aanbieders bewaren uitzendingen een aantal dagen. Xtream meldt dat per zender (tv_archive),
@@ -14,6 +15,44 @@ export function m3uCatchup(attrs: Record<string, string>, head: Record<string, s
   const source = attrs['catchup-source'] ?? head['catchup-source'];
   if (/^(0|none|disabled|false)$/.test(mode) || (!mode && !days && !source)) return undefined;
   return { days: days || 7, mode: mode || (source ? 'default' : 'shift'), source };
+}
+
+/** Naam zonder land en kwaliteit, om dezelfde zender op een andere plek te vinden */
+export const channelBase = (name: string) => groupKey(name.replace(/^\s*[A-Z]{2,3}\s*[|:\-–┃│]+\s*/, '').replace(/\b(4k|uhd|fhd|hd|sd|hevc|h\.?265|1080p?|720p?|50\s?fps|raw|low|backup)\b/gi, ' '));
+/** Land uit "NL | NPO 1", uit de naam van de map of uit het nummer in de tv-gids ("npo1.nl") */
+const landOf = (c: Channel, folder?: string) => (/^\s*([A-Z]{2,3})\s*[|:\-–┃│]/.exec(c.raw ?? c.name)?.[1] ?? /^\W*([A-Z]{2,3})\s*[|:\-–┃│]/.exec(folder ?? '')?.[1] ?? /\.([a-z]{2})$/i.exec(c.epgID ?? '')?.[1])?.toUpperCase();
+
+/**
+ * Bewaart de aanbieder een zender in de ene map wel en in de andere niet, dan krijgt die andere het terugkijken erbij.
+ * Alleen bij echt dezelfde zender: zelfde naam en zelfde land.
+ */
+export function* shareCatchup(channels: Channel[], folders: Map<string, string>): Generator<void, void> {
+  const folderOf = (c: Channel) => (c.categoryID ? folders.get(c.categoryID) : undefined);
+  const kept = new Map<string, Channel[]>();
+  let n = 0;
+  for (const c of channels) {
+    if (!c.catchup || !c.streamURL) continue;
+    const name = channelBase(c.raw ?? c.name);
+    const same = kept.get(name);
+    if (same) same.push(c); else if (name) kept.set(name, [c]);
+    if (++n % 60 === 0) yield;
+  }
+  if (!kept.size) return;
+  for (const c of channels) {
+    if (++n % 60 === 0) yield;
+    if (c.catchup) continue;
+    const list = kept.get(channelBase(c.raw ?? c.name));
+    if (!list) continue;
+    const land = landOf(c, folderOf(c));
+    const fits = list.filter((x) => {
+      const other = landOf(x, folderOf(x));
+      if (land && other) return land === other;
+      return !c.epgID || !x.epgID || c.epgID.toLowerCase() === x.epgID.toLowerCase();
+    });
+    // Liefst uit dezelfde playlist, en anders die het langst bewaart
+    const twin = fits.sort((a, b) => Number(b.playlistID === c.playlistID) - Number(a.playlistID === c.playlistID) || b.catchup!.days - a.catchup!.days)[0];
+    if (twin) c.catchup = { ...twin.catchup!, url: twin.streamURL, twin: twin.id };
+  }
 }
 
 /** Kloktijd in de tijdzone van de server; zonder tijdzone die van je iPhone. */
@@ -45,7 +84,8 @@ function fill(text: string, p: Programme): string {
 
 /** whole = als één bestand, om te bewaren. Kan de aanbieder dat niet, dan komt er een adres met losse stukjes terug. */
 function archiveURL(channel: Channel, p: Programme, whole = false): string | undefined {
-  const { catchup, streamURL: url } = channel;
+  const { catchup } = channel;
+  const url = catchup?.url ?? channel.streamURL;
   if (!catchup || !url) return undefined;
   const start = Math.floor(p.start / 1000);
   const seconds = Math.round((p.stop - p.start) / 1000);

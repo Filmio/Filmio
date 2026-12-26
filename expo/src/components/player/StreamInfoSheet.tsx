@@ -32,7 +32,7 @@ function Group({ title, rows }: { title: string; rows: [string, ReactNode][] }) 
 }
 
 /** Waar de bron vandaan komt */
-export interface Origin { kind: 'Playlist' | 'Jellyfin-server' | 'Download'; name: string }
+export interface Origin { kind: 'Playlist' | 'Jellyfin' | 'Download'; name: string }
 
 export function StreamInfoSheet({ load, quality, engine, origin, onClose }: { origin?: Origin; load(): Promise<StreamInfo>; quality: number; engine: string; onClose(): void }) {
   const insets = useSafeAreaInsets();

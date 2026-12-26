@@ -68,7 +68,7 @@ export async function prepareSearch(library: Source) {
   ].filter((t) => t.items.length);
   show({ trending, tiles: changed && !Object.keys(home.tiles).length ? {} : home.tiles });
 
-  const matcher = { matchMovie: library.matchMovie, matchSeries: library.matchSeries, movies, series, categories: library.snapshot.categories };
+  const matcher = { matchMovie: library.matchMovie, matchSeries: library.matchSeries, movies, series, categories: library.snapshot.categories, outside: library.showOutside };
   const tiles: SearchHome['tiles'] = {};
   await runLimited(TILES.map((def) => async () => { await pause(); return resolveTile(def, matcher, contentKey); }), 4, (i, result) => {
     tiles[TILES[i].id] = result;

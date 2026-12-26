@@ -102,7 +102,11 @@ export interface Channel {
   epgID?: string;
   added?: number; // unix ms
   /** Terugkijken: zoveel dagen bewaart de aanbieder uitzendingen. Zonder mode volgens Xtream; zone = tijdzone van de server */
-  catchup?: { days: number; mode?: string; source?: string; zone?: string };
+  catchup?: {
+    days: number; mode?: string; source?: string; zone?: string;
+    /** Geleend van dezelfde zender in een andere map: diens adres en nummer */
+    url?: string; twin?: string;
+  };
   playlistID?: string;
   /** Vaste sleutel (los van de volgorde van playlists) */
   key?: string;

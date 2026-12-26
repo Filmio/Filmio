@@ -315,7 +315,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     let cancelled = false;
     const matcher = {
       matchMovie: library.matchMovie, matchSeries: library.matchSeries, movies: library.movies, series: library.series,
-      categories: library.snapshot.categories,
+      categories: library.snapshot.categories, outside: library.showOutside,
     };
     if (!layout) return;
     // Op Start komen films en series door elkaar in één rij
