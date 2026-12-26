@@ -26,6 +26,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.112.0',
+    date: '2026-12-26',
+    title: 'Trailers in the app',
+    intro: 'Trailers now play inside Watchtivo, in your own language when there is one.',
+    added: [
+      { title: 'Watch trailers in the app', text: 'Tap a trailer on the page of a film or series and it plays right there, so you no longer leave Watchtivo. Turn your iPhone or iPad to watch full screen; when the trailer ends you are back on the page. If the maker does not allow a trailer to play inside an app, Watchtivo tries the next one, and otherwise offers to open YouTube.' },
+      { title: 'Trailers in your language', text: 'Trailers follow the audio and subtitle language from Settings, Player. If there is a trailer in your language you see that one first, and otherwise the English one. The language is shown below each trailer, and subtitles are turned on when they exist in your language.' },
+    ],
+    fixed: [
+      { title: 'iPhone texts in your own language', text: 'Texts that come from the iPhone itself, such as Copy and Paste and the message during picture in picture, appeared in English. In the Watchtivo app from FlareStore they now follow the language of your iPhone, starting with the next version you install there. In Expo Go these texts stay in English.' },
+    ],
+  },
+  {
     version: '1.111.0',
     date: '2026-12-26',
     title: 'Reviews from Trakt',

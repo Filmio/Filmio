@@ -362,7 +362,7 @@ export function mergeRatings(base: Ratings, extra?: Ratings): Ratings {
 // MARK: - Volledige details voor de infopagina
 
 interface CastMember { id: number; name: string; character?: string; photoURL?: string }
-interface Trailer { key: string; name: string; /** Van de maker zelf */ official: boolean; label: string; thumbnailURL: string; url: string }
+export interface Trailer { key: string; /** Taal volgens TMDB */ language?: string; name: string; /** Van de maker zelf */ official: boolean; label: string; thumbnailURL: string; url: string }
 /** Minstens dit cijfer (van de 10), en genoeg tekst om iets te vertellen */
 const GOOD = 7;
 const LONG_ENOUGH = 120;
@@ -382,12 +382,25 @@ function bestReviews(list: ReviewItem[], unrated = false): ReviewItem[] {
   }).slice(0, 10);
 }
 
-/** Hooguit twee trailers, officiële eerst. Is er geen enkele trailer, dan een teaser. */
-function bestTrailers(list: (Trailer & { type: string })[]): Trailer[] {
-  const rank = (t: Trailer) => (t.official ? 0 : 2) + (/offici[ae]l|offici[eë]le/i.test(t.name) ? 0 : 1);
-  const of = (type: string) => list.filter((v) => v.type === type).sort((a, b) => rank(a) - rank(b)).slice(0, 2);
+/** Talen voor trailers: eerst die van het geluid, dan die van de ondertiteling (Instellingen → Speler), en anders Engels */
+function trailerLanguages(): string[] {
+  const { audioLang, subtitleLang, subtitles, metaLang } = getPrefs();
+  const text = subtitles === 'off' ? '' : subtitleLang;
+  return [...new Set([audioLang || text || metaLang.slice(0, 2), text, 'en'].filter(Boolean))];
+}
+/** De drie beste trailers: eerst je eigen taal, dan officiële. Is er geen enkele trailer, dan een teaser. */
+function bestTrailers(list: (Trailer & { type: string })[], languages: string[]): Trailer[] {
+  const spoken = getPrefs().audioLang;
+  const rank = (t: Trailer) => {
+    const at = languages.indexOf(t.language ?? '');
+    // Van dezelfde trailer is er vaak een ingesproken en een ondertitelde versie
+    const dubbed = /gesproken|nasynchroni|dubbed|synchro|doblad|\bvf\b/i.test(t.name), subbed = /ondertitel|subtit|untertitel|\bvost/i.test(t.name);
+    const version = t.language === spoken ? (dubbed ? 0 : subbed ? 2 : 1) : dubbed ? 2 : subbed ? 0 : 1;
+    return (at < 0 ? languages.length : at) * 100 + version * 10 + (t.official ? 0 : 2) + (/offici[ae]l|offici[eë]le/i.test(t.name) ? 0 : 1);
+  };
+  const of = (type: string) => list.filter((v) => v.type === type).sort((a, b) => rank(a) - rank(b));
   const trailers = of('Trailer');
-  return trailers.length ? trailers : of('Teaser').slice(0, 1);
+  return trailers.length ? trailers.slice(0, 3) : of('Teaser').slice(0, 1);
 }
 
 interface ReviewItem { id: string; author: string; date?: string; rating?: number; content: string }
@@ -428,7 +441,8 @@ export function formatDate(iso?: string): string | undefined {
 const formatMoney = (n: number) => `US$ ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
 
 export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefined> {
-  const key = `${item.mediaType}-${item.id}`;
+  const spoken = trailerLanguages();
+  const key = `${item.mediaType}-${item.id}-${spoken}`;
   const cached = fullCache.get(key);
   if (cached) return cached;
   const isMovie = item.mediaType === 'movie';
@@ -438,7 +452,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
       get(`/${type}/${item.id}`, {
         language: language(),
         append_to_response: isMovie ? 'videos,credits,recommendations,similar' : 'videos,aggregate_credits,credits,recommendations,similar',
-        include_video_language: `${language().slice(0, 2)},en,null`,
+        include_video_language: `${spoken.join()},null`,
       }),
       get(`/${type}/${item.id}/reviews`).catch(() => ({} as Json)),
       get(`/${type}/${item.id}/videos`).catch(() => ({} as Json)),
@@ -455,7 +469,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
       seenVideo.add(vkey);
       found.push({
         official: o.official === true, label: o.type === 'Teaser' ? 'Teaser' : o.official === true ? 'Officiële trailer' : 'Trailer',
-        key: vkey, name: J.str(o.name) ?? 'Trailer', type: J.str(o.type) ?? '',
+        language: J.str(o.iso_639_1), key: vkey, name: J.str(o.name) ?? 'Trailer', type: J.str(o.type) ?? '',
         thumbnailURL: `https://i.ytimg.com/vi/${vkey}/hqdefault.jpg`, url: `https://www.youtube.com/watch?v=${vkey}`,
       });
     }
@@ -537,7 +551,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
     }
 
     const full: FullDetails = {
-      trailers: bestTrailers(found), cast, collection, related, reviews, info,
+      trailers: bestTrailers(found, spoken), cast, collection, related, reviews, info,
       tmdbURL: `https://www.themoviedb.org/${type}/${item.id}`,
     };
     fullCache.set(key, full);
