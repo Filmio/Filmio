@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { Bouncy, reduceMotion } from '@/components/motion';
-import { Glass } from '@/components/ui';
+import { ButtonGlass } from '@/components/ui';
 
 export interface NextInfo { id: string; line: string; title: string; image?: string }
 
@@ -35,7 +35,9 @@ export function NextCard({ next, left, total, auto, right, bottom, width, onPlay
   return (
     // Alleen schuiven, want glas kan niet vanuit doorzichtig beginnen
     <Animated.View pointerEvents={on ? 'box-none' : 'none'} style={{ position: 'absolute', right, bottom, width, transform: [{ translateX: show.interpolate({ inputRange: [0, 1], outputRange: [width + right + 20, 0] }) }] }}>
-      <Glass radius={30} style={{ padding: 13 }}>
+      <ButtonGlass radius={30} style={{ padding: 13 }}>
+        {/* Iets donkerder, zodat de titel ook op een licht beeld te lezen is */}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.16)' }]} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <View style={{ width: 130, height: 73, borderRadius: 17, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.12)' }}>
             {last.image ? <Image source={last.image} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
@@ -58,7 +60,7 @@ export function NextCard({ next, left, total, auto, right, bottom, width, onPlay
             <Text style={{ color: '#fff', fontSize: 15.5, fontWeight: '600' }}>Aftiteling</Text>
           </Bouncy>
         </View>
-      </Glass>
+      </ButtonGlass>
     </Animated.View>
   );
 }

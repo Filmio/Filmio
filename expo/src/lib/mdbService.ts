@@ -6,11 +6,12 @@ import { fetchWithTimeout, J, type Json } from './utils';
 /** MDBList als dienst om mee te synchroniseren. auth = de sleutel van het account. */
 const API = 'https://api.mdblist.com';
 
-async function call(apiKey: string, path: string, params: Record<string, string> = {}, body?: object): Promise<{ json: Json | unknown[]; headers: Headers }> {
+async function call(apiKey: string, path: string, params: Record<string, string> = {}, body?: object, /** Foutcodes die niet erg zijn */ fine: number[] = []): Promise<{ json: Json | unknown[]; headers: Headers }> {
   const res = await fetchWithTimeout(`${API}${path}?${new URLSearchParams({ apikey: apiKey, ...params }).toString()}`,
     body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
       // Nooit een onthouden antwoord: anders lijkt een net gewijzigde lijst nog de oude
       : { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } }, 25000);
+  if (fine.includes(res.status)) return { json: {}, headers: res.headers };
   if (!res.ok) throw new SyncError(res.status === 401 || res.status === 403 ? 'De sleutel werkt niet meer' : res.status === 429 ? 'Daglimiet van MDBList bereikt' : body ? 'Opslaan bij MDBList is niet gelukt' : 'MDBList geeft geen antwoord');
   const text = await res.text();
   return { json: text.trim() ? (JSON.parse(text) as Json | unknown[]) : {}, headers: res.headers };
@@ -104,11 +105,15 @@ async function fetchPlaying(apiKey: string): Promise<Map<string, RemotePosition>
   return out;
 }
 
-async function sendPosition(apiKey: string, key: string, percent: number) {
-  const progress = Math.round(percent * 100) / 100;
-  if (key.startsWith('movie:')) return call(apiKey, '/v2/scrobble/pause', { min_progress: '100' }, { movie: { ids: { tmdb: Number(key.split(':')[1]) } }, progress, app_name: 'Watchtivo' });
+/** Film of aflevering, zoals MDBList hem bij kijken wil hebben */
+const titleBody = (key: string) => {
+  if (key.startsWith('movie:')) return { movie: { ids: { tmdb: Number(key.split(':')[1]) } } };
   const e = episodeBody(key);
-  return call(apiKey, '/v2/scrobble/pause', { min_progress: '100' }, { show: { ids: { tmdb: e.id }, season: { number: e.season, episode: { number: e.number } } }, progress, app_name: 'Watchtivo' });
+  return { show: { ids: { tmdb: e.id }, season: { number: e.season, episode: { number: e.number } } } };
+};
+
+async function sendPosition(apiKey: string, key: string, percent: number) {
+  return call(apiKey, '/v2/scrobble/pause', { min_progress: '100' }, { ...titleBody(key), progress: Math.round(percent * 100) / 100, app_name: 'Watchtivo' });
 }
 
 /** Alles wat op MDBList als bekeken staat. */
@@ -160,8 +165,9 @@ export const mdbService: SyncService = {
   fetchList,
   async send(key, action, keys) { await send(key, action, keys); return keys; },
   fetchPlaying,
+  quietPlaying: true,
   sendPosition: async (key, k, percent) => { await sendPosition(key, k, percent); },
-  clearPosition: async (key, id) => { await call(key, '/scrobble/clear', {}, { id }); },
+  clearPosition: async (key, k, id) => { await call(key, '/scrobble/clear', {}, id ? { id } : titleBody(k), [404]); },
   fetchSeen,
   sendSeen,
 };

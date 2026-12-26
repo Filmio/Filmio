@@ -210,6 +210,8 @@ export interface WatchProgress {
   chosen?: boolean;
   /** Uit Verder kijken gehaald; komt terug zodra je weer verder kijkt */
   dismissed?: boolean;
+  /** Wanneer dat was */
+  dismissedAt?: number;
 }
 
 export interface PlaybackRequest {

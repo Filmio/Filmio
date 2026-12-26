@@ -54,6 +54,7 @@ export interface Prefs {
   nextBefore: number;
   skipIntro: boolean;
   autoSkipIntro: boolean;
+  autoSkipRecap: boolean;
   back: number;
   forward: number;
   liveRewind: boolean;
@@ -88,7 +89,7 @@ const DEFAULTS: Prefs = {
   channelSort: 'manual', channelFavSort: 'default', channelFolderSort: 'default', titleSort: 'recent', titleFavSort: 'default',
   onlyPlaylist: true, hideAnime: false, hideAdult: false,
   engineLive: 'auto', engineVOD: 'auto', audioLang: '', subtitles: 'vod', subtitleLang: '', forced: false, asyncDecode: true,
-  tools: TOOLS_DEFAULT, autoNext: true, nextButton: true, nextBefore: 0, skipIntro: true, autoSkipIntro: false, back: 10, forward: 10,
+  tools: TOOLS_DEFAULT, autoNext: true, nextButton: true, nextBefore: 0, skipIntro: true, autoSkipIntro: false, autoSkipRecap: false, back: 10, forward: 10,
   liveRewind: true, liveWindow: 60, liveStep: 15, subtitleStyle: SUBTITLE_DEFAULT, subtitleNormal30: true,
   metaLang: 'nl-NL', posterSource: 'tmdb', episodeSource: 'tmdb', startPage: 'films', clock: '24', tabs: TABS_DEFAULT,
   hideChannelNames: false, rawLogos: true,
@@ -118,6 +119,8 @@ export async function loadPrefs(id: string) {
     // Ondertitels bij live tv zijn geen keuze meer
     if ((saved.subtitles as string) === 'always') saved.subtitles = 'vod';
     if ((saved.subtitles as string) === 'live') saved.subtitles = 'off';
+    // Eerst was dit één keuze voor intro en samenvatting samen
+    if (saved.autoSkipRecap === undefined && saved.autoSkipIntro) saved.autoSkipRecap = true;
     // De speler van Apple is geen keuze meer
     for (const k of ['engineLive', 'engineVOD'] as const) if ((saved[k] as string) === 'apple' || !saved.engineOnce) delete saved[k];
     // In 1.79.0 was TheTVDB nog een metadata-bron; nu is het een keuze voor afleveringen

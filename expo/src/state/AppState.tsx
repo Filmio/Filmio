@@ -742,6 +742,8 @@ interface UserDataValue {
   resetHistory(ids: string[], seriesID?: string): void;
   /** Uit Verder kijken halen, met behoud van waar je was */
   dismiss(id: string, seriesID?: string): void;
+  /** Hetzelfde voor titels die bij een dienst uit Verder kijken zijn gehaald; niet als je er intussen verder aan keek */
+  dismissAll(ids: string[], before: number): void;
   toggleFavorite(id: string): void;
   /** Meer favorieten tegelijk toevoegen of weghalen (synchroniseren met MDBList) */
   changeFavorites(add: string[], remove: string[]): void;
@@ -863,8 +865,15 @@ function UserDataProvider({ children }: { children: ReactNode }) {
     },
     dismiss(id, seriesID) {
       changeProgress((prev) => {
-        const next = Object.fromEntries(Object.entries(prev).map(([key, p]) => [key, key === id || (seriesID && p.seriesID === seriesID) ? { ...p, dismissed: true } : p]));
+        const next = Object.fromEntries(Object.entries(prev).map(([key, p]) => [key, key === id || (seriesID && p.seriesID === seriesID) ? { ...p, dismissed: true, dismissedAt: Date.now() } : p]));
         return next;
+      });
+    },
+    dismissAll(ids, before) {
+      const gone = new Set(ids);
+      changeProgress((prev) => {
+        const hit = Object.entries(prev).filter(([id, p]) => gone.has(id) && !p.dismissed && p.updatedAt <= before);
+        return hit.length ? { ...prev, ...Object.fromEntries(hit.map(([id, p]) => [id, { ...p, dismissed: true, dismissedAt: Date.now() }])) } : prev;
       });
     },
     toggleFavorite(id) {

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { Bouncy, reduceMotion } from '@/components/motion';
-import { Glass } from '@/components/ui';
+import { ButtonGlass } from '@/components/ui';
 
 export interface Skip { id: string; label: string; /** Stuk van de video waarin de knop te zien is, in seconden */ from: number; to: number; onPress(): void }
 
@@ -48,15 +48,16 @@ export function SkipPill({ skip, position, playing, speed = 1, right, bottom }: 
 
   if (!shown) return null;
   return (
-    <Animated.View pointerEvents={on ? 'box-none' : 'none'} style={{ position: 'absolute', right, bottom: 0, opacity: show, transform: [{ translateY: lift }, { translateX: show.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion() ? 0 : 26, 0] }) }] }}>
+    <Animated.View pointerEvents={on ? 'box-none' : 'none'} style={{ position: 'absolute', right, bottom: 0, /* Schuiven, niet vervagen: glas dat doorzichtig begint, wordt op een iPhone niet getekend */ transform: [{ translateY: lift }, { translateX: show.interpolate({ inputRange: [0, 1], outputRange: [(width || 260) + right + 20, 0] }) }] }}>
       <Bouncy accessibilityRole="button" accessibilityLabel={shown.label} hitSlop={8} onPress={() => skip?.onPress()}>
-        <Glass style={{ height: 47 }}>
+        <ButtonGlass style={{ height: 47 }}>
           <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: 47, paddingLeft: 20, paddingRight: 17, flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.2)' }]} />
             {width ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.24)', transform: [{ translateX: left.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }] }]} /> : null}
             <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{shown.label}</Text>
             <Ionicons name="play-skip-forward" size={18} color="#fff" />
           </View>
-        </Glass>
+        </ButtonGlass>
       </Bouncy>
     </Animated.View>
   );

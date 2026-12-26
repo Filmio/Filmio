@@ -51,7 +51,8 @@ export function PlayerPage() {
         <SwitchRow icon={{ ion: 'eye-outline' }} label="Knop Volgende tonen" value={prefs.nextButton} onChange={set('nextButton')} />
         <StepperRow icon={{ ion: 'timer-outline' }} label="Voor het einde" text={prefs.nextBefore ? `${prefs.nextBefore} s` : 'Auto'} disabled={!prefs.nextButton} onMinus={step(NEXT, prefs.nextBefore, -1, set('nextBefore'))} onPlus={step(NEXT, prefs.nextBefore, 1, set('nextBefore'))} />
         <SwitchRow icon={{ ion: 'musical-notes-outline' }} label="Intro overslaan" value={prefs.skipIntro} onChange={set('skipIntro')} />
-        <SwitchRow icon={{ ion: 'flash-outline' }} label="Intro automatisch overslaan" value={prefs.autoSkipIntro} onChange={set('autoSkipIntro')} disabled={!prefs.skipIntro} last />
+        <SwitchRow icon={{ ion: 'flash-outline' }} label="Intro automatisch overslaan" value={prefs.autoSkipIntro} onChange={set('autoSkipIntro')} disabled={!prefs.skipIntro} />
+        <SwitchRow icon={{ ion: 'reader-outline' }} label="Samenvatting automatisch overslaan" value={prefs.autoSkipRecap} onChange={set('autoSkipRecap')} disabled={!prefs.skipIntro} last />
       </SettingsCard>
       <SettingsCard title="Spoelen bij films en series">
         <StepperRow icon={{ ion: 'play-back-outline' }} label="Terugspoelen" text={`${prefs.back} s`} onMinus={step(STEPS, prefs.back, -1, set('back'))} onPlus={step(STEPS, prefs.back, 1, set('back'))} />

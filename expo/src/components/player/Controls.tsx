@@ -2,19 +2,19 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SymbolView } from 'expo-symbols';
 import { VideoAirPlayButton } from 'expo-video';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChannelLogo, clock, elapsed } from '@/components/live/parts';
-import { ButtonGlass, Glass, type MenuAnchor } from '@/components/ui';
+import { ButtonGlass, type MenuAnchor } from '@/components/ui';
 import { type ToolID, usePref } from '@/lib/prefs';
 import { nowAndNext } from '@/lib/epg';
 import type { Mark } from '@/lib/segments';
 import type { Programme } from '@/lib/types';
 import { ToolIcon } from './icons';
+import { type LoadStill, ScrubPreview, useStill } from './ScrubPreview';
 import type { MCI } from './Menu';
 
 /** 4:02 of 1:04:02 */
@@ -54,11 +54,13 @@ function RoundButton({ size, label, onPress, children }: { size: number; label: 
   );
 }
 
-/** Breedte van het venstertje met het hoofdstuk */
+/** Breedte van de plek voor het beeld en de tijd boven de balk */
 const BUBBLE = 230;
+/** source verandert per film of aflevering */
+export interface Preview { source: string; load: LoadStill }
 
 /** Tijdbalk: sleep of tik om naar een ander moment te gaan. */
-function Scrubber({ position, duration, from, marks = [], onScrub, onSeek }: { position: number; duration: number; /** Hoofdstukken: streepjes in de balk, met de naam erboven als je sleept */ marks?: Mark[]; /** Begintijd van een uitzending: dan staan er kloktijden onder de balk */ from?: number; onScrub(active: boolean): void; onSeek(seconds: number): void }) {
+function Scrubber({ position, duration, from, marks = [], preview, onScrub, onSeek }: { /** Beeld van het moment waar je vinger is */ preview?: Preview; position: number; duration: number; /** Hoofdstukken: streepjes in de balk, met de naam erboven als je sleept */ marks?: Mark[]; /** Begintijd van een uitzending: dan staan er kloktijden onder de balk */ from?: number; onScrub(active: boolean): void; onSeek(seconds: number): void }) {
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<number>();
   const live = useRef({ width: 0, duration: 0, startX: 0, value: 0, onScrub, onSeek });
@@ -86,6 +88,7 @@ function Scrubber({ position, duration, from, marks = [], onScrub, onSeek }: { p
   const fraction = drag ?? (duration > 0 ? Math.min(1, Math.max(0, position / duration)) : 0);
   const shown = drag !== undefined ? drag * duration : position;
   const x = fraction * width;
+  const still = useStill(preview?.load, preview?.source ?? '', drag === undefined ? undefined : shown);
   const chapter = marks.length ? marks.reduce((best, m, i) => (m.start <= shown ? i : best), 0) : -1;
   // Een tikje bij elk hoofdstuk waar je langs sleept
   const dragging = drag !== undefined;
@@ -105,12 +108,9 @@ function Scrubber({ position, duration, from, marks = [], onScrub, onSeek }: { p
         </View>
         <View pointerEvents="none" style={{ position: 'absolute', left: Math.max(0, Math.min(width - 3, x - 1.5)), width: 3, height: drag !== undefined ? 24 : 18, borderRadius: 1.5, backgroundColor: '#fff' }} />
       </View>
-      {dragging && chapter >= 0 ? (
-        <View pointerEvents="none" style={{ position: 'absolute', bottom: 54, width: BUBBLE, left: Math.max(0, Math.min(width - BUBBLE, x - BUBBLE / 2)), alignItems: 'center' }}>
-          <Glass radius={18} style={{ paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center' }}>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 15.5, fontWeight: '700' }}>{marks[chapter].title}</Text>
-            <Text numberOfLines={1} style={[styles.time, { marginTop: 3, maxWidth: BUBBLE - 36, color: 'rgba(255,255,255,0.7)' }]}>{[marks[chapter].name, formatTime(shown)].filter(Boolean).join(' · ')}</Text>
-          </Glass>
+      {dragging && (preview || chapter >= 0) ? (
+        <View pointerEvents="none" style={{ position: 'absolute', bottom: 52, width: BUBBLE, left: Math.max(0, Math.min(width - BUBBLE, x - BUBBLE / 2)), alignItems: 'center' }}>
+          <ScrubPreview still={still} time={formatTime(shown)} chapter={chapter >= 0 && marks[chapter].title !== 'Aflevering' ? marks[chapter].title : undefined} />
         </View>
       ) : null}
       <View pointerEvents="none" style={{ height: 18, marginTop: 1 }}>
@@ -133,23 +133,22 @@ function Scrubber({ position, duration, from, marks = [], onScrub, onSeek }: { p
 const icon = (name: MCI, size = 24) => <MaterialCommunityIcons name={name} size={size} color="#fff" />;
 const SIDE = 24;
 
-/** Rond pijltje met het aantal seconden erin. */
-function SkipIcon({ step, back, size }: { step: number; back: boolean; size: number }) {
+/** Rond pijltje met het aantal seconden erin. turn = hoe ver het pijltje is gedraaid, van 0 tot 1 rondje */
+export function SkipIcon({ step, back, size, turn }: { step: number; back: boolean; size: number; turn?: Animated.Value }) {
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={[StyleSheet.absoluteFill, { transform: [{ scaleX: back ? -1 : 1 }, { rotate: '-90deg' }] }]}><MaterialCommunityIcons name="reload" size={size} color="#fff" /></View>
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scaleX: back ? -1 : 1 }, { rotate: turn ? turn.interpolate({ inputRange: [0, 1], outputRange: ['-90deg', '270deg'] }) : '-90deg' }] }]}><MaterialCommunityIcons name="reload" size={size} color="#fff" /></Animated.View>
       <Text style={{ color: '#fff', fontSize: size * 0.31, fontWeight: '800', marginTop: 2 }}>{step}</Text>
     </View>
   );
 }
 
-/** Bovenbalk: sluiten (of klein venster), vergrendelen, Chromecast, AirPlay en de klok. */
-export function TopBar({ casting, onLeave, onShrink, onLock, onCast }: { casting: boolean; onLeave(): void; /** Live tv: verder in een klein venster, in plaats van sluiten */ onShrink?(): void; onLock(): void; onCast(anchor: MenuAnchor): void }) {
+/** Bovenbalk: sluiten, vergrendelen, Chromecast, AirPlay en de klok. */
+export function TopBar({ casting, onLeave, onLock, onCast }: { casting: boolean; onLeave(): void; onLock(): void; onCast(anchor: MenuAnchor): void }) {
   const insets = useSafeAreaInsets();
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 8, left: insets.left + SIDE, right: insets.right + SIDE, flexDirection: 'row', alignItems: 'center' }}>
-      {onShrink ? <RoundButton size={47} label="Klein venster" onPress={onShrink}><SymbolView name="pip.enter" size={25} weight="medium" tintColor="#fff" resizeMode="scaleAspectFit" fallback={icon('picture-in-picture-bottom-right', 25)} /></RoundButton>
-        : <RoundButton size={47} label="Sluiten" onPress={onLeave}><Ionicons name="close" size={26} color="#fff" /></RoundButton>}
+      <RoundButton size={47} label="Sluiten" onPress={onLeave}><Ionicons name="close" size={26} color="#fff" /></RoundButton>
       <ButtonGlass style={{ flexDirection: 'row', marginLeft: 14, paddingHorizontal: 3 }}>
         <BarButton label="Bediening vergrendelen" onPress={onLock}><Ionicons name="lock-open-outline" size={22} color="#fff" /></BarButton>
         <BarButton label="Chromecast" onPress={onCast}>{casting ? <MaterialCommunityIcons name="cast-connected" size={23} color="#7FB2FF" /> : icon('cast', 23)}</BarButton>
@@ -236,8 +235,8 @@ function Bottom({ children }: { children: ReactNode }) {
 }
 
 /** Onderkant voor films en series: titel, knoppen en tijdbalk. Bij een serie staat de aflevering onder de titel. */
-export function VodBottom({ title, subtitle, position, duration, marks, onSeek, onScrub, ...tools }: ToolProps & {
-  title: string; subtitle?: string; position: number; duration: number; marks: Mark[]; onSeek(seconds: number): void; onScrub(active: boolean): void;
+export function VodBottom({ title, subtitle, position, duration, marks, preview, onSeek, onScrub, ...tools }: ToolProps & {
+  title: string; subtitle?: string; position: number; duration: number; marks: Mark[]; preview?: Preview; onSeek(seconds: number): void; onScrub(active: boolean): void;
 }) {
   const line = subtitle ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 18, fontWeight: '500' }}>{subtitle}</Text> : null;
   return (
@@ -251,7 +250,7 @@ export function VodBottom({ title, subtitle, position, duration, marks, onSeek, 
       </View>
       {/* Rechtop is er naast de knoppen te weinig plek: dan over de hele breedte */}
       {line && !tools.landscape ? <View pointerEvents="none" style={{ marginTop: -8, marginBottom: 12 }}>{line}</View> : null}
-      <Scrubber position={position} duration={duration} marks={marks} onSeek={onSeek} onScrub={onScrub} />
+      <Scrubber position={position} duration={duration} marks={marks} preview={preview} onSeek={onSeek} onScrub={onScrub} />
     </Bottom>
   );
 }

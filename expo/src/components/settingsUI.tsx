@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { BlurView } from 'expo-blur';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
@@ -13,7 +12,7 @@ import { FadeIn } from './motion';
 import { Rise } from './TabEnter';
 import { useTabAgain } from '@/lib/activeTab';
 import { Theme } from './theme';
-import { Glass, GlassMenu, type MenuAnchor } from './ui';
+import { Glass, GlassBack, GlassMenu, type MenuAnchor } from './ui';
 
 export type SettingsIcon =
   | { ion: keyof typeof Ionicons.glyphMap }
@@ -76,8 +75,7 @@ export function SettingsCard({ title, action, footer, children }: { title?: stri
     <FadeIn>
       {title ? <SettingsHeading title={title} action={action} /> : null}
       <View style={{ borderRadius: 28, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.1)', paddingVertical: 4 }}>
-        <BlurView intensity={25} tint="dark" style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.07)' }]} />
+        <GlassBack radius={28} dim={0.07} blur={25} />
         {children}
       </View>
       {footer ? <Text style={{ color: Theme.secondaryText, fontSize: 13, paddingHorizontal: 20, marginTop: 8 }}>{footer}</Text> : null}

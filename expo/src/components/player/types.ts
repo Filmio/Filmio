@@ -1,6 +1,6 @@
-import type { VideoPlayer } from 'expo-video';
 import type { Ref } from 'react';
 import type { Chapter } from '@/lib/segments';
+import type { Still } from './ScrubPreview';
 import type { Aspect, PlayerPrefs } from '@/lib/playerSession';
 
 /** De spelers waar Watchtivo mee kan afspelen. KSPlayer en AetherEngine zitten alleen in de eigen app. */
@@ -40,8 +40,10 @@ export interface SurfaceHandle {
   selectAudio(id: string): void;
   selectSubtitle(id: string | undefined): void;
   info(): Promise<StreamInfo>;
-  /** Geeft de lopende speler mee aan het kleine venster; dan stopt hij niet als het grote scherm sluit */
-  handOver?(): VideoPlayer;
+  /** Beeld op een moment in de film. extra = er mag een tweede verbinding voor open; anders alleen wat de speler al binnen heeft */
+  still?(seconds: number, extra: boolean): Promise<Still | undefined>;
+  /** Klaar met slepen: ruimt op wat daarvoor openstond */
+  endStills?(): void;
 }
 
 interface SurfaceEvents {
