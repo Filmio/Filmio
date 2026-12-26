@@ -122,6 +122,10 @@ export interface SourceRequest {
   options: SourceOption[];
   /** Bronnen die nog worden opgezocht: put zet of vervangt wat er van één server of versie komt */
   later?(put: (from: string, options: SourceOption[]) => void): Promise<unknown>;
+  /** Bij een serie, zolang er nog geen bron is: bv. "S1: E2" */
+  episode?: string;
+  /** Er is niets gevonden */
+  none?(): void;
   /** Hervatten (dan mag de laatst gekozen bron direct spelen) */
   resuming?: boolean;
 }
@@ -254,7 +258,7 @@ export function sameSource<T extends { name: string; tech?: StreamTech }>(key: s
 
 /** Afspelen volgens Instellingen → Speler → Bronnen: direct, of eerst het scherm "Kies bron". Is er maar één bron, dan altijd direct. */
 export function chooseAndPlay(req: SourceRequest) {
-  if (!req.options.length) return;
+  if (!req.options.length && !req.later) return;
   const options = distinct(req.options);
   const playOption = (o: SourceOption) => { rememberSource(req.key, o); o.play(); };
   if (options.length === 1 && !req.later) { playOption(options[0]); return; }

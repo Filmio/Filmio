@@ -856,30 +856,37 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   ];
   /** 1 of 0,5 s */
   const seconds = (n: number) => `${n.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
-  const firstLanguage = choices.subtitleLang || choices.metaLang.slice(0, 2);
-  const onlineItems = (language: string): MenuItem[] => {
-    const list = results[language];
-    if (list === undefined) return [{ key: 'busy', label: 'Zoeken…', dimmed: true, stay: true }];
-    if (list === 'failed') return [{ key: 'again', label: 'Zoeken lukt niet, probeer opnieuw', stay: true, onPress: () => { lookFor(language).catch(() => {}); } }];
-    if (!list.length) return [{ key: 'none', label: `Niets in het ${languageName(language) ?? language}`, dimmed: true, stay: true }];
-    return list.map((s) => ({ key: String(s.fileID), label: s.label, note: s.uses ? `${s.uses < 10_000 ? s.uses.toLocaleString('nl-NL') : `${Math.round(s.uses / 1000)}k`}×` : undefined, checked: mine?.fileID === s.fileID, onPress: () => { showOnline({ fileID: s.fileID, label: `${languageName(language) ?? ''} ${s.label}`.trim(), offset: 0 }, request.itemID).catch(() => {}); } }));
+  /** Je eigen taal, en Engels: daar is bijna altijd iets in te vinden */
+  const firstLanguages = [...new Set([choices.subtitleLang || choices.metaLang.slice(0, 2), 'en'])];
+  /** Wat er in deze talen is gevonden: de naam van de taal, met erachter hoe vaak hij is opgehaald */
+  const onlineItems = (languages: string[]): MenuItem[] => {
+    const lists = languages.map((l) => results[l]);
+    const items = lists.flatMap((list, i): MenuItem[] => (Array.isArray(list) ? list.slice(0, i ? 4 : undefined).map((s) => {
+      const label = languageName(languages[i]) ?? languages[i];
+      return { key: String(s.fileID), label, note: s.uses.toLocaleString('nl-NL'), noteIcon: 'download', checked: mine?.fileID === s.fileID, onPress: () => { showOnline({ fileID: s.fileID, label, offset: 0 }, request.itemID).catch(() => {}); } };
+    }) : []));
+    if (lists.includes(undefined)) items.push({ key: 'busy', label: 'Zoeken…', dimmed: true, stay: true });
+    else if (!items.length && lists.includes('failed')) items.push({ key: 'again', label: 'Zoeken lukt niet, probeer opnieuw', stay: true, onPress: () => search(languages) });
+    else if (!items.length) items.push({ key: 'none', label: 'Geen ondertitels gevonden', dimmed: true, stay: true });
+    return items;
   };
+  const search = (languages: string[]) => languages.forEach((l) => { lookFor(l).catch(() => {}); });
   const menuItems: MenuItem[] = menu?.kind === 'cast' ? castItems : menu?.kind === 'subtitles'
     ? [
+        ...(canSearch ? [{ key: 'search', label: 'OpenSubtitles', icon: 'web' as const, onOpen: () => search(firstLanguages), items: [
+          ...onlineItems(firstLanguages),
+          { key: 'languages', label: 'Andere taal', icon: 'translate' as const, items: LANGUAGES.filter((l) => !firstLanguages.includes(l.code)).map((l) => ({ key: l.code, label: l.name, onOpen: () => search([l.code]), items: onlineItems([l.code]) })) },
+        ] } satisfies MenuItem] : []),
         { key: 'off', label: 'Uit', checked: !tracks.subtitleID && !mine, onPress: () => { stopOnline(); selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
         ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { stopOnline(); selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
         ...(mine ? [
-          { key: 'online', label: mine.label, note: 'Online', checked: true, stay: true },
+          { key: 'online', label: mine.label, note: 'Online', noteIcon: 'web', checked: true, stay: true },
           { key: 'shift', label: 'Gelijkzetten', icon: 'timer-outline' as const, note: seconds(mine.offset), items: [
             { key: 'now', label: mine.offset ? `Staat ${seconds(Math.abs(mine.offset))} ${mine.offset > 0 ? 'later' : 'eerder'}` : 'Staat gelijk met de film', dimmed: true, stay: true },
             ...([-0.5, -0.1, 0.1, 0.5] as const).map((by) => ({ key: String(by), label: `${seconds(Math.abs(by))} ${by > 0 ? 'later' : 'eerder'}`, icon: (by > 0 ? 'plus' : 'minus') as MenuItem['icon'], stay: true, onPress: () => shiftOnline(by) })),
             { key: 'zero', label: 'Weer op 0,0 s', icon: 'restore' as const, dimmed: !mine.offset, stay: true, onPress: () => shiftOnline(0) },
           ] },
         ] satisfies MenuItem[] : []),
-        ...(canSearch ? [{ key: 'search', label: 'Online zoeken', icon: 'magnify' as const, onOpen: () => { lookFor(firstLanguage).catch(() => {}); }, items: [
-          ...onlineItems(firstLanguage),
-          { key: 'languages', label: 'Andere taal', icon: 'translate' as const, items: LANGUAGES.filter((l) => l.code !== firstLanguage).map((l) => ({ key: l.code, label: l.name, onOpen: () => { lookFor(l.code).catch(() => {}); }, items: onlineItems(l.code) })) },
-        ] } satisfies MenuItem] : []),
       ]
     : menu?.kind === 'audio'
       ? tracks.audio.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.audioID === t.id, onPress: () => { surface.current?.selectAudio(t.id); setTracks((x) => ({ ...x, audioID: t.id })); } }))

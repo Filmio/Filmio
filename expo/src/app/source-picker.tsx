@@ -4,10 +4,11 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, startTransition, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Blank, Breathe } from '@/components/Breathe';
+import { Loader } from '@/components/Loader';
 import { Bouncy, FadeIn } from '@/components/motion';
 import { type InfoHandle, InfoWindow } from '@/components/SourceInfo';
 import { Theme } from '@/components/theme';
@@ -109,30 +110,39 @@ export default function SourcePickerScreen() {
   );
   const [best, ...others] = sorted;
 
-  useEffect(() => { if (!req) router.back(); }, [req]);
-  if (!req || !best) return null;
-
-  const choose = (o: SourceOption) => {
+  const gone = useRef(false);
+  const leave = (then: () => void) => {
+    if (gone.current) return;
+    gone.current = true;
     probing.current?.abort();
-    rememberSource(req.key, o);
     router.back();
     // Pas openen als dit venster helemaal weg is
-    setTimeout(() => o.play(), 430);
+    setTimeout(then, 430);
   };
+  const choose = (o: SourceOption) => leave(() => { if (req) rememberSource(req.key, o); o.play(); });
+  useEffect(() => { if (!req) router.back(); }, [req]);
+  // Klaar met zoeken: met maar één bron valt er niets te kiezen, en zonder bron zegt de app dat
+  useEffect(() => {
+    if (!req?.later || searching) return;
+    if (options.length === 1) choose(options[0]); else if (!options.length) leave(() => req.none?.());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searching]);
+  if (!req || (!best && !searching)) return null;
+
   const show = (id: string) => (anchor: MenuAnchor) => root.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
     info.current?.open({ id, anchor: { ...anchor, x: anchor.x - x, y: anchor.y - y }, page: { width: w, height: h } });
     Haptics.selectionAsync().catch(() => {});
   });
 
-  const episode = best.episode?.match(/S(\d+): E(\d+)/);
+  const episode = (best?.episode ?? req.episode)?.match(/S(\d+): E(\d+)/);
   // Achter het jaar of de aflevering: uit welke playlist de bovenste bron komt
-  const under = [episode ? `Seizoen ${episode[1]}, aflevering ${episode[2]}` : req.year, best.playlistName].filter(Boolean).join('  ·  ');
+  const under = [episode ? `Seizoen ${episode[1]}, aflevering ${episode[2]}` : req.year, best?.playlistName].filter(Boolean).join('  ·  ');
   // Een poster staat rechtop en mag dus hoger zijn dan het liggende beeld van een aflevering
   const tall = Math.round(Math.min(width, 560) * (req.wide ? 1.02 : 1.28));
   const large = picture && sharp(picture);
   const logo = noLogo ? undefined : req.logoURL;
   const head = (logo ? 104 : 46) + (under ? 28 : 4);
-  const facts = factsOf(best);
+  const facts = best ? factsOf(best) : [];
 
   return (
     <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: Theme.background }}>
@@ -147,6 +157,7 @@ export default function SourcePickerScreen() {
               : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: '#fff', fontSize: 30, fontWeight: '800', textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10 }}>{req.title}</Text>}
             {under ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.75)', fontSize: 15, marginTop: logo ? 8 : 4 }}>{under}</Text> : null}
           </View>
+          {best ? <>
           {/* Vaste hoogte: de gegevens komen soms iets later binnen */}
           <View style={{ height: 44, marginVertical: 18, flexDirection: 'row' }}>
             {checked[best.id] ? (
@@ -173,11 +184,12 @@ export default function SourcePickerScreen() {
             </Bouncy>
             <InfoButton size={54} onPress={show(best.id)} />
           </View>
-          {others.length || searching ? (
+          </> : <Loader size={34} style={{ marginTop: 46 }} />}
+          {best && (others.length || searching) ? (
             <View style={{ marginTop: 28 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 10 }}>
                 <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>Andere bronnen</Text>
-                {searching ? <ActivityIndicator size="small" color="rgba(255,255,255,0.7)" accessibilityLabel="Er wordt nog gezocht naar bronnen" /> : null}
+                {searching ? <Loader size={19} /> : null}
               </View>
               {others.map((o, i) => <SourceRow key={o.id} option={o} turn={i} busy={!checked[o.id]} onInfo={show(o.id)} onPress={() => choose(o)} />)}
             </View>

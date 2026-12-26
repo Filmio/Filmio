@@ -30,6 +30,7 @@ import { useServiceDay } from '@/lib/serviceDay';
 import { type ServicePage, useServices } from '@/lib/services';
 import { posterNow } from '@/lib/posters';
 import { sortTitles } from '@/lib/sortTitles';
+import { spreadRows } from '@/lib/spreadRows';
 import { artKey, getCustomBackdrop, useCustomArtVersion } from '@/lib/customArt';
 import { type FixedFolder, FolderDrawerHost } from './FolderDrawer';
 import { downloadLine, DownloadsRow, episodeLine, NewEpisodesRow, SurpriseCard, WideFace } from './HomeExtras';
@@ -52,6 +53,12 @@ const MaskedView = MaskedViewBase as unknown as ComponentType<{ style?: StylePro
 
 export type HomeKind = 'all' | 'movie' | 'series';
 const outsideSubject = (s: DetailSubject) => !!(s.movie ?? s.series)?.outside;
+const inPlaylist = <T extends { id: string }>(list: T[]) => list.filter((x) => !('subject' in x) || !outsideSubject(x.subject as DetailSubject));
+/** De extra rijen met alleen wat er volgens keep mag blijven staan */
+const onlyIn = (e: Extras, keep: <T extends { id: string }>(list: T[]) => T[]): Extras => ({
+  topRated: keep(e.topRated ?? []), short: keep(e.short ?? []), newEpisodes: keep(e.newEpisodes ?? []),
+  because: e.because && { ...e.because, items: keep(e.because.items) }, collections: e.collections?.map((c) => ({ ...c, items: keep(c.items) })).filter((c) => c.items.length > 1),
+});
 const TAB_OF = { all: 'index', movie: 'films', series: 'series' } as const;
 /** Van deze pagina loopt de slide door op de achtergrond van Live en Instellingen */
 let leader: HomeKind = 'movie';
@@ -86,10 +93,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     const page = cachedHome(kind);
     if (!page) return undefined;
     const own = <T extends { id: string }>(list: T[]) => list.filter((x) => { const mine = library.movieByID(x.id) ?? library.seriesByID(x.id); return (mine && !mine.outside) || (library.showOutside && 'subject' in x && outsideSubject(x.subject as DetailSubject)); });
-    return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.filter((r) => r.id.startsWith('genre-')).map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length), extras: {
-      ...page.extras, topRated: own(page.extras?.topRated ?? []), short: own(page.extras?.short ?? []), newEpisodes: own(page.extras?.newEpisodes ?? []),
-      because: page.extras?.because && { ...page.extras.because, items: own(page.extras.because.items) }, collections: page.extras?.collections?.map((c) => ({ ...c, items: own(c.items) })),
-    } as Extras };
+    return { hero: own(page.hero), trending: own(page.trending), rows: page.rows.filter((r) => r.id.startsWith('genre-')).map((r) => ({ ...r, items: own(r.items) })).filter((r) => r.items.length), extras: page.extras ? onlyIn(page.extras, own) : {} };
   });
   const [hero, setHero] = useState<HeroEntry[]>(saved?.hero ?? []);
   const heroRef = useRef(hero);
@@ -210,7 +214,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library.snapshot.movies, settings.mdblistKey, kind, prefs.metaLang]);
+  }, [library.snapshot.movies, library.showOutside, settings.mdblistKey, kind, prefs.metaLang]);
 
   useEffect(() => { if (heroIndex >= hero.length && heroIndex > 0) setHeroIndex(Math.max(0, hero.length - 1)); }, [hero.length, heroIndex]);
 
@@ -332,20 +336,25 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       rows.map((r, j) => ({ id: r.id, title: r.title, items: found[j] ?? prev.find((p) => p.id === r.id)?.items ?? [] })).filter((r) => r.items.length);
     setGenreRows(merge);
     whenStill().then(() => runLimited(cancelled ? [] : rows.map((r) => r.load), 4, (i, items) => {
-      if (items.length) { found[i] = items.slice(0, 30); wholeRows.current.set(rows[i].id, items); } // niets gevonden kan ook "geen verbinding" zijn
-      if (cancelled) return;
-      setGenreRows((prev) => {
-        const next = merge(prev);
-        if (kind !== 'all' && library.snapshot.loadedAt) saveHome(kind, { rows: next });
-        return next;
-      });
+      if (items.length) { found[i] = items; wholeRows.current.set(rows[i].id, items); } // niets gevonden kan ook "geen verbinding" zijn
+      if (!cancelled) setGenreRows(merge);
     }));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, library.snapshot.movies, layout, prefs.titleSort, prefs.metaLang, genreVersion]);
+  }, [kind, library.snapshot.movies, library.showOutside, layout, prefs.titleSort, prefs.metaLang, genreVersion]);
 
   // Rijen die je zelf aanzet bij Bewerken → Algemeen; ze laden pas als de rest van de pagina staat
   const [extras, setExtras] = useState<Extras>(saved?.extras ?? {});
+  // "Alleen uit mijn playlist" net aangezet: alles van daarbuiten meteen weg, ook als het opnieuw ophalen niet lukt
+  const wasOutside = useRef(library.showOutside);
+  useEffect(() => {
+    const before = wasOutside.current;
+    wasOutside.current = library.showOutside;
+    if (library.showOutside || !before) return;
+    setHero(inPlaylist); setTrendingMovies(inPlaylist); setTrendingSeries(inPlaylist);
+    setGenreRows((prev) => prev.map((r) => ({ ...r, items: inPlaylist(r.items) })).filter((r) => r.items.length));
+    setExtras((e) => onlyIn(e, inPlaylist));
+  }, [library.showOutside]);
   const downloads = useDownloads();
   const untitled = useUntitledServices();
   const keep = useCallback((patch: Extras) => setExtras((prev) => {
@@ -416,6 +425,17 @@ function MediaPage({ kind }: { kind: HomeKind }) {
   const topRatedRow = useMemo(() => (extras.topRated ?? []).slice(0, 30), [extras.topRated]);
   const shortRow = useMemo(() => (extras.short ?? []).slice(0, 30), [extras.short]);
 
+  // Elke titel maar één keer op de pagina, ook als hij bij meer categorieën hoort
+  const above = [show('trending') && trendingAll, wantMovies && show('recentMovies') && recentMovies, wantSeries && show('recentSeries') && recentSeries, show('topRated') && topRatedRow, wantMovies && show('short') && shortRow];
+  const before = useRef<typeof genreRows>([]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shownRows = useMemo(() => (before.current = spreadRows(genreRows, above.filter((x) => !!x), before.current)), [genreRows, ...above]);
+  useEffect(() => {
+    if (kind === 'all' || !library.homeReady || !shownRows.length) return;
+    const timer = setTimeout(() => saveHome(kind, { rows: shownRows }), 1200);
+    return () => clearTimeout(timer);
+  }, [kind, library.homeReady, shownRows]);
+
   // Alle rijen onder de slide, in de volgorde van Bewerken; ze komen na elkaar binnen
   const sections: { key: string; node: ReactNode }[] = [];
   /** Dezelfde rijen in het kort, voor als je straks een profiel kiest */
@@ -475,7 +495,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     },
   };
   for (const r of inOrder(FIXED_ROWS, (x) => x.id, layout?.order?.fixed)) if (show(r.id)) fixedRows[r.id]();
-  for (const r of genreRows) row(r.id, r.title, r.items, () => wholeRows.current.get(r.id) ?? r.items);
+  for (const r of shownRows) row(r.id, r.title, r.items, () => wholeRows.current.get(r.id) ?? r.items);
   // Onthouden hoe de bovenkant eruitziet: die staat er dan meteen bij het kiezen van dit profiel
   const shortRef = useRef(inShort);
   shortRef.current = inShort;

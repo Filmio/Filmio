@@ -26,6 +26,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.104.0', date: '2026-12-26', title: "Different titles in every row, and OpenSubtitles",
+    intro: "Films and Series show much more of what you have, because every row is different. Finding subtitles and choosing a source are simpler too.",
+    improved: [
+      { title: "Every title once on the page", text: "A film that is both action and thriller used to show up in both rows, and new titles were also in Recent toegevoegd. On Films and Series a title is now only in one category: the highest one it belongs to. The next rows show other titles instead. Tap the arrow next to a category to see everything in it, including titles you already saw higher up. Only if you have very few titles in a category, some may still appear twice." },
+      { title: "Choose source opens at once", text: "When you tap Afspelen and still have to choose a source, that page now always opens right away, also for titles that are only on your media server. The sources appear as soon as they are found. If there turns out to be only one, it starts by itself." },
+      { title: "One loading icon everywhere", text: "Next to Andere bronnen you now see the same loading icon as in the rest of the app. The play button on the page of a film or series no longer has a spinning ring in it. Tap it while the page is still loading and your film starts as soon as it can." },
+      { title: "OpenSubtitles in the player", text: "The subtitles menu in the player now has OpenSubtitles at the top, instead of Online zoeken at the bottom. Open it and you see what is available: just the name of the language, with next to it how many times that subtitle has been downloaded. Tap one and it is on. You see your own subtitle language and English; other languages are under Andere taal. The one that best fits your file is at the top." },
+      { title: "Everything a streaming service has", text: "If you turned off Alleen uit mijn playlist, the page of a streaming service now shows everything that service offers, not only the best known titles. The first time this takes a moment to load." },
+    ],
+    fixed: [
+      { title: "Alleen uit mijn playlist works right away", text: "In Settings, Synchroniseren, this switch decides whether you only see films and series from your playlist, or everything. After changing it, the big slide, Trending and the categories on Films and Series stayed the same until your content was loaded again. Now those pages and the streaming services change immediately." },
+    ],
+  },
+  {
     version: '1.103.0', date: '2026-12-26', title: "Resume with the source you chose",
     intro: "You choose a source once. After that, a film or episode simply continues with that source.",
     improved: [

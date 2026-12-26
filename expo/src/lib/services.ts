@@ -90,13 +90,13 @@ const numbersOf = async (kind: 'movie' | 'series', s: Known) => s.ids ?? (s.name
 const checks = new Map<string, Promise<PosterItem[] | undefined>>();
 let checksKey = '';
 /** Als titlesOf, maar dan met alles uit de mappen dat volgens het hele aanbod ook echt bij de dienst te zien is. */
-function checkedTitles(kind: 'movie' | 'series', s: Known, m: Matcher, libraryKey: string): Promise<PosterItem[] | undefined> {
+function checkedTitles(kind: 'movie' | 'series', s: Known, m: Matcher, libraryKey: string, /** Ook zonder map in de playlist */ whole = false): Promise<PosterItem[] | undefined> {
   const key = `${libraryKey}|${getPrefs().titleSort}|${getPrefs().metaLang}`;
   if (checksKey !== key) { checks.clear(); checksKey = key; }
   const id = `${s.id}-${kind}`;
   let check = checks.get(id);
   if (!check) {
-    check = compare(kind, s, m).catch(() => undefined);
+    check = compare(kind, s, m, whole).catch(() => undefined);
     checks.set(id, check);
     // Geen verbinding: de volgende keer opnieuw
     check.then((r) => { if (!r && checks.get(id) === check) checks.delete(id); });
@@ -104,9 +104,9 @@ function checkedTitles(kind: 'movie' | 'series', s: Known, m: Matcher, libraryKe
   return check;
 }
 
-async function compare(kind: 'movie' | 'series', s: Known, m: Matcher): Promise<PosterItem[] | undefined> {
+async function compare(kind: 'movie' | 'series', s: Known, m: Matcher, whole: boolean): Promise<PosterItem[] | undefined> {
   const own = inFolders(kind, s, m);
-  const ids = own.length ? await numbersOf(kind, s) : undefined;
+  const ids = own.length || whole ? await numbersOf(kind, s) : undefined;
   if (!ids) return undefined;
   const name = `${s.id}-${kind}`;
   const all = await loadCatalogue(name, kind, ids, s.region ?? 'NL');
@@ -162,6 +162,13 @@ async function titlesOf(kind: 'movie' | 'series', s: Known, m: Matcher, libraryK
 }
 
 export interface ServicePage { id: string; title: string; kind: Kind; items: PosterItem[] }
+/** Het hele aanbod van een dienst, ook wat niet in je playlist staat. Duurt de eerste keer even; undefined als het niet lukt. */
+export async function wholeOffer({ id, kind }: ServicePage, m: Matcher, libraryKey: string): Promise<PosterItem[] | undefined> {
+  const s = SERVICES.find((x) => x.id === id);
+  if (!s) return undefined;
+  const lists = await Promise.all((kind === 'all' ? ['movie', 'series'] as const : [kind]).map((k) => checkedTitles(k, s, m, libraryKey, true)));
+  return lists.every((l) => !!l) ? lists.flat() : undefined;
+}
 /** Titels van een dienst op volgorde van hoe populair ze nu zijn. */
 export async function popularOf({ id, kind, items }: ServicePage, m: Pick<Matcher, 'matchMovie' | 'matchSeries'>): Promise<PosterItem[]> {
   const s = SERVICES.find((x) => x.id === id);
@@ -214,7 +221,9 @@ async function search(kind: Kind, m: Matcher, libraryKey: string, key: string, s
   const items = new Map<string, PosterItem[]>();
   const images = new Map<string, string[]>();
   const used = new Set<string>();
-  const before = found.get(kind)?.list ?? [];
+  // Is "Alleen uit mijn playlist" net omgezet, dan klopt de vorige lijst niet meer
+  const last = found.get(kind);
+  const before = last && last.key.includes(':alles') === key.includes(':alles') ? last.list : [];
   const show = (done: boolean) => {
     if (busy.get(kind) !== key) return;
     // Zolang er nog wordt gezocht, blijft staan wat er al stond

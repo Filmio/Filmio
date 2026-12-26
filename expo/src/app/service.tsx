@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PosterGrid } from '@/components/LibraryBrowser';
@@ -10,7 +10,7 @@ import { Theme } from '@/components/theme';
 import { Glass, openList, PageHeader, PosterRow } from '@/components/ui';
 import { GENRE_ROWS } from '@/lib/discover';
 import { hasGenre } from '@/lib/genres';
-import { popularOf, type ServicePage } from '@/lib/services';
+import { popularOf, type ServicePage, wholeOffer } from '@/lib/services';
 import { sortPosters } from '@/lib/sortTitles';
 import type { PosterItem } from '@/lib/types';
 import { normalize, tmdbBackdrop, unstash } from '@/lib/utils';
@@ -30,6 +30,15 @@ export default function ServiceScreen() {
   /** Leeg = niet aan het zoeken */
   const [query, setQuery] = useState<string>();
   const [popular, setPopular] = useState<PosterItem[]>([]);
+  const [titles, setTitles] = useState(page?.items ?? []);
+  // Staat "Alleen uit mijn playlist" uit, dan hoort hier alles wat de dienst heeft
+  useEffect(() => {
+    if (!page || !library.showOutside) return;
+    let alive = true;
+    wholeOffer(page, { ...library, categories: library.snapshot.categories }, library.contentKey).then((all) => { if (alive && all && all.length > page.items.length) startTransition(() => setTitles(all)); }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
   useEffect(() => {
     if (!page) return;
     let alive = true;
@@ -37,11 +46,10 @@ export default function ServiceScreen() {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
-  const image = useMemo(() => tmdbBackdrop((popular.length ? popular : page?.items ?? []).find((p) => p.subject.tmdb?.backdropPath)?.subject.tmdb), [popular, page]);
+  const image = useMemo(() => tmdbBackdrop((popular.length ? popular : titles).find((p) => p.subject.tmdb?.backdropPath)?.subject.tmdb), [popular, titles]);
 
   const rows = useMemo(() => {
-    const items = page?.items ?? [];
-    const inGenre = (g: (typeof GENRE_ROWS)[number]) => items.filter((p) => {
+    const inGenre = (g: (typeof GENRE_ROWS)[number]) => titles.filter((p) => {
       const { movie, series, tmdb } = p.subject;
       const own = movie ?? series;
       const genre = movie ? g.movieGenre : g.tvGenre;
@@ -49,17 +57,17 @@ export default function ServiceScreen() {
     });
     return [
       { title: `Populair op ${page?.title}`, all: popular },
-      { title: 'Nieuw toegevoegd', all: sortPosters(items, 'recent', library) },
-      { title: 'Hoogst gewaardeerd', all: items.filter((p) => (p.subject.tmdb?.voteAverage ?? 0) >= 7).sort((a, b) => b.subject.tmdb!.voteAverage - a.subject.tmdb!.voteAverage) },
+      { title: 'Nieuw toegevoegd', all: sortPosters(titles, 'recent', library) },
+      { title: 'Hoogst gewaardeerd', all: titles.filter((p) => (p.subject.tmdb?.voteAverage ?? 0) >= 7).sort((a, b) => b.subject.tmdb!.voteAverage - a.subject.tmdb!.voteAverage) },
       ...GENRE_ROWS.map((g) => ({ title: g.title, all: inGenre(g) })),
     ].filter((r) => r.all.length >= LEAST).map((r) => ({ ...r, shown: r.all.slice(0, IN_ROW) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, popular, library.contentKey]);
+  }, [page, titles, popular, library.contentKey]);
 
   const hits = useMemo(() => {
     const q = normalize(query ?? '');
-    return q ? (page?.items ?? []).filter((p) => normalize(p.title).includes(q) || normalize(p.subject.tmdb?.title ?? '').includes(q)) : [];
-  }, [query, page]);
+    return q ? titles.filter((p) => normalize(p.title).includes(q) || normalize(p.subject.tmdb?.title ?? '').includes(q)) : [];
+  }, [query, titles]);
 
   const searching = query !== undefined;
   const header = (
@@ -96,8 +104,8 @@ export default function ServiceScreen() {
         ListHeaderComponent={header}
         ListFooterComponent={page ? (
           <View style={{ alignItems: 'center', marginTop: 34 }}>
-            <Pressable onPress={() => openList(page.title, page.items)} accessibilityRole="button">
-              <Glass style={{ paddingHorizontal: 24, height: 44, justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 16, fontWeight: '500' }}>{`Alle ${page.items.length} titels`}</Text></Glass>
+            <Pressable onPress={() => openList(page.title, titles)} accessibilityRole="button">
+              <Glass style={{ paddingHorizontal: 24, height: 44, justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 16, fontWeight: '500' }}>{`Alle ${titles.length} titels`}</Text></Glass>
             </Pressable>
           </View>
         ) : undefined}
