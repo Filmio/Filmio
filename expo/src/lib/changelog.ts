@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.111.0',
+    date: '2026-12-26',
+    title: 'Reviews from Trakt',
+    intro: 'The page of a film or series now shows better reviews.',
+    improved: [
+      { title: 'Better reviews', text: 'Reviews on the page of a film or series now come from Trakt, with the ones other viewers liked most first. Reviews with spoilers, links or a low score are left out. You do not need a Trakt account for this. If Trakt has no reviews for a title, you see the ones you had before.' },
+    ],
+  },
+  {
     version: '1.110.1',
     date: '2026-12-26',
     title: 'New entrance for the next episode',

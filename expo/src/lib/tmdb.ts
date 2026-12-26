@@ -4,6 +4,7 @@ import { OMDB_KEY, TMDB_KEY } from './keys';
 import { daily } from './dayCache';
 import { getPrefs } from './prefs';
 import { withTVDB } from './tvdb';
+import { traktReviews } from './traktReviews';
 import { fetchWithTimeout, J, type Json, tmdbImage, normalize } from './utils';
 
 /** Taal van titels en beschrijvingen (Instellingen → Uiterlijk → Metadata-taal) */
@@ -367,12 +368,12 @@ const GOOD = 7;
 const LONG_ENOUGH = 120;
 /**
  * Alleen goede recensies: een hoog cijfer en een echt verhaal. Reclame met links, spoilers en geschreeuw vallen af.
- * TMDB kent geen geverifieerde recensies, dus daar kunnen we niet op kiezen.
+ * unrated = ook zonder cijfer: bij Trakt geeft niet iedereen er een, maar daar staan de best gevonden recensies al voorop.
  */
-function bestReviews(list: ReviewItem[]): ReviewItem[] {
+function bestReviews(list: ReviewItem[], unrated = false): ReviewItem[] {
   const authors = new Set<string>();
   return list.filter((r) => {
-    if ((r.rating ?? 0) < GOOD || r.content.length < LONG_ENOUGH || authors.has(r.author)) return false;
+    if ((r.rating || (unrated ? GOOD : 0)) < GOOD || r.content.length < LONG_ENOUGH || authors.has(r.author)) return false;
     if (/https?:|www\.|\.com\b/i.test(r.content) || /(?<!no |non-?|without )spoilers?(?![- ]free)/i.test(r.content)) return false;
     const letters = r.content.replace(/[^a-z]/gi, '');
     if (letters.replace(/[^A-Z]/g, '').length > letters.length * 0.4) return false;
@@ -433,7 +434,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
   const isMovie = item.mediaType === 'movie';
   const type = isMovie ? 'movie' : 'tv';
   try {
-    const [json, reviewsJson, videosEn] = await Promise.all([
+    const [json, reviewsJson, videosEn, fromTrakt] = await Promise.all([
       get(`/${type}/${item.id}`, {
         language: language(),
         append_to_response: isMovie ? 'videos,credits,recommendations,similar' : 'videos,aggregate_credits,credits,recommendations,similar',
@@ -441,6 +442,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
       }),
       get(`/${type}/${item.id}/reviews`).catch(() => ({} as Json)),
       get(`/${type}/${item.id}/videos`).catch(() => ({} as Json)),
+      traktReviews(item.mediaType, item.id),
     ]);
 
     const videoList = [...J.arr(J.obj(json.videos)?.results), ...J.arr(videosEn.results)];
@@ -486,7 +488,10 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
       }
     }
 
-    const reviews: ReviewItem[] = bestReviews(J.arr(reviewsJson.results).map((r) => {
+    const plain = (text: string) => text.replace(/\*\*|__|<[^>]+>|:[a-z_]+:/g, '').replace(/\s+/g, ' ').trim();
+    // De recensies van Trakt; heeft Trakt er geen, dan die van TMDB
+    const trakt = bestReviews(fromTrakt.map(({ created, ...r }) => ({ ...r, rating: r.rating || undefined, date: formatDate(created), content: plain(r.content) })), true);
+    const reviews: ReviewItem[] = trakt.length ? trakt : bestReviews(J.arr(reviewsJson.results).map((r) => {
       const o = J.obj(r) ?? {};
       const details = J.obj(o.author_details);
       return {
@@ -494,7 +499,7 @@ export async function fullDetails(item: TMDBItem): Promise<FullDetails | undefin
         author: J.str(details?.username) ?? J.str(o.author) ?? 'Anoniem',
         date: formatDate(J.str(o.created_at)),
         rating: J.num(details?.rating),
-        content: (J.str(o.content) ?? '').replace(/\*\*|__|<[^>]+>/g, '').replace(/\s+/g, ' ').trim(),
+        content: plain(J.str(o.content) ?? ''),
       };
     }));
 
