@@ -26,6 +26,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.109.0',
+    date: '2026-12-26',
+    title: 'Your own image for a streaming service, also from a link',
+    intro: 'Choosing an image for a streaming service has become simpler, and you can now use any image from the internet.',
+    added: [
+      { title: 'Add an image with a link', text: 'On Films or Series, open Bewerken and go to Diensten. Press and hold a service, tap Bewerken and choose Afbeelding via link. Paste the link and the image appears on the tile. The app keeps its own copy, so it stays even if the link stops working. A link to a normal web page often works too: the app then uses the main image of that page.' },
+      { title: 'Remove your own image', text: 'Did you choose your own image? Then the same menu now has Afbeelding verwijderen. After that the tile shows images from the service itself again.' },
+    ],
+    improved: [
+      { title: 'A different image every day, by itself', text: 'Elke dag een ander beeld is no longer a choice in the menu. Every service without an image of your own simply shows a different image every day.' },
+    ],
+  },
+  {
     version: '1.108.2',
     date: '2026-12-26',
     title: 'A clearer name in Settings',
