@@ -17,6 +17,7 @@ import { type Aspect, setPlayerPrefs, usePlayerPrefs } from '@/lib/playerSession
 import { type Channel, type Episode, isFinished, type PlaybackRequest, type Programme } from '@/lib/types';
 import { shiftedLive } from '@/lib/catchup';
 import { localFile, useDownloads } from '@/lib/downloads';
+import { autoSubtitle, heardIn } from '@/lib/autoSubtitles';
 import { findTrack, languageName, LANGUAGES, trackNames, usePrefs } from '@/lib/prefs';
 import { type Chapter, chapterSegments, episodeSegments, merge, type Segment, segmentAt, timelineMarks } from '@/lib/segments';
 import { type ChosenSubtitle, chosenSubtitle, type Cue, keepSubtitle, type OnlineSubtitle, onlineSubtitlesReady, openSubtitle, searchSubtitles, SubtitleError, type SubtitleTarget, useCue } from '@/lib/openSubtitles';
@@ -226,7 +227,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     clearTimeout(reviving.current);
     reviving.current = undefined;
     wantsPlay.current = true;
-    chosenTracks.current = { audio: false, subtitles: false };
+    chosenTracks.current = { audio: false, subtitles: false, byHand: false };
     wantedSubtitle.current = { tries: 0 };
     setStatus('loading'); setErrorText(undefined); setStarted(false); setPlaying(true); setCue(''); setTracks(NO_TRACKS);
     stalls.current = [];
@@ -566,9 +567,10 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   });
 
   // MARK: Taal van geluid en ondertiteling (Instellingen → Speler)
-  const chosenTracks = useRef({ audio: false, subtitles: false });
+  const chosenTracks = useRef<{ audio: boolean; subtitles: boolean; /** Zelf een ondertitel gekozen of uitgezet: dan blijft de app eraf */ byHand: boolean; /** Bij welk geluid de ondertitel is gekozen */ heard?: boolean; /** Net gekozen geluid: de speler meldt soms nog even het vorige */ audioID?: string; at?: number }>({ audio: false, subtitles: false, byHand: false });
   /** De ondertitel die aan hoort te staan. Een groot bestand is soms nog aan het openen en vergeet de keuze: dan nog eens vragen */
   const wantedSubtitle = useRef<{ id?: string; tries: number }>({ tries: 0 });
+  const selectAudio = (id: string) => { Object.assign(chosenTracks.current, { audioID: id, at: Date.now() }); surface.current?.selectAudio(id); };
   const selectSubtitle = (id?: string) => { wantedSubtitle.current = { id, tries: 0 }; surface.current?.selectSubtitle(id); };
   // MARK: Ondertitels van OpenSubtitles
   const canSearch = onlineSubtitlesReady && vod && !casting;
@@ -606,6 +608,17 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       if (!quiet) setHint(e instanceof SubtitleError ? e.message : 'Deze ondertitel is niet op te halen');
     }
   };
+  /** Ondertitel die bij de instelling en het geluid past; geeft terug wat er nu aan staat */
+  const followAudio = (t: TrackState) => {
+    chosenTracks.current.subtitles = true;
+    chosenTracks.current.heard = heardIn(t, choices.subtitleLang);
+    const { wanted, id } = autoSubtitle(t, choices, live);
+    if (id) { if (id !== t.subtitleID) selectSubtitle(id); return id; }
+    if (wanted || (!t.subtitleID && !wantedSubtitle.current.id)) return t.subtitleID;
+    selectSubtitle(undefined);
+    setCue('');
+    return undefined;
+  };
   const stopOnline = () => { if (!online) return; setOnline(undefined); keepSubtitle(online.itemID).catch(() => {}); };
   const shiftOnline = (by: number) => {
     if (!mine) return;
@@ -628,6 +641,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     // Staat er een ondertitel van OpenSubtitles aan, dan die uit het bestand niet ook nog
     if (mine) {
       chosenTracks.current.subtitles = true;
+      chosenTracks.current.byHand = true;
       wantedSubtitle.current = { tries: 0 };
       if (t.subtitleID) surface.current?.selectSubtitle(undefined);
       next.subtitleID = undefined;
@@ -636,16 +650,14 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     if (!chosenTracks.current.audio && t.audio.length > 1 && (t.audioID || engine !== 'aether')) {
       chosenTracks.current.audio = true;
       const track = findTrack(t.audio, choices.audioLang);
-      if (track && track.id !== t.audioID) { surface.current?.selectAudio(track.id); next.audioID = track.id; }
+      if (track && track.id !== t.audioID) { selectAudio(track.id); next.audioID = track.id; }
     }
-    if (!chosenTracks.current.subtitles && t.subtitles.length) {
-      chosenTracks.current.subtitles = true;
-      const wanted = !live && choices.subtitles === 'vod';
-      const pick = (wanted ? findTrack(t.subtitles, choices.subtitleLang) : undefined)
-        ?? (choices.forced ? findTrack(t.subtitles, choices.subtitleLang || 'nl', true) : undefined);
-      if (pick && pick.id !== t.subtitleID) { selectSubtitle(pick.id); next.subtitleID = pick.id; }
-      else if (!pick && !wanted && t.subtitleID) { selectSubtitle(undefined); next.subtitleID = undefined; }
-    } else {
+    if (Date.now() - (chosenTracks.current.at ?? 0) < 3000) next.audioID = chosenTracks.current.audioID;
+    // Soms is pas later bekend welk geluid er speelt: dan nog eens kijken
+    const { subtitles: done, byHand, heard } = chosenTracks.current;
+    const now = heardIn(next, choices.subtitleLang);
+    if (t.subtitles.length && !byHand && (!done || (now !== undefined && now !== heard))) next.subtitleID = followAudio(next);
+    else {
       const want = wantedSubtitle.current;
       if (want.id && want.id !== t.subtitleID && t.subtitles.some((x) => x.id === want.id)) {
         if (want.tries < 3) { want.tries += 1; surface.current?.selectSubtitle(want.id); }
@@ -1000,11 +1012,17 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
             { key: 'zero', label: 'Weer op 0,0 s', icon: 'restore' as const, dimmed: !mine.offset, stay: true, onPress: () => shiftOnline(0) },
           ] },
         ] satisfies MenuItem[] : []),
-        { key: 'off', label: 'Uit', checked: !tracks.subtitleID && !mine, onPress: () => { stopOnline(); selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
-        ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { stopOnline(); selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
+        { key: 'off', label: 'Uit', checked: !tracks.subtitleID && !mine, onPress: () => { chosenTracks.current.byHand = true; stopOnline(); selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
+        ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { chosenTracks.current.byHand = true; stopOnline(); selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
       ]
     : menu?.kind === 'audio'
-      ? tracks.audio.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.audioID === t.id, onPress: () => { surface.current?.selectAudio(t.id); setTracks((x) => ({ ...x, audioID: t.id })); } }))
+      ? tracks.audio.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.audioID === t.id, onPress: () => {
+        selectAudio(t.id);
+        const next = { ...tracks, audioID: t.id };
+        // Automatisch: ondertitels gaan mee met de taal die je kiest
+        if (tracks.subtitles.length && !chosenTracks.current.byHand) next.subtitleID = followAudio(next);
+        setTracks(next);
+      } }))
       : moreItems;
   const openTracks = (kind: 'subtitles' | 'audio') => (anchor: MenuAnchor) => {
     if (!tracks[kind].length && !(kind === 'subtitles' && canSearch)) { setHint(kind === 'audio' ? 'Geen andere audiosporen' : 'Geen ondertiteling beschikbaar'); touch(); return; }

@@ -26,6 +26,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.117.0',
+    date: '2026-12-26',
+    title: 'Subtitles that listen to the sound',
+    intro: 'With subtitles on Automatisch, Watchtivo now looks at the language of the sound first.',
+    improved: [
+      { title: 'Only subtitles when you need them', text: 'Automatisch (Instellingen, Ondertiteling) turns subtitles on in the language you chose, unless the sound is already in that language. A Dutch film then starts without Dutch subtitles, and an English film starts with them. When a film or series does not say which language the sound is in, the subtitles come on as before.' },
+      { title: 'Follows the sound you choose', text: 'Switch to another language of the sound while you watch, and the subtitles go on or off with it. If you choose a subtitle yourself, or turn it off, Watchtivo leaves your choice alone until the next film or episode.' },
+    ],
+  },
+  {
     version: '1.116.1',
     date: '2026-12-26',
     title: 'Subtitles: Automatisch or Uit',
