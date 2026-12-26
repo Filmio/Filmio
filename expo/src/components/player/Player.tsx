@@ -882,7 +882,9 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   // Ondertitels schuiven rustig mee als de bediening verschijnt of verdwijnt
   const controls = visible && !locked && panel !== 'episodes';
   const cueShift = useRef(new Animated.Value(0)).current;
-  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 : 0) + (card ? CARD_HEIGHT + 12 : skipButton ? 52 : 0));
+  /** Rechtop staat de aflevering op een eigen regel; wat boven de knoppen hangt, schuift dan mee */
+  const extra = !landscape && !live && subtitle ? 22 : 0;
+  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 + extra : 0) + (card ? CARD_HEIGHT + 12 : skipButton ? 52 : 0));
   useEffect(() => { Animated.timing(cueShift, { toValue: cueTo, duration: reduceMotion() ? 0 : 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [cueTo, cueShift]);
   const shownCue = mine ? onlineCue : cue;
   const cueStyle = choices.subtitleStyle.system ? { position: 'bottom' as const, margin: 0 } : choices.subtitleStyle;
@@ -935,7 +937,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
         )}
       </Animated.View>
 
-      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 : 14)} />
+      <SkipPill skip={skipPill} position={time.position} playing={playing && ready} right={insets.right + 24} bottom={Math.max(insets.bottom, 12) + (visible ? 118 + extra : 14)} />
 
       <NextCard next={card} left={time.duration - time.position} total={time.duration - nextFrom} auto={choices.autoNext} right={insets.right + 24} bottom={Math.max(insets.bottom, 14) + 10} width={Math.min(356, width - insets.left - insets.right - 48)}
         onPlay={() => { if (following) pickEpisode(following).catch(() => {}); }} onDismiss={() => setNoCard(request.itemID)} />

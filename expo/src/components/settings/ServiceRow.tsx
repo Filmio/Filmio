@@ -8,9 +8,9 @@ import { Line, SettingsRow } from '@/components/settingsUI';
 import type { SyncStatus } from '@/lib/sync';
 
 export const SERVICES = {
-  mdblist: { name: 'MDBList', logo: require('../../../assets/services/mdblist.png') as number },
-  trakt: { name: 'Trakt', logo: require('../../../assets/services/trakt.png') as number },
-  simkl: { name: 'Simkl', logo: require('../../../assets/services/simkl.png') as number },
+  mdblist: { name: 'MDBList', logo: require('../../../assets/services/mdblist.png') as number, line: require('../../../assets/services/mdblist-line.png') as number },
+  trakt: { name: 'Trakt', logo: require('../../../assets/services/trakt.png') as number, line: require('../../../assets/services/trakt-line.png') as number },
+  simkl: { name: 'Simkl', logo: require('../../../assets/services/simkl.png') as number, line: require('../../../assets/services/simkl-line.png') as number },
 } as const;
 
 const GREEN = '#34C759';
@@ -27,16 +27,19 @@ export function linkStatus(sync: SyncStatus, busy: boolean, problem = sync.error
   return problem ? { text: problem, dot: RED } : { text: sync.at ? `${ago(sync.at)} bijgewerkt` : 'Gekoppeld', dot: GREEN };
 }
 
-/** Dienst als rij in een glazen kaart: logo, naam en status, in dezelfde stijl als de andere rijen. */
+/** Dienst als rij in een glazen kaart: icoon, naam en status, in dezelfde stijl als de andere rijen. */
 export function ServiceRow({ service, title, status, dot, soon, onPress, last }: {
   service: keyof typeof SERVICES; title?: string; status?: string; dot?: string; /** Komt nog */ soon?: boolean; onPress?(): void; last?: boolean;
 }) {
-  const { name, logo } = SERVICES[service];
+  const { name, line } = SERVICES[service];
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={[title ?? name, status, soon ? 'Binnenkort' : undefined].filter(Boolean).join(', ')}
       style={({ pressed }) => ({ backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent' })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 66, paddingHorizontal: 18, paddingVertical: 8 }}>
-        <Image source={logo} style={{ width: 27, height: 27, opacity: soon ? 0.6 : 1 }} />
+        {/* Een vakje van lijnen, net als de andere iconen */}
+        <View style={{ width: 26, height: 26, marginHorizontal: 0.5, borderRadius: 8, borderWidth: 1.7, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', opacity: soon ? 0.6 : 1 }}>
+          <Image source={line} style={{ width: 14, height: 14 }} contentFit="contain" />
+        </View>
         <View style={{ flex: 1, opacity: soon ? 0.6 : 1 }}>
           <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18 }}>{title ?? name}</Text>
           {status ? (

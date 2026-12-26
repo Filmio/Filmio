@@ -235,17 +235,22 @@ function Bottom({ children }: { children: ReactNode }) {
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: insets.left + SIDE, right: insets.right + SIDE, bottom: Math.max(insets.bottom - 13, 10) }}>{children}</View>;
 }
 
-/** Onderkant voor films en series: titel, knoppen en tijdbalk. Bij een serie staat de aflevering boven de titel. */
+/** Onderkant voor films en series: titel, knoppen en tijdbalk. Bij een serie staat de aflevering onder de titel. */
 export function VodBottom({ title, subtitle, position, duration, marks, onSeek, onScrub, ...tools }: ToolProps & {
   title: string; subtitle?: string; position: number; duration: number; marks: Mark[]; onSeek(seconds: number): void; onScrub(active: boolean): void;
 }) {
+  const line = subtitle ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 18, fontWeight: '500' }}>{subtitle}</Text> : null;
   return (
     <Bottom>
-      {subtitle ? <Text pointerEvents="none" numberOfLines={1} style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 18, fontWeight: '500' }}>{subtitle}</Text> : null}
       <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 7, marginBottom: 14 }}>
-        <Text pointerEvents="none" numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 20, fontWeight: '700' }}>{title}</Text>
+        <View pointerEvents="none" style={{ flex: 1, gap: 2 }}>
+          <Text numberOfLines={1} style={{ color: '#fff', fontSize: 20, fontWeight: '700' }}>{title}</Text>
+          {tools.landscape ? line : null}
+        </View>
         <Tools {...tools} />
       </View>
+      {/* Rechtop is er naast de knoppen te weinig plek: dan over de hele breedte */}
+      {line && !tools.landscape ? <View pointerEvents="none" style={{ marginTop: -8, marginBottom: 12 }}>{line}</View> : null}
       <Scrubber position={position} duration={duration} marks={marks} onSeek={onSeek} onScrub={onScrub} />
     </Bottom>
   );

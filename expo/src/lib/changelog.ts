@@ -26,6 +26,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.101.1', date: '2026-12-26', title: "Episode below the title",
+    intro: "Small changes in the player and on the Tracking page.",
+    improved: [
+      { title: "Season and episode below the title", text: "While you watch a series, the season, episode number and episode name are now below the name of the series instead of above it. When you hold your iPhone upright, that line gets the full width, so long episode names stay readable." },
+      { title: "Matching icons on the Tracking page", text: "MDBList, Trakt and Simkl now have an icon in the same thin line style as the rest of Settings, instead of a solid white circle." },
+    ],
+  },
+  {
     version: '1.101.0', date: '2026-12-26', title: "Storage and downloads together",
     intro: "Your downloads and the space they use are now on one page, and the app keeps its own cache tidy.",
     improved: [
