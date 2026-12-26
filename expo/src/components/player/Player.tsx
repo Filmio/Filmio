@@ -1024,10 +1024,10 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const cueShift = useRef(new Animated.Value(0)).current;
   /** Rechtop staat de aflevering op een eigen regel; wat boven de knoppen hangt, schuift dan mee */
   const extra = !landscape && !live && subtitle ? 22 : 0;
-  const cueTo = (choices.subtitleStyle.system ? 'bottom' : choices.subtitleStyle.position) === 'top' ? (controls ? 60 : 0) : -((controls ? 106 + extra : 0) + (card ? CARD_HEIGHT + 12 : skipButton ? 52 : 0));
+  const cueTo = choices.subtitleStyle.position === 'top' ? (controls ? 60 : 0) : -((controls ? 106 + extra : 0) + (card ? CARD_HEIGHT + 12 : skipButton ? 52 : 0));
   useEffect(() => { Animated.timing(cueShift, { toValue: cueTo, duration: reduceMotion() ? 0 : 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [cueTo, cueShift]);
   const shownCue = mine ? onlineCue : cue;
-  const cueStyle = choices.subtitleStyle.system ? { position: 'bottom' as const, margin: 0 } : choices.subtitleStyle;
+  const cueStyle = choices.subtitleStyle;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>

@@ -87,8 +87,8 @@ export default function SetupScreen() {
   return (
     <SetupStep key={step} {...frame} title="Stijl van ondertitels" text={`Zo staan de ondertitels in beeld.\n${LATER}`} button="Beginnen met kijken" busy={ending} onNext={finish}>
       <SubtitleStage><SubtitleText text={SAMPLE[subs] ?? SAMPLE.nl} style={prefs.subtitleStyle} /></SubtitleStage>
-      <Segments label="Grootte" value={String(prefs.subtitleStyle.size)} options={SIZES} onChange={(size) => setSubtitleStyle({ size: Number(size), system: false })} />
-      <Segments label="Stijl" value={lookOf(prefs.subtitleStyle)} onChange={(look) => setSubtitleStyle({ ...LOOKS[look], system: false })}
+      <Segments label="Grootte" value={String(prefs.subtitleStyle.size)} options={SIZES} onChange={(size) => setSubtitleStyle({ size: Number(size) })} />
+      <Segments label="Stijl" value={lookOf(prefs.subtitleStyle)} onChange={(look) => setSubtitleStyle(LOOKS[look])}
         options={[{ value: 'shadow', label: 'Schaduw' }, { value: 'box', label: 'Vlak' }, { value: 'yellow', label: 'Geel' }]} />
     </SetupStep>
   );

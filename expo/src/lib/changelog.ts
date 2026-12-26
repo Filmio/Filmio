@@ -26,6 +26,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.106.0', date: '2026-12-26', title: "A calmer page for subtitles",
+    intro: "The page where you choose how subtitles look is now three cards instead of one long list.",
+    improved: [
+      { title: "Subtitles in three cards", text: "Go to Settings, Ondertiteling. Below the example there are three cards: Tekst, Achtergrond en rand, and Plek. Each one shows in a single line what you chose. Tap a card to open it; the one that was open closes by itself. All choices are still there." },
+      { title: "Back to standard with one tap", text: "Changed something? Then Standaard herstellen appears below the cards, and one tap brings back the original look. The switch Standaardstijl gebruiken is no longer needed and is gone. If you had it on, your subtitles look the same as before." },
+    ],
+  },
+  {
     version: '1.105.2', date: '2026-12-26', title: "Other sources, sorted by where they come from",
     intro: "In the player you now see at a glance which source comes from a playlist and which from your Jellyfin server.",
     improved: [
@@ -37,7 +45,7 @@ export const RELEASES: Release[] = [
     intro: "The menus for subtitles and sound are easier to read, and you can see where a film comes from.",
     improved: [
       { title: "OpenSubtitles and Gelijkzetten at the top", text: "Tap the subtitles button in the player. OpenSubtitles is at the top, followed by Gelijkzetten if you are using a subtitle from there. Below that you find Uit and the subtitles that are in the file itself. A subtitle you chose from OpenSubtitles no longer appears as a separate line at the bottom: you see a check mark behind OpenSubtitles, and inside it which one is on." },
-      { title: "See what kind of sound a track has", text: "Tap the sound button in the player. Behind each language you now read what it is, for example Engels (Dolby Atmos 5.1) or Nederlands (Dolby Digital 5.1), instead of an unclear code. In the app from FlareStore this works for every track from the next version there; until then you see it when the name of the file mentions it." },
+      { title: "See what kind of sound a track has", text: "Tap the sound button in the player. Behind each language you now read what it is, for example Engels (Dolby Atmos 5.1) or Nederlands (Dolby Digital 5.1), instead of an unclear code. In the app from FlareStore (version 1.106.0 or later) this works for every track; elsewhere you see it when the name of the file mentions it." },
       { title: "Where does this film come from?", text: "Stream info, under the three dots in the player, now starts with Bron. There you see whether you are watching from a playlist, your Jellyfin server or a download, and what it is called." },
     ],
   },
@@ -47,8 +55,8 @@ export const RELEASES: Release[] = [
     added: [
       { title: "A calm start of the next episode", text: "When the next episode starts, the picture and sound slowly fade out, you see the number and title of the new episode, and then it begins. You no longer see a black flash or a frozen picture while it loads." },
       { title: "Skipping an intro fades too", text: "Tap Intro overslaan, or let it happen automatically, and the picture goes dark for a moment and comes back after the intro. The sound fades along." },
-      { title: "Films and series outside the app", text: "Go to the Home Screen of your iPhone while something is playing, and it continues in the small window of the iPhone. You can then use other apps or a website. This already worked for live tv and now also for films and series. In the app from FlareStore this comes with the next version there. Subtitles are not shown in that window." },
-      { title: "See where you are while you drag", text: "Drag over the time bar of a film or series and a small picture of that moment appears above your finger, with the time in it. In the app from FlareStore, from the next version there, the player collects these pictures itself while you watch. Is there no picture yet for a moment? Then you see only the time. Many subscriptions allow just one connection at a time; Watchtivo then never opens a second one, so your film is not interrupted." },
+      { title: "Films and series outside the app", text: "Go to the Home Screen of your iPhone while something is playing, and it continues in the small window of the iPhone. You can then use other apps or a website. This already worked for live tv and now also for films and series. For the app from FlareStore you need version 1.106.0 or later. Subtitles are not shown in that window." },
+      { title: "See where you are while you drag", text: "Drag over the time bar of a film or series and a small picture of that moment appears above your finger, with the time in it. In the app from FlareStore (version 1.106.0 or later) the player collects these pictures itself while you watch. Is there no picture yet for a moment? Then you see only the time. Many subscriptions allow just one connection at a time; Watchtivo then never opens a second one, so your film is not interrupted." },
       { title: "Skip recaps automatically", text: "In Settings, Video player, under Afleveringen, there is a new switch: Samenvatting automatisch overslaan. It is about the recap of earlier episodes at the start. Until now one switch was used for both the intro and the recap; if you had that on, both are still on." },
     ],
     improved: [

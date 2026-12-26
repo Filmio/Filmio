@@ -8,7 +8,6 @@ export type ToolID = 'episodes' | 'subtitles' | 'audio' | 'more' | 'rotate';
 export type TabID = 'index' | 'films' | 'series' | 'live' | 'find';
 
 export interface SubtitleStyle {
-  system: boolean;
   font: string;
   size: number;
   color: string;
@@ -21,7 +20,7 @@ export interface SubtitleStyle {
   italic: boolean;
 }
 export const SUBTITLE_DEFAULT: SubtitleStyle = {
-  system: false, font: 'system', size: 30, color: '#FFFFFF', background: 'none', edge: 'shadow', edgeColor: '#000000', position: 'bottom', margin: 0, bold: false, italic: false,
+  font: 'system', size: 30, color: '#FFFFFF', background: 'none', edge: 'shadow', edgeColor: '#000000', position: 'bottom', margin: 0, bold: false, italic: false,
 };
 export const TOOLS_DEFAULT: ToolID[] = ['episodes', 'subtitles', 'audio', 'more', 'rotate'];
 export const TABS_DEFAULT: TabID[] = ['films', 'series', 'live'];
@@ -136,6 +135,9 @@ export async function loadPrefs(id: string) {
     for (const k of ['hiddenLabels', 'hiddenFolderLabels'] as const) if (saved[k] && !ownChoice(saved[k])) delete saved[k];
     if (saved.subtitleStyle?.size === 22 && !saved.subtitleNormal30) saved.subtitleStyle.size = SUBTITLE_DEFAULT.size;
     delete saved.subtitleNormal30;
+    // "Standaardstijl gebruiken" was eerst een schakelaar; nu herstel je de standaard met één knop
+    const { system, ...style } = (saved.subtitleStyle ?? {}) as Partial<SubtitleStyle> & { system?: boolean };
+    if (saved.subtitleStyle) saved.subtitleStyle = system ? SUBTITLE_DEFAULT : { ...SUBTITLE_DEFAULT, ...style };
     // De knop Afleveringen stond eerst altijd vooraan en is nu ook te verplaatsen
     if (saved.tools && !saved.tools.includes('episodes')) saved.tools = ['episodes', ...saved.tools];
     if (saved.tabs) { saved.tabs = saved.tabs.filter((t) => t !== 'index'); if (!saved.tabs.length) delete saved.tabs; }

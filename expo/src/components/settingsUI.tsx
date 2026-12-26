@@ -2,13 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text, TextInput } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getAmbientURL, subscribeAmbient } from '@/lib/utils';
 import { BlurredBackdrop } from './MediaHome';
-import { FadeIn } from './motion';
+import { FadeIn, reduceMotion } from './motion';
 import { Rise } from './TabEnter';
 import { useTabAgain } from '@/lib/activeTab';
 import { Theme } from './theme';
@@ -147,6 +147,31 @@ function RowLabel({ label, subtitle, dimmed }: { label: string; subtitle?: strin
     <View style={{ flex: 1, paddingRight: 10, opacity: dimmed ? 0.4 : 1 }}>
       <Text style={rowText}>{label}</Text>
       {subtitle ? <Text style={{ color: Theme.secondaryText, fontSize: 13.5, lineHeight: 18, marginTop: 2 }}>{subtitle}</Text> : null}
+    </View>
+  );
+}
+
+/** Kaart die open- en dichtklapt; dicht staat eronder wat er gekozen is. */
+export function FoldCard({ icon, title, summary, open, onToggle, children }: { icon: SettingsIcon; title: string; summary: string; open: boolean; onToggle(): void; children: ReactNode }) {
+  const [height, setHeight] = useState(0);
+  const v = useRef(new Animated.Value(open ? 1 : 0)).current;
+  useEffect(() => { Animated.timing(v, { toValue: open ? 1 : 0, duration: reduceMotion() ? 0 : 260, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }).start(); }, [open, v]);
+  return (
+    <View style={{ borderRadius: 28, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.1)' }}>
+      <GlassBack radius={28} dim={0.07} blur={25} />
+      <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); onToggle(); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${title}, ${summary}`}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', height: 72, paddingHorizontal: 18, backgroundColor: pressed ? 'rgba(255,255,255,0.06)' : 'transparent' })}>
+        <RowIcon icon={icon} />
+        <View style={{ flex: 1, paddingRight: 10 }}>
+          <Text style={rowText}>{title}</Text>
+          <Text numberOfLines={1} style={{ color: Theme.secondaryText, fontSize: 14, marginTop: 2 }}>{summary}</Text>
+        </View>
+        <Animated.View style={{ transform: [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}><Ionicons name="chevron-down" size={20} color="rgba(255,255,255,0.5)" /></Animated.View>
+      </Pressable>
+      {/* Dicht doet de inhoud niet mee: niet aan te tikken en niet voor te lezen */}
+      <Animated.View pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'} style={{ height: v.interpolate({ inputRange: [0, 1], outputRange: [0, height] }), opacity: v, overflow: 'hidden' }}>
+        <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, top: 0, paddingBottom: 6 }}>{children}</View>
+      </Animated.View>
     </View>
   );
 }
