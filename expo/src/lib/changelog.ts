@@ -26,6 +26,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.105.2', date: '2026-12-26', title: "Other sources, sorted by where they come from",
+    intro: "In the player you now see at a glance which source comes from a playlist and which from your Jellyfin server.",
+    improved: [
+      { title: "Andere bronnen with headings", text: "Tap the three dots in the player and open Andere bronnen. There is now a heading for each playlist and each Jellyfin server, with its name. Below it you see the title of the film or series, followed by the picture quality and the size of the file. The source you are watching has a check mark. If nothing is known about the quality, you see the name your provider gave it." },
+    ],
+  },
+  {
     version: '1.105.1', date: '2026-12-26', title: "Clearer menus in the player",
     intro: "The menus for subtitles and sound are easier to read, and you can see where a film comes from.",
     improved: [

@@ -650,36 +650,37 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     setTracks(next);
   };
 
-  /** Naam van een versie op een Jellyfin-server: beeld en grootte zeggen meer dan de bestandsnaam */
-  const serverSource = (name: string, tech: Episode['tech'], address: string, i: number) => {
-    const t = { ...techFromName(name), ...tech };
-    return { id: `${address}|${i}`, label: [t.resolution, t.hdr === 'SDR' ? undefined : t.hdr].filter(Boolean).join(' ') || name, note: formatSize(t.sizeBytes), url: address };
-  };
-
   // MARK: Andere bronnen (zelfde titel of zender in een andere kwaliteit of playlist)
-  const [sources, setSources] = useState<{ id: string; label: string; /** Verschil tussen bronnen met dezelfde naam */ note?: string; url: string; channel?: Channel }[]>([]);
+  interface OtherSource { id: string; label: string; /** Beeld en grootte */ note?: string; url: string; /** Playlist of server waar hij vandaan komt */ from?: string; channel?: Channel }
+  const [sources, setSources] = useState<OtherSource[]>([]);
+  /** Titel met beeld en grootte erachter; is daar niets over bekend, dan de naam die de aanbieder eraan gaf */
+  const sourceOf = (name: string, tech: Episode['tech'], address: string, from: string | undefined, i: number): OtherSource => {
+    const t = { ...techFromName(name), ...tech };
+    const note = [[t.resolution, t.hdr === 'SDR' ? undefined : t.hdr].filter(Boolean).join(' '), formatSize(t.sizeBytes)].filter(Boolean).join(' · ');
+    return { id: `${address}|${i}`, label: note ? request.title : name, note: note || undefined, url: address, from };
+  };
   const loadSources = async () => {
     if (live) {
-      setSources(channel ? channelSources(channel, library) : []);
+      setSources(channel ? channelSources(channel, library).map((x) => ({ ...x, from: x.channel.playlistID })) : []);
     } else if (request.seriesID) {
       if (!episode) return;
-      const name = (x: { v: { name: string; playlistID?: string }; e: Episode; url: string }, i: number) => (library.onServer(x.v.playlistID) ? serverSource(x.v.name, x.e.tech, x.url, i) : { id: x.url, label: x.v.name, url: x.url });
+      const list = (all: Awaited<ReturnType<typeof allVersions>>) => all.map((x, i) => sourceOf(x.v.name, x.e.tech, x.url, x.v.playlistID, i));
       const known = await versions(episode);
-      setSources(known.map(name));
+      setSources(list(known));
       // De server zoekt ondertussen naar de nieuwste links
-      if (known.some((x) => library.onServer(x.v.playlistID))) setSources((await allVersions(episode, true)).map(name));
+      if (known.some((x) => library.onServer(x.v.playlistID))) setSources(list(await allVersions(episode, true)));
     } else {
       const known = library.movieVariants(request.itemID).filter((m) => m.streamURL);
-      const own = known.filter((m) => !library.onServer(m.playlistID)).map((m) => ({ id: m.id, label: m.name, url: m.streamURL! }));
-      setSources(known.map((m) => ({ id: m.id, label: m.name, url: m.streamURL! })));
+      const all = known.map((m, i) => ({ mine: !library.onServer(m.playlistID), source: sourceOf(m.name, undefined, m.streamURL!, m.playlistID, i) }));
+      setSources(all.map((x) => x.source));
       // Speelt hij van de server, dan staat het nummer in het adres; ook als de film in geen playlist staat
       const theirs = new Map(known.filter((m) => library.onServer(m.playlistID) && m.streamID).map((m) => [m.streamID!, m.playlistID]));
       const here = serverItem(request.url);
       if (here) theirs.set(here.item, here.playlist);
       if (!theirs.size) return;
-      const lists = await Promise.all([...theirs].map(([item, playlist]) => library.versions(playlist, item, true).catch(() => [])));
-      const found = lists.flat().map((x, i) => serverSource(x.name, x.tech, x.url, i));
-      if (found.length) setSources([...own, ...found]);
+      const lists = await Promise.all([...theirs].map(([item, playlist]) => library.versions(playlist, item, true).then((l) => l.map((x) => ({ x, playlist }))).catch(() => [])));
+      const found = lists.flat().map(({ x, playlist }, i) => sourceOf(x.name, x.tech, x.url, playlist, known.length + i));
+      if (found.length) setSources([...all.filter((x) => x.mine).map((x) => x.source), ...found]);
     }
   };
   const pickSource = (s: (typeof sources)[number]) => {
@@ -921,16 +922,27 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
     const owner = server ?? library.playlists.find((p) => p.kind === 'xtream' && host(p.server) === host(address))?.id
       ?? library.movieVariants(request.itemID).find((m) => m.streamURL === address)?.playlistID
       ?? (channel ?? airedChannel ?? (request.seriesID ? library.seriesByID(request.seriesID) : library.movieByID(request.itemID)))?.playlistID;
-    const list = library.playlists.find((p) => p.id === owner);
+    return originOfList(owner);
+  };
+  const originOfList = (id?: string): Origin | undefined => {
+    const list = library.playlists.find((p) => p.id === id);
     return list ? { kind: list.kind === 'jellyfin' ? 'Jellyfin-server' : 'Playlist', name: list.name } : undefined;
   };
+  /** Per playlist of server een kopje met de bronnen eronder */
+  const sourceItems: MenuItem[] = [...new Set(sources.map((s) => s.from))].flatMap((from) => {
+    const origin = originOfList(from);
+    return [
+      { key: `van-${from}`, heading: true, label: origin ? `${origin.kind === 'Playlist' ? 'Playlist' : 'Jellyfin'} · ${origin.name}` : 'Overig', icon: origin?.kind === 'Jellyfin-server' ? 'server' as const : 'playlist-play' as const },
+      ...sources.filter((s) => s.from === from).map((s) => ({ key: s.id, label: s.label, note: s.note, checked: s.url === request.url, onPress: () => pickSource(s) })),
+    ];
+  });
   const others = sources.length > 1 || (sources.length === 1 && sources[0].url !== request.url);
   const names = useMemo(() => (menu?.kind === 'audio' ? audioNames(tracks.audio, fileName()) : menu?.kind === 'subtitles' ? trackNames(tracks.subtitles) : []), [menu?.kind, tracks.audio, tracks.subtitles]); // eslint-disable-line react-hooks/exhaustive-deps
   const moreItems: MenuItem[] = [
     ...(guideChannel ? [{ key: 'guide', label: 'TV-gids', icon: 'calendar-month-outline' as const, onPress: () => setPanel('guide') }] : []),
     { key: 'info', label: 'Stream info', icon: 'information-outline', onPress: () => setPanel('info') },
-    { key: 'sources', label: 'Andere bronnen', icon: 'access-point', items: others
-      ? sources.map((s) => ({ key: s.id, label: s.label, note: s.note, checked: s.url === request.url, onPress: () => pickSource(s) }))
+    { key: 'sources', label: 'Andere bronnen', icon: 'access-point', wide: others, items: others
+      ? sourceItems
       : [{ key: 'none', label: 'Geen andere bronnen', dimmed: true, stay: true }] },
     { key: 'sleep', label: 'Slaaptimer', icon: 'moon-waning-crescent', items: [
       { key: 'off', label: 'Uit', checked: !sleep && !sleepAtEnd, onPress: () => { setSleep(undefined); setSleepAtEnd(false); } },
