@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.105.1', date: '2026-12-26', title: "Clearer menus in the player",
+    intro: "The menus for subtitles and sound are easier to read, and you can see where a film comes from.",
+    improved: [
+      { title: "OpenSubtitles and Gelijkzetten at the top", text: "Tap the subtitles button in the player. OpenSubtitles is at the top, followed by Gelijkzetten if you are using a subtitle from there. Below that you find Uit and the subtitles that are in the file itself. A subtitle you chose from OpenSubtitles no longer appears as a separate line at the bottom: you see a check mark behind OpenSubtitles, and inside it which one is on." },
+      { title: "See what kind of sound a track has", text: "Tap the sound button in the player. Behind each language you now read what it is, for example Engels (Dolby Atmos 5.1) or Nederlands (Dolby Digital 5.1), instead of an unclear code. In the app from FlareStore this works for every track from the next version there; until then you see it when the name of the file mentions it." },
+      { title: "Where does this film come from?", text: "Stream info, under the three dots in the player, now starts with Bron. There you see whether you are watching from a playlist, your Jellyfin server or a download, and what it is called." },
+    ],
+  },
+  {
     version: '1.105.0', date: '2026-12-26', title: "Smooth transitions, and Verder kijken in sync",
     intro: "Skipping an intro and starting the next episode now look calm instead of abrupt. And what you remove from Verder kijken also disappears from Trakt, MDBList and Simkl, and the other way around.",
     added: [

@@ -19,6 +19,7 @@ import { localFile, useDownloads } from '@/lib/downloads';
 import { findTrack, languageName, LANGUAGES, trackNames, usePrefs } from '@/lib/prefs';
 import { type Chapter, chapterSegments, episodeSegments, merge, type Segment, segmentAt, timelineMarks } from '@/lib/segments';
 import { type ChosenSubtitle, chosenSubtitle, type Cue, keepSubtitle, type OnlineSubtitle, onlineSubtitlesReady, openSubtitle, searchSubtitles, SubtitleError, type SubtitleTarget, useCue } from '@/lib/openSubtitles';
+import { audioNames } from '@/lib/sound';
 import { formatSize, sameSource, sortSources, techFromName } from '@/lib/sources';
 import * as TMDB from '@/lib/tmdb';
 import { episodeDisplayTitle, metaLine, stash, tmdbYear } from '@/lib/utils';
@@ -41,7 +42,7 @@ import { NativeSurface } from './NativeSurface';
 import { type PauseInfo, PauseScreen } from './PauseScreen';
 import { CARD_HEIGHT, NextCard, type NextInfo } from './NextCard';
 import { type Skip, SkipPill } from './SkipPill';
-import { StreamInfoSheet } from './StreamInfoSheet';
+import { type Origin, StreamInfoSheet } from './StreamInfoSheet';
 import { SwipeLayer, SwipePill, type SwipePillHandle } from './SwipeLayer';
 import { SkipFlash, type SkipFlashHandle, TapLayer } from './TapLayer';
 import { ENGINE_NAMES, type EngineID, type SurfaceHandle, type TrackState } from './types';
@@ -573,6 +574,8 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const [results, setResults] = useState<Record<string, OnlineSubtitle[] | 'failed' | undefined>>({});
   const targetKey = `${request.itemID}|${episode?.id ?? ''}`;
   useEffect(() => { setResults({}); }, [targetKey]);
+  /** Naam van deze versie, met die van het bestand erachter */
+  const fileName = () => `${library.movieVariants(request.itemID).find((m) => m.streamURL === request.url)?.name ?? ''} ${request.url.split(/[?#]/)[0].split('/').pop() ?? ''}`;
   const lookFor = async (language: string) => {
     if (Array.isArray(results[language])) return;
     setResults((r) => ({ ...r, [language]: undefined }));
@@ -581,8 +584,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       const id = await findTMDB();
       if (!id || (request.seriesID && !episode)) { put([]); return; }
       const target: SubtitleTarget = episode ? { tmdb: id, season: episode.season, episode: episode.number } : { tmdb: id };
-      const name = library.movieVariants(request.itemID).find((m) => m.streamURL === request.url)?.name ?? '';
-      put(await searchSubtitles(target, language, `${name} ${request.url.split(/[?#]/)[0].split('/').pop() ?? ''}`));
+      put(await searchSubtitles(target, language, fileName()));
     } catch { put('failed'); }
   };
   const showOnline = async (choice: ChosenSubtitle, itemID: string, quiet = false) => {
@@ -911,8 +913,19 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   };
   const nativeOption = (key: 'hardware' | 'deinterlace', label: string, icon: MenuItem['icon']): MenuItem =>
     ({ key, label, icon, checked: prefs[key], stay: true, onPress: () => { setPlayerPrefs({ [key]: !prefs[key] }); restart(); } });
+  /** Waar een bron vandaan komt: een download, je server of een playlist */
+  const originOf = (address: string): Origin | undefined => {
+    if (address === request.url && file) return { kind: 'Download', name: 'Op dit toestel' };
+    const host = (x: string) => x.match(/^https?:\/\/([^/]+)/i)?.[1].toLowerCase();
+    const server = serverItem(address)?.playlist;
+    const owner = server ?? library.playlists.find((p) => p.kind === 'xtream' && host(p.server) === host(address))?.id
+      ?? library.movieVariants(request.itemID).find((m) => m.streamURL === address)?.playlistID
+      ?? (channel ?? airedChannel ?? (request.seriesID ? library.seriesByID(request.seriesID) : library.movieByID(request.itemID)))?.playlistID;
+    const list = library.playlists.find((p) => p.id === owner);
+    return list ? { kind: list.kind === 'jellyfin' ? 'Jellyfin-server' : 'Playlist', name: list.name } : undefined;
+  };
   const others = sources.length > 1 || (sources.length === 1 && sources[0].url !== request.url);
-  const names = useMemo(() => trackNames(menu?.kind === 'audio' ? tracks.audio : menu?.kind === 'subtitles' ? tracks.subtitles : []), [menu?.kind, tracks.audio, tracks.subtitles]);
+  const names = useMemo(() => (menu?.kind === 'audio' ? audioNames(tracks.audio, fileName()) : menu?.kind === 'subtitles' ? trackNames(tracks.subtitles) : []), [menu?.kind, tracks.audio, tracks.subtitles]); // eslint-disable-line react-hooks/exhaustive-deps
   const moreItems: MenuItem[] = [
     ...(guideChannel ? [{ key: 'guide', label: 'TV-gids', icon: 'calendar-month-outline' as const, onPress: () => setPanel('guide') }] : []),
     { key: 'info', label: 'Stream info', icon: 'information-outline', onPress: () => setPanel('info') },
@@ -954,20 +967,19 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
   const search = (languages: string[]) => languages.forEach((l) => { lookFor(l).catch(() => {}); });
   const menuItems: MenuItem[] = menu?.kind === 'cast' ? castItems : menu?.kind === 'subtitles'
     ? [
-        ...(canSearch ? [{ key: 'search', label: 'OpenSubtitles', icon: 'web' as const, onOpen: () => search(firstLanguages), items: [
+        ...(canSearch ? [{ key: 'search', label: 'OpenSubtitles', icon: 'web' as const, noteIcon: mine ? 'check' as const : undefined, onOpen: () => search(firstLanguages), items: [
           ...onlineItems(firstLanguages),
           { key: 'languages', label: 'Andere taal', icon: 'translate' as const, items: LANGUAGES.filter((l) => !firstLanguages.includes(l.code)).map((l) => ({ key: l.code, label: l.name, onOpen: () => search([l.code]), items: onlineItems([l.code]) })) },
         ] } satisfies MenuItem] : []),
-        { key: 'off', label: 'Uit', checked: !tracks.subtitleID && !mine, onPress: () => { stopOnline(); selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
-        ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { stopOnline(); selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
         ...(mine ? [
-          { key: 'online', label: mine.label, note: 'Online', noteIcon: 'web', checked: true, stay: true },
           { key: 'shift', label: 'Gelijkzetten', icon: 'timer-outline' as const, note: seconds(mine.offset), items: [
             { key: 'now', label: mine.offset ? `Staat ${seconds(Math.abs(mine.offset))} ${mine.offset > 0 ? 'later' : 'eerder'}` : 'Staat gelijk met de film', dimmed: true, stay: true },
             ...([-0.5, -0.1, 0.1, 0.5] as const).map((by) => ({ key: String(by), label: `${seconds(Math.abs(by))} ${by > 0 ? 'later' : 'eerder'}`, icon: (by > 0 ? 'plus' : 'minus') as MenuItem['icon'], stay: true, onPress: () => shiftOnline(by) })),
             { key: 'zero', label: 'Weer op 0,0 s', icon: 'restore' as const, dimmed: !mine.offset, stay: true, onPress: () => shiftOnline(0) },
           ] },
         ] satisfies MenuItem[] : []),
+        { key: 'off', label: 'Uit', checked: !tracks.subtitleID && !mine, onPress: () => { stopOnline(); selectSubtitle(undefined); setCue(''); setTracks((t) => ({ ...t, subtitleID: undefined })); } },
+        ...tracks.subtitles.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.subtitleID === t.id, onPress: () => { stopOnline(); selectSubtitle(t.id); setTracks((x) => ({ ...x, subtitleID: t.id })); } })),
       ]
     : menu?.kind === 'audio'
       ? tracks.audio.map((t, i) => ({ key: t.id, label: names[i], checked: tracks.audioID === t.id, onPress: () => { surface.current?.selectAudio(t.id); setTracks((x) => ({ ...x, audioID: t.id })); } }))
@@ -1083,7 +1095,7 @@ export function Player({ request: first }: { request: PlaybackRequest }) {
       ) : null}
       {menu ? <PlayerMenu items={menuItems} anchor={menu.anchor} onClose={() => { setMenu(undefined); touch(); }} /> : null}
       {panel === 'episodes' ? <EpisodePanel episodes={episodes} currentID={episode?.id ?? request.itemID} watched={watched} progress={progress} now={time} fallback={request.imageURL} tmdb={findTMDB} onPick={pickEpisode} onClose={() => setPanel(undefined)} /> : null}
-      {panel === 'info' ? <StreamInfoSheet load={() => surface.current?.info() ?? Promise.resolve({})} quality={quality()} engine={casting ? 'Chromecast' : ENGINE_NAMES[engine]} onClose={() => setPanel(undefined)} /> : null}
+      {panel === 'info' ? <StreamInfoSheet load={() => surface.current?.info() ?? Promise.resolve({})} quality={quality()} engine={casting ? 'Chromecast' : ENGINE_NAMES[engine]} origin={originOf(request.url)} onClose={() => setPanel(undefined)} /> : null}
       {panel === 'guide' && guideChannel ? (
         <ChannelGuide channel={guideChannel} name={guideChannel.name} now={now} at={aired?.programme.start} onClose={() => setPanel(undefined)}
           onReplay={(r) => router.replace({ pathname: '/player', params: { key: stash(r) } })}
