@@ -26,6 +26,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.114.1',
+    date: '2026-12-26',
+    title: 'New menu at the top of the iPad',
+    intro: 'The menu on the iPad now has its own design, with an icon and a name for every page.',
+    improved: [
+      { title: 'Icons and names in one floating menu', text: 'Films, Series, Live and Instellingen are now in a glass menu at the top of the screen. The page you are on lights up. If you add more pages to the menu, only the page you are on keeps its name, so everything still fits.' },
+      { title: 'Out of the way of your folders', text: 'When you hold the iPad upright and open your folders, the menu fades away until you close them.' },
+    ],
+  },
+  {
     version: '1.114.0',
     date: '2026-12-26',
     title: 'All films and series with Jellyfin',

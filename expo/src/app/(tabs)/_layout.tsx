@@ -7,6 +7,8 @@ import { BlurredBackdrop } from '@/components/MediaHome';
 import { setAppOpen } from '@/components/ProfileIntro';
 import { useAmbientURL } from '@/components/settingsUI';
 import { Theme } from '@/components/theme';
+import { TopTabs } from '@/components/TopTabs';
+import { isPad } from '@/lib/pad';
 import { usePrefs, usePrefsProfile } from '@/lib/prefs';
 import { clearActiveTab, pressTab, setActivePath } from '@/lib/activeTab';
 import { ALL_TABS, firstTab, TAB_ITEMS, visibleTabs } from '@/lib/tabs';
@@ -84,6 +86,8 @@ export default function TabsLayout() {
       iconColor={{ default: '#FFFFFF', selected: '#FFFFFF' }}
       labelStyle={{ default: { color: '#FFFFFF', fontSize: 11, fontWeight: '500' }, selected: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' } }}
       minimizeBehavior="never"
+      // Een iPad heeft zijn eigen balk, bovenaan en met iconen
+      hidden={isPad}
     >
       {/* Eerst de zichtbare onderdelen in de gekozen volgorde, dan de rest verborgen */}
       {[...tabs, ...ALL_TABS.filter((t) => !tabs.includes(t))].map((t) => (
@@ -97,6 +101,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Instellingen</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
+    {isPad ? <TopTabs tabs={tabs} path={path} /> : null}
     </View>
   );
   if (page) mounted.current = true;

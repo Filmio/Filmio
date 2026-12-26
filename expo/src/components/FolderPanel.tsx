@@ -11,7 +11,6 @@ import { Theme } from '@/components/theme';
 import { Glass, GlassMenu, type MenuAnchor } from '@/components/ui';
 import { useTabPlace } from '@/lib/activeTab';
 import { type MediaFolder, type MediaGroup, renameFolder, setFolderHidden } from '@/lib/live';
-import { TAB_TOP } from '@/lib/pad';
 import { normalize } from '@/lib/utils';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -50,8 +49,16 @@ export const PICK_DELAY = 150;
 /** Balken die willen weten dat ze dichtgaan: een zoekwoord is dan niet meer nodig */
 const closing = new Set<() => void>();
 
+/** Of er ergens een balk met mappen open is; de tabbalk van de iPad gaat dan even opzij */
+let anyOpen = false;
+const watchers = new Set<() => void>();
+export const panelIsOpen = () => anyOpen;
+export const subscribePanel = (l: () => void) => { watchers.add(l); return () => { watchers.delete(l); }; };
+const tellOpen = (open: boolean) => { if (anyOpen === open) return; anyOpen = open; watchers.forEach((l) => l()); };
+
 /** De telefoon beweegt de balk zelf; de app hoeft ondertussen niets uit te rekenen. */
 export function slidePanel(progress: Animated.Value, open: boolean) {
+  tellOpen(open);
   if (!open) { Keyboard.dismiss(); closing.forEach((l) => l()); }
   Animated.timing(progress, { toValue: open ? 1 : 0, duration: reduceMotion() ? 0 : open ? 340 : 300, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start();
 }
@@ -62,7 +69,7 @@ export function useClosedAfterLeaving(tab: string, open: boolean, progress: Anim
   const where = place === 'here' && elsewhere ? 'covered' : place;
   useEffect(() => {
     if (!open || where === 'here') return;
-    const reset = () => { progress.setValue(0); setOpen(false); };
+    const reset = () => { progress.setValue(0); setOpen(false); tellOpen(false); };
     if (where === 'away') return reset();
     // Pas als de nieuwe pagina er helemaal overheen ligt, zodat je de balk niet ziet verspringen
     const timer = setTimeout(reset, 700);
@@ -75,7 +82,7 @@ export const asideFor = (progress: Animated.Value) => progress.interpolate({ inp
 
 /** Schuift de balk als donker glas van links over de pagina, die zelf blijft staan; tikken naast de balk sluit hem. Films, Series en Live gebruiken allemaal deze. */
 export function SlidingPanel({ open, width, progress, onClose, children }: { open: boolean; width: number; progress: Animated.Value; onClose(): void; children: ReactNode }) {
-  const paddingTop = useSafeAreaInsets().top + TAB_TOP + 58;
+  const paddingTop = useSafeAreaInsets().top + 58;
   const translateX = useMemo(() => progress.interpolate({ inputRange: [0, 1], outputRange: [-width - 2, 0] }), [progress, width]);
   return (
     <>
