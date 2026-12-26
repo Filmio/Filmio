@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.110.1',
+    date: '2026-12-26',
+    title: 'New entrance for the next episode',
+    intro: 'The card with the next episode swings into view.',
+    improved: [
+      { title: 'Next episode card swings open', text: 'At the end of an episode the card with the next one now turns into view like a door, and the title and buttons follow a moment later. If you have Reduce Motion turned on in your iPhone settings, it simply slides in.' },
+    ],
+  },
+  {
     version: '1.110.0',
     date: '2026-12-26',
     title: 'Catch-up in every folder',

@@ -23,7 +23,7 @@ export function NextCard({ next, left, total, auto, playing, right, bottom, widt
   const on = !!next;
   useEffect(() => {
     const move = on
-      ? Animated.spring(show, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: reduceMotion() ? 0 : 6 })
+      ? Animated.timing(show, { toValue: 1, duration: 850, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true })
       : Animated.timing(show, { toValue: 0, duration: 220, easing: Easing.in(Easing.quad), useNativeDriver: true });
     move.start(({ finished }) => { if (finished && !on) setLast(undefined); });
     return () => move.stop();
@@ -46,23 +46,27 @@ export function NextCard({ next, left, total, auto, playing, right, bottom, widt
   if (!last) return null;
   const rest = Math.max(0, Math.ceil(left));
   const time = rest < 60 ? `${rest} s` : `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`;
+  // De tekst komt net iets later binnen dan de kaart zelf
+  const late = (from: number) => ({ opacity: show.interpolate({ inputRange: [0, from, 1], outputRange: [0, 0, 1] }), transform: [{ translateX: show.interpolate({ inputRange: [0, from, 1], outputRange: [28, 28, 0] }) }] });
   return (
-    // Alleen schuiven, want glas kan niet vanuit doorzichtig beginnen
-    <Animated.View pointerEvents={on ? 'box-none' : 'none'} style={{ position: 'absolute', right, bottom, width, transformOrigin: '100% 100%', transform: [{ translateX: show.interpolate({ inputRange: [0, 1], outputRange: [width + right + 20, 0] }) }, { scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] }}>
+    // De kaart draait als een deur in beeld. Niet vervagen, want glas kan niet vanuit doorzichtig beginnen
+    <Animated.View pointerEvents={on ? 'box-none' : 'none'} style={{ position: 'absolute', right, bottom, width, transform: [
+      { perspective: 900 }, { translateX: show.interpolate({ inputRange: [0, 1], outputRange: [width + right + 20, 0] }) }, { rotateY: show.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion() ? '0deg' : '-70deg', '0deg'] }) },
+    ] }}>
       <ButtonGlass radius={30} style={{ padding: 13 }}>
         {/* Iets donkerder, zodat de titel ook op een licht beeld te lezen is */}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.16)' }]} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <View style={{ width: 130, height: 73, borderRadius: 17, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.12)' }}>
-            {last.image ? <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: show.interpolate({ inputRange: [0, 1], outputRange: [1.25, 1.02] }) }] }]}><Image source={last.image} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} /></Animated.View> : null}
+            {last.image ? <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: show.interpolate({ inputRange: [0, 1], outputRange: [1.3, 1.02] }) }] }]}><Image source={last.image} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} /></Animated.View> : null}
           </View>
-          <View style={{ flex: 1 }}>
+          <Animated.View style={[{ flex: 1 }, late(0.55)]}>
             <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.65)', fontSize: 13, fontVariant: ['tabular-nums'] }}>{auto ? `Volgende over ${time}` : 'Volgende aflevering'}</Text>
             <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700', marginTop: 3 }}>{last.line}</Text>
             <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14.5, marginTop: 2 }}>{last.title}</Text>
-          </View>
+          </Animated.View>
         </View>
-        <View style={{ flexDirection: 'row', gap: 9, marginTop: 13 }}>
+        <Animated.View style={[{ flexDirection: 'row', gap: 9, marginTop: 13 }, late(0.7)]}>
           <Bouncy onPress={onPlay} accessibilityRole="button" accessibilityLabel={`Volgende aflevering afspelen, ${last.line}, ${last.title}`} outerStyle={{ flex: 1.4 }}
             style={{ height: 44, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.5)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
             <View pointerEvents="none" onLayout={(e) => setButton(e.nativeEvent.layout.width)} style={StyleSheet.absoluteFill}>
@@ -75,7 +79,7 @@ export function NextCard({ next, left, total, auto, playing, right, bottom, widt
             style={{ height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: '#fff', fontSize: 15.5, fontWeight: '600' }}>Aftiteling</Text>
           </Bouncy>
-        </View>
+        </Animated.View>
       </ButtonGlass>
     </Animated.View>
   );
