@@ -3,7 +3,7 @@
     "name": "Watchtivo",
     "slug": "lumio",
     "scheme": "watchtivo",
-    "version": "1.114.3",
+    "version": "1.115.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",

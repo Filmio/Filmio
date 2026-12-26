@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, FlatList, Pressable, useWindowDimensions, View } from 'react-native';
 import { asideFor, FolderPanel, type PanelButton, panelWidth, PICK_DELAY, slidePanel, SlidingPanel, useClosedAfterLeaving } from '@/components/FolderPanel';
 import { Guide } from '@/components/live/Guide';
-import { LiveInfo } from '@/components/live/LiveInfo';
+import { ChannelTile } from '@/components/live/ChannelTile';
+import { LiveStage } from '@/components/live/LiveStage';
 import { ChannelGridCard, ChannelListRow, GRID_GAP, LIST_ROW, LiveEmpty, LiveHeader, LiveScreen, useNow, ViewIcon } from '@/components/live/parts';
 import { ReorderFolders } from '@/components/live/ReorderFolders';
 import { FadeIn } from '@/components/motion';
@@ -16,9 +17,9 @@ import { useTabAgain, useTabPlace, useTabVisible } from '@/lib/activeTab';
 import { nowAndNext } from '@/lib/epg';
 import { allChannels, favoriteChannels, type LiveView, recentlyAdded, recentlyWatched, setLiveFolder, useLiveGroups, useLiveState, visibleChannels } from '@/lib/live';
 import { useFreeRotation } from '@/lib/orientation';
-import { isPad, useRoom } from '@/lib/pad';
+import { useRoom } from '@/lib/pad';
 import { playChannel, setLiveList } from '@/lib/player';
-import type { Channel } from '@/lib/types';
+import type { Channel, Programme } from '@/lib/types';
 import { usePref } from '@/lib/prefs';
 import { useLibrary, useUserData } from '@/state/AppState';
 
@@ -28,14 +29,15 @@ const ALL: PanelButton = { key: 'all', name: 'Alle zenders', icon: 'grid' };
 const REST: PanelButton[] = [{ key: 'recent', name: 'Recent bekeken', icon: 'time' }, { key: 'added', name: 'Toegevoegd', icon: 'sparkles' }];
 const BUTTONS = [ALL, ...REST];
 const WITH_FAVORITES: PanelButton[] = [ALL, { key: 'favorites', name: 'Favorieten', icon: 'heart' }, ...REST];
-/** Breedte van de zender naast de lijst, op een liggende iPad */
-const INFO = 440;
+/** Een kaart in de lijst van de iPad, met de ruimte eronder */
+const CARD = 86;
+const CARD_GAP = 12;
 const UNIT = ['zender', 'zenders'] as const;
 
 /** Live: de zenders van de geopende map als lijst, grid of tv-gids, met links dezelfde balk met mappen als bij Films en Series. */
 export default function LiveHome() {
   const library = useLibrary();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const { view: startView, recent, folder: saved } = useLiveState();
   /** Rechtsboven gekozen: geldt tot je naar een ander tabblad gaat. Daarna weer de startweergave uit Instellingen */
   const [picked, setPicked] = useState<LiveView>();
@@ -92,23 +94,32 @@ export default function LiveHome() {
   const [open, setOpen] = useState(false);
   const show = useCallback((next: boolean) => { slidePanel(slide, next); setOpen(next); }, [slide]);
   const close = useCallback(() => show(false), [show]);
-  // Op een liggende iPad staat de gekozen zender naast de lijst
-  const { wide } = useRoom();
-  const [chosen, setChosen] = useState<{ id: string; playing: boolean }>();
+  // Op een iPad staat de gekozen zender boven de lijst en de tv-gids; in het grid speelt hij in zijn eigen tegel
+  const { roomy, wide } = useRoom();
+  const [chosen, setChosen] = useState<{ id: string; playing: boolean; /** Een programma van later, in de tv-gids */ start?: number }>();
   const shown = channels.find((c) => c.id === chosen?.id) ?? channels[0];
-  const beside = wide && view === 'list' && !!shown;
+  const stage = roomy && height >= 640 && view !== 'grid' && !!shown;
+  const tiles = roomy && view === 'grid';
   const playing = !!chosen?.playing && chosen.id === shown?.id && focused && onTop;
   const watching = useRef('');
   watching.current = playing ? shown.id : '';
-  /** Eerste tik: ernaast afspelen. Nog een tik: op het hele scherm. Eerst stopt het kleine beeld, want vaak mag er maar één verbinding open zijn */
+  /** Eerste tik: in het klein afspelen. Nog een tik: op het hele scherm. Eerst stopt het kleine beeld, want vaak mag er maar één verbinding open zijn */
   const watch = useCallback((c: Channel) => {
     if (watching.current !== c.id) { setChosen({ id: c.id, playing: true }); return; }
     setChosen({ id: c.id, playing: false });
     setTimeout(() => playChannel(c), 250);
   }, []);
   const openShown = () => { if (!shown) return; if (playing) watch(shown); else { setChosen({ id: shown.id, playing: false }); playChannel(shown); } };
+  const start = chosen?.id === shown?.id ? chosen?.start : undefined;
+  const mark = useMemo(() => (shown ? { id: shown.id, start } : undefined), [shown, start]);
+  /** In de tv-gids: een programma van later laat zien wat het is, wat er nu is speelt af */
+  const pick = useCallback((c: Channel, later?: Programme) => {
+    if (later) setChosen((x) => ({ id: c.id, start: later.start, playing: x?.id === c.id && x.playing }));
+    else if (mark?.id === c.id && mark.start) setChosen((x) => x && { ...x, start: undefined });
+    else watch(c);
+  }, [mark, watch]);
   // Andere map, ander tabblad of een andere pagina erover: het kleine beeld stopt en begint niet vanzelf opnieuw
-  useEffect(() => { setChosen((x) => (x?.playing ? { ...x, playing: false } : x)); }, [id, view, focused, onTop, wide]);
+  useEffect(() => { setChosen((x) => (x?.playing ? { ...x, playing: false } : x)); }, [id, view, focused, onTop, roomy]);
   useClosedAfterLeaving('live', open, slide, setOpen, !focused);
   /** De tv-gids gaat terug naar de weergave waar je vandaan kwam */
   const before = useRef<LiveView>('list');
@@ -135,7 +146,7 @@ export default function LiveHome() {
 
   const current = (epgID?: string) => (epgID ? nowAndNext(library.epg[epgID], now).now : undefined);
   const gridWidth = width - Theme.pad * 2;
-  const perRow = isPad ? Math.max(2, Math.floor((gridWidth + GRID_GAP) / 200)) : 2;
+  const perRow = roomy ? (width >= 1300 ? 4 : wide ? 3 : 2) : 2;
   const cardWidth = (gridWidth - GRID_GAP * (perRow - 1)) / perRow;
   const list = view === 'list';
   const empty = !channels.length ? (
@@ -164,15 +175,18 @@ export default function LiveHome() {
     <FadeIn key={`${view}-${id}`} distance={12} style={{ flex: 1 }}>
       {empty ?? (list ? (
         <FlatList
-          key="list"
+          key={stage ? 'cards' : 'list'}
+          numColumns={stage ? 2 : 1}
+          columnWrapperStyle={stage ? { gap: CARD_GAP, paddingHorizontal: Theme.pad } : undefined}
           ref={channelList}
           data={channels}
           keyExtractor={(c, i) => `${c.id}-${i}`}
-          getItemLayout={(_, index) => ({ length: LIST_ROW, offset: LIST_ROW * index, index })}
+          getItemLayout={(_, index) => ({ length: stage ? CARD : LIST_ROW, offset: (stage ? CARD : LIST_ROW) * index, index })}
           contentContainerStyle={{ paddingBottom: Theme.tabBarSpace }}
           initialNumToRender={10}
           windowSize={7}
-          renderItem={({ item }) => <ChannelListRow channel={item} programme={current(item.epgID)} now={now} chosen={beside ? item.id === shown?.id : undefined} onPress={beside ? watch : undefined} />}
+          renderItem={({ item }) => (stage ? <View style={{ width: (gridWidth - CARD_GAP) / 2, height: CARD }}><ChannelListRow channel={item} programme={current(item.epgID)} now={now} chosen={item.id === shown?.id} onPress={watch} /></View>
+            : <ChannelListRow channel={item} programme={current(item.epgID)} now={now} />)}
         />
       ) : (
         <FlatList
@@ -185,7 +199,8 @@ export default function LiveHome() {
           contentContainerStyle={{ paddingTop: 10, paddingBottom: Theme.tabBarSpace }}
           initialNumToRender={10}
           windowSize={7}
-          renderItem={({ item }) => <ChannelGridCard channel={item} programme={current(item.epgID)} now={now} width={cardWidth} />}
+          renderItem={({ item }) => (tiles ? <View style={{ marginBottom: GRID_GAP }}><ChannelTile channel={item} programme={current(item.epgID)} now={now} width={cardWidth} playing={playing && item.id === shown?.id} onPress={watch} /></View>
+            : <ChannelGridCard channel={item} programme={current(item.epgID)} now={now} width={cardWidth} />)}
         />
       ))}
     </FadeIn>
@@ -193,17 +208,16 @@ export default function LiveHome() {
 
   return (
     <LiveScreen>
-      <LiveHeader title={title} open={open} aside={aside} onMenu={view === 'guide' ? undefined : menu} onBack={view === 'guide' ? back : undefined} onTitle={view === 'list' ? menu : undefined}
+      <LiveHeader title={title} bare={stage} open={open} aside={aside} onMenu={view === 'guide' && !roomy ? undefined : menu} onBack={view === 'guide' && !roomy ? back : undefined} onTitle={view === 'list' ? menu : undefined}
         view={view} onSearch={() => router.push('/live/search')} onView={setViewMenu} />
       <Rise style={{ flex: 1 }}>
-        {view === 'guide' ? empty ?? <Guide key={`${id}|${guideFrom}`} channels={channels} epg={library.epg} now={now} opened={opened} list={channelList} /> : (
-          <View style={{ flex: 1, overflow: 'hidden', flexDirection: 'row' }}>
-            <View style={{ flex: 1, paddingLeft: beside ? Theme.pad - 12 : 0 }}>{content}</View>
-            {beside ? <View style={{ width: INFO, marginLeft: 24, marginRight: Theme.pad }}><FadeIn key={shown.id} distance={12} style={{ flex: 1 }}><LiveInfo channel={shown} now={now} playing={playing} onOpen={openShown} /></FadeIn></View> : null}
-          </View>
+        {stage ? <View style={{ paddingTop: 4, paddingBottom: view === 'guide' ? 14 : 0 }}><LiveStage channel={shown} start={start} now={now} playing={playing} onPicture={() => watch(shown)} onWatch={openShown} /></View> : null}
+        {stage && view === 'list' ? <Text numberOfLines={1} accessibilityRole="header" style={{ color: '#fff', fontSize: 22, fontWeight: '700', marginTop: 20, marginBottom: 11, paddingHorizontal: Theme.pad }}>{title}</Text> : null}
+        {view === 'guide' ? empty ?? <Guide key={`${id}|${guideFrom}`} channels={channels} epg={library.epg} now={now} opened={opened} list={channelList} chosen={stage ? mark : undefined} onPick={stage ? pick : undefined} /> : (
+          <View style={{ flex: 1, overflow: 'hidden' }}>{content}</View>
         )}
       </Rise>
-      {view === 'guide' ? null : (
+      {view === 'guide' && !roomy ? null : (
         <SlidingPanel open={open} width={panel} progress={slide} onClose={close}>
           <FolderPanel groups={panelGroups} fixed={hasFavorites ? WITH_FAVORITES : BUTTONS} unit={UNIT} selected={id} onSelect={select} onMove={move} />
         </SlidingPanel>

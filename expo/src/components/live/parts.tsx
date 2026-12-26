@@ -78,8 +78,8 @@ function LiveTools({ view, onSearch, onView }: { view?: LiveView; onSearch?(): v
 export const LIVE_TOP = isPad ? 44 : 0;
 
 /** Kop: links de drie streepjes voor de mappen, in het midden de map, rechts zoeken en de weergave. */
-export function LiveHeader({ title, open, aside, view, right, onMenu, onBack, onTitle, onSearch, onView }: {
-  title: string; open?: boolean; /** De knoppen rechts schuiven opzij voor de balk met mappen */ aside?: Animated.AnimatedInterpolation<number>; view?: LiveView; right?: ReactNode;
+export function LiveHeader({ title, bare, open, aside, view, right, onMenu, onBack, onTitle, onSearch, onView }: {
+  title: string; /** Alleen de knoppen, zonder de naam van de map eronder */ bare?: boolean; open?: boolean; /** De knoppen rechts schuiven opzij voor de balk met mappen */ aside?: Animated.AnimatedInterpolation<number>; view?: LiveView; right?: ReactNode;
   onMenu?(): void; /** In plaats van de drie streepjes: terug */ onBack?(): void; onTitle?(): void; onSearch?(): void; onView?(anchor: MenuAnchor): void;
 }) {
   const insets = useSafeAreaInsets();
@@ -93,7 +93,7 @@ export function LiveHeader({ title, open, aside, view, right, onMenu, onBack, on
   const hide = { opacity: open ? 0 : 1, pointerEvents: open ? 'none' : 'auto' } as const;
   return (
     // Boven de balk met mappen, zodat de drie streepjes te zien blijven
-    <View pointerEvents="box-none" style={{ zIndex: 2, paddingTop: insets.top + 5, paddingHorizontal: Theme.pad, height: insets.top + LIVE_TOP + 58 }}>
+    <View pointerEvents="box-none" style={{ zIndex: 2, paddingTop: insets.top + 5, paddingHorizontal: Theme.pad, height: insets.top + (bare ? 0 : LIVE_TOP) + 58 }}>
       <View pointerEvents="box-none" style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {/* Even breed als de knoppen rechts, zodat de titel echt in het midden staat */}
         <View style={{ width: 90 }}>
@@ -109,7 +109,7 @@ export function LiveHeader({ title, open, aside, view, right, onMenu, onBack, on
           {right ?? <LiveTools view={view} onSearch={onSearch} onView={onView} />}
         </Animated.View>
       </View>
-      {isPad ? <View style={[{ height: LIVE_TOP, marginTop: 6, justifyContent: 'center', alignItems: 'flex-start' }, hide]} accessibilityElementsHidden={open}>{name}</View> : null}
+      {isPad && !bare ? <View style={[{ height: LIVE_TOP, marginTop: 6, justifyContent: 'center', alignItems: 'flex-start' }, hide]} accessibilityElementsHidden={open}>{name}</View> : null}
     </View>
   );
 }
@@ -174,16 +174,17 @@ function Bar({ value, height }: { value: number; height: number }) {
 export const LIST_ROW = 90;
 
 /** Zender in de lijst: de naam groot, met daaronder het programma van nu, de tijd en hoever het is. */
-export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now, chosen, onPress = playChannel }: { channel: Channel; programme?: Programme; now: number; /** Staat ernaast in beeld */ chosen?: boolean; onPress?(channel: Channel): void }) {
+export const ChannelListRow = memo(function ChannelListRow({ channel, programme, now, chosen, onPress = playChannel }: { channel: Channel; programme?: Programme; now: number; /** Als kaart, op een iPad: staat hij erboven in beeld? */ chosen?: boolean; onPress?(channel: Channel): void }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const frame = useRef<any>(null);
   const menu = useHoldMenu(frame);
   const { hideChannelNames } = usePrefs();
   const nameless = hideChannelNames && !!channel.logoURL;
+  const card = chosen === undefined ? undefined : [styles.card, chosen && { backgroundColor: 'rgba(255,255,255,0.2)' }];
   const content = (
     <>
       <ChannelLogo url={channel.logoURL} name={channel.name} width={58} height={44} />
-      <View style={styles.listText}>
+      <View style={[styles.listText, card && { height: 76, borderBottomWidth: 0 }]}>
         {programme ? (
           <>
             {nameless ? <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18.5, lineHeight: 24, fontWeight: '600' }}>{programme.title}</Text> : <ChannelName channel={channel} size={18.5} line={24} />}
@@ -205,10 +206,10 @@ export const ChannelListRow = memo(function ChannelListRow({ channel, programme,
   return (
     <>
       <Pressable ref={frame} onPress={() => onPress(channel)} onLongPress={menu.open} delayLongPress={350} accessibilityHint="Houd ingedrukt voor meer keuzes" accessibilityLabel={`${channel.name}${programme ? `, ${programme.title}` : ''}`}
-        style={({ pressed }) => [styles.listRow, chosen !== undefined && { paddingLeft: 12, borderRadius: 22, overflow: 'hidden' }, chosen && { backgroundColor: 'rgba(255,255,255,0.13)' }, pressed && { backgroundColor: 'rgba(255,255,255,0.07)' }, menu.anchor && { opacity: 0 }]}>
+        style={({ pressed }) => [styles.listRow, card, pressed && { backgroundColor: card ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.07)' }, menu.anchor && { opacity: 0 }]}>
         {content}
       </Pressable>
-      {menu.anchor ? <ChannelMenu anchor={menu.anchor} channel={channel} now={now} shrink={0.96} preview={<View style={styles.listRow}>{content}</View>} onClose={menu.close} /> : null}
+      {menu.anchor ? <ChannelMenu anchor={menu.anchor} channel={channel} now={now} shrink={0.96} preview={<View style={[styles.listRow, card]}>{content}</View>} onClose={menu.close} /> : null}
     </>
   );
 });
@@ -251,6 +252,7 @@ export function LiveEmpty({ icon, title, text }: { icon: keyof typeof Ionicons.g
 const styles = StyleSheet.create({
   half: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
   listRow: { height: LIST_ROW, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: isPad ? 22 : 14 },
+  card: { height: 76, paddingLeft: 14, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.08)' },
   listText: { flex: 1, height: LIST_ROW, justifyContent: 'center', paddingRight: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.13)' },
   time: { color: 'rgba(255,255,255,0.5)', fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
 });

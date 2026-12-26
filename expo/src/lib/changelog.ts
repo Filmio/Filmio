@@ -26,6 +26,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.115.0',
+    date: '2026-12-26',
+    title: 'A new Live for the iPad',
+    intro: 'The list, the TV guide and the grid each have a new layout on the iPad, with the channel you choose playing on the same page.',
+    added: [
+      { title: 'Channel at the top of the list and the TV guide', text: 'At the top left you see the logo, what is on, how long it still takes and a short description. At the top right the channel plays. Tap a channel once to watch it there, and tap it again, or press Kijken, for the full screen.' },
+      { title: 'Look ahead in the TV guide', text: 'Tap a programme that starts later and its details appear at the top, with a bell to be reminded of it. For what is on now, the bell shows the next programmes to choose from.' },
+      { title: 'Grid with pictures', text: 'Every channel is now a large tile with a picture of the programme that is on, the logo, the time and how far it is. Tap a tile and the channel plays inside it. When there is no picture, you see the logo.' },
+    ],
+    improved: [
+      { title: 'Channels as cards', text: 'In the list the channels are now cards in two columns, so you see more of them at once, also when you hold the iPad upright.' },
+      { title: 'Folders in the TV guide', text: 'The three stripes for your folders are now also there in the TV guide. You no longer have to go back to the list to choose another folder.' },
+      { title: 'Channel names in the TV guide', text: 'The name of the channel is now next to its logo.' },
+    ],
+  },
+  {
     version: '1.114.3',
     date: '2026-12-26',
     title: 'Ticks right away and a smooth next episode card',
