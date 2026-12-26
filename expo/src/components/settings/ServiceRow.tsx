@@ -38,7 +38,8 @@ export function ServiceRow({ service, title, status, dot, soon, onPress, last }:
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 66, paddingHorizontal: 18, paddingVertical: 8 }}>
         {/* Een vakje van lijnen, net als de andere iconen */}
         <View style={{ width: 26, height: 26, marginHorizontal: 0.5, borderRadius: 8, borderWidth: 1.7, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', opacity: soon ? 0.6 : 1 }}>
-          <Image source={line} style={{ width: 14, height: 14 }} contentFit="contain" />
+          {/* Het teken van Trakt heeft dunne lijnen en is daarom iets groter */}
+          <Image source={line} style={service === 'trakt' ? { width: 18, height: 18 } : { width: 14, height: 14 }} contentFit="contain" />
         </View>
         <View style={{ flex: 1, opacity: soon ? 0.6 : 1 }}>
           <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18 }}>{title ?? name}</Text>
