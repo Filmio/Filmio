@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.116.1',
+    date: '2026-12-26',
+    title: 'Subtitles: Automatisch or Uit',
+    intro: 'The choice for subtitles in Instellingen now has clearer names.',
+    improved: [
+      { title: 'Clearer choice for subtitles', text: 'Under Ondertiteling you now choose between Automatisch and Uit. Automatisch used to be called Films & series and works the same: films and series start with subtitles in the language you chose, when the file has them. Your choice stays as it was.' },
+    ],
+  },
+  {
     version: '1.116.0',
     date: '2026-12-26',
     title: 'Clearer settings and a livelier play button',
