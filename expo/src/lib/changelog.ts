@@ -26,6 +26,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.106.3',
+    date: '2026-12-26',
+    title: 'New Trakt icon',
+    intro: 'Trakt is easier to recognise in the settings.',
+    improved: [
+      { title: 'Trakt icon', text: 'Under Settings, Tracking, Trakt now shows its round logo with the check mark. It is white in the same outlined square as MDBList and Simkl, and a little larger, so it is easier to read.' },
+    ],
+  },
+  {
     version: '1.106.2', date: '2026-12-26', title: "Fewer choices for subtitles",
     intro: "The page where you choose how subtitles look is shorter, because the things you never need to change are gone.",
     improved: [
