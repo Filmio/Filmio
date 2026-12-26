@@ -329,7 +329,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     const libraryKey = library.contentKey;
     // Gekozen categorieën, in de volgorde van Bewerken
     const rows = inOrder(GENRE_ROWS, (r) => r.title, layout.order?.genres).filter((r) => (kind === 'all' || (kind === 'movie' ? r.movieGenre : r.tvGenre)) && layout.genres[r.title])
-        .map((r) => ({ id: `genre-${r.title}`, title: r.title, load: () => both((k) => resolveGenreRow(k, r, matcher, libraryKey, prefs.titleSort, genreVersion)) }));
+        .map((r) => ({ id: `genre-${r.title}`, title: r.title, load: () => both((k) => resolveGenreRow(k, r, matcher, libraryKey, genreVersion)) }));
     const found: Record<number, PosterItem[]> = {};
     // Rijen die nog laden, houden zolang hun vorige titels
     const merge = (prev: { id: string; items: PosterItem[] }[]) =>
@@ -341,11 +341,11 @@ function MediaPage({ kind }: { kind: HomeKind }) {
     }));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, library.snapshot.movies, library.showOutside, layout, prefs.titleSort, prefs.metaLang, genreVersion]);
+  }, [kind, library.snapshot.movies, library.showOutside, layout, prefs.metaLang, genreVersion]);
 
   // Rijen die je zelf aanzet bij Bewerken → Algemeen; ze laden pas als de rest van de pagina staat
   const [extras, setExtras] = useState<Extras>(saved?.extras ?? {});
-  // "Alleen uit mijn playlist" net aangezet: alles van daarbuiten meteen weg, ook als het opnieuw ophalen niet lukt
+  // "Alleen uit mijn bronnen" net aangezet: alles van daarbuiten meteen weg, ook als het opnieuw ophalen niet lukt
   const wasOutside = useRef(library.showOutside);
   useEffect(() => {
     const before = wasOutside.current;
@@ -462,7 +462,7 @@ function MediaPage({ kind }: { kind: HomeKind }) {
       const list = inOrder(services.list, (s) => s.id, layout?.order?.providers).filter((s) => layout?.providers[s.id] !== false).map((s) => ({ ...s, images: serviceDay[s.id] ? [serviceDay[s.id]] : s.images.slice(0, 1) }));
       if (!list.length) return;
       inShort.push(() => ({ title: 'Streamingdiensten', services: true, items: list.slice(0, 3).map((s) => ({ id: s.id, image: s.images[0], name: untitled.has(s.id) ? undefined : s.title })) }));
-      sections.push({ key: 'services', node: <ServiceRow heading="Streamingdiensten" services={list} live={active && onTop} onOpen={(s) => { services.titles(s.id).then((items) => router.push({ pathname: '/service', params: { key: stash({ id: s.id, title: s.title, kind, items } satisfies ServicePage) } })).catch(() => {}); }} /> });
+      sections.push({ key: 'services', node: <ServiceRow heading="Streamingdiensten" services={list} live={active && onTop} onOpen={(s) => router.push({ pathname: '/service', params: { key: stash({ id: s.id, title: s.title, kind } satisfies ServicePage) } })} /> });
     },
     trending: () => row('trending', 'Trending', trendingAll, () => trendingAll),
     recentMovies: () => { if (wantMovies) row('recentMovies', 'Recent toegevoegd · Films', recentMovies, () => recentMovies, 'Recent toegevoegd'); },

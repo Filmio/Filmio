@@ -70,6 +70,8 @@ function parseTMDB(json: Json, kind?: 'movie' | 'series'): TMDBItem | undefined 
     posterPath: J.str(json.poster_path),
     backdropPath: J.str(json.backdrop_path),
     voteAverage: J.num(json.vote_average) ?? 0,
+    votes: J.int(json.vote_count),
+    popularity: J.num(json.popularity),
     releaseDate: J.str(json.release_date) ?? J.str(json.first_air_date),
     genreIDs: (Array.isArray(json.genre_ids) ? (json.genre_ids as unknown[]).map(Number) : J.arr(json.genres).map((g) => J.int(J.obj(g)?.id) ?? 0)).filter((n) => n > 0),
   };
@@ -594,6 +596,23 @@ export async function discoverRaw(kind: 'movie' | 'series', params: Record<strin
 /** De zenders en diensten die een serie hebben gemaakt. */
 export const networksOf = (tvID: number): Promise<{ id: number; name: string }[]> =>
   daily(`zenders-${tvID}`, async () => J.arr((await get(`/tv/${tvID}`)).networks).flatMap((n) => { const o = J.obj(n); const id = J.int(o?.id); return id ? [{ id, name: J.str(o?.name) ?? '' }] : []; })).catch(() => []);
+
+/** Filmmaatschappijen met deze woorden in hun naam. */
+export const companiesNamed = (query: string): Promise<{ id: number; name: string }[]> =>
+  daily(`makers-${query}`, async () => (await Promise.all(['1', '2', '3'].map((page) => get('/search/company', { query, page })))).flatMap((json) => J.arr(json.results)).flatMap((r) => { const o = J.obj(r); const id = J.int(o?.id); return id ? [{ id, name: J.str(o?.name) ?? '' }] : []; }));
+
+/** Waar een film vandaan komt: het webadres, de makers en waar hij als eerste te zien was (voor zover TMDB het weet). */
+export async function filmOrigin(id: number): Promise<{ site: string; makers: string[]; first: string[] }> {
+  const json = await get(`/movie/${id}`, { append_to_response: 'release_dates' });
+  // 1 = première en 2 = een paar zalen: dat doen diensten ook met hun eigen films, dus die tellen niet
+  const shown = J.arr(J.obj(json.release_dates)?.results).flatMap((r) => J.arr(J.obj(r)?.release_dates)).flatMap((r) => { const o = J.obj(r); const at = Date.parse(J.str(o?.release_date) ?? ''); return o && at && (J.int(o.type) ?? 0) >= 3 ? [{ at, note: J.str(o.note) ?? '' }] : []; });
+  const start = Math.min(...shown.map((x) => x.at));
+  return {
+    site: J.str(json.homepage) ?? '',
+    makers: J.arr(json.production_companies).map((c) => J.str(J.obj(c)?.name)).filter((x): x is string => !!x),
+    first: shown.filter((x) => x.at - start < 3 * 864e5).map((x) => x.note).filter(Boolean),
+  };
+}
 
 /** Eén bladzijde met het aantal bladzijden erbij; geeft een fout als het niet lukt. */
 export async function discoverPage(kind: 'movie' | 'series', params: Record<string, string>): Promise<{ items: TMDBItem[]; pages: number }> {

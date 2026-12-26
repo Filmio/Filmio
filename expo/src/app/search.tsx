@@ -17,7 +17,6 @@ import { Theme } from '@/components/theme';
 import { Glass, openDetail, openList, PosterCard, setSearchOpen } from '@/components/ui';
 import { tileItems, SECTIONS, TILES, type TileDef, type TileResult } from '@/lib/discover';
 import { useLiveGroups } from '@/lib/live';
-import { getPrefs } from '@/lib/prefs';
 import { prepareSearch, tileImages, useSearchHome } from '@/lib/searchHome';
 import * as TMDB from '@/lib/tmdb';
 import type { Channel, Movie, PosterItem, Series, TMDBItem } from '@/lib/types';
@@ -90,7 +89,7 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
   // Zenders uit verborgen Live-mappen ook hier niet tonen
   const liveGroups = useLiveGroups(library.snapshot, library.playlists);
   const hiddenChannels = useMemo(() => new Set(liveGroups.flatMap((g) => g.folders.filter((f) => f.hidden).flatMap((f) => f.channels.map((c) => c.id)))), [liveGroups]);
-  // Staat "Alleen titels uit mijn playlist tonen" uit, dan zoekt hij ook daarbuiten
+  // Staat "Alleen uit mijn bronnen" uit, dan zoekt hij ook daarbuiten
   const [online, setOnline] = useState<{ q: string; items: TMDBItem[] }>({ q: '', items: [] });
   const { showOutside } = library;
   useEffect(() => {
@@ -235,7 +234,7 @@ export default function SearchScreen({ inTab }: { inTab?: boolean }) {
           </ScrollView>
 
           {counts.all === 0 ? (
-            <Text style={{ color: Theme.secondaryText, textAlign: 'center', marginTop: 50, fontSize: 16 }}>Niets gevonden{showOutside ? '' : ' in je playlist'} voor "{debounced}"</Text>
+            <Text style={{ color: Theme.secondaryText, textAlign: 'center', marginTop: 50, fontSize: 16 }}>Niets gevonden{showOutside ? '' : ' in je bronnen'} voor "{debounced}"</Text>
           ) : null}
 
           {best && (filter === 'all' || (filter === 'movies' && best.item.subject.movie) || (filter === 'series' && best.item.subject.series)) ? (
@@ -338,7 +337,7 @@ function SectionTitle({ icon, title }: { icon: string; title: string }) {
 function Tile({ def, result, imageURL, width }: { def: TileDef; result: TileResult; imageURL?: string; width: number }) {
   const height = width * 0.56;
   const library = useLibrary();
-  const open = () => openList(def.title, tileItems(def, result.items, library, getPrefs().titleSort));
+  const open = () => openList(def.title, tileItems(def, result.items, library));
   const titleStyle = def.style === 'serif'
     ? { fontFamily: 'Georgia', fontSize: 22, fontWeight: '700' as const, color: '#F6EBD2', textAlign: 'center' as const }
     : def.style === 'script'

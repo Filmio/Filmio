@@ -242,7 +242,7 @@ export default function DetailScreen() {
     const index = latest ? episodes.findIndex((e) => e.id === latest.id) : -1;
     if (!latest || index < 0) return undefined;
     if (isFinished(latest) && index + 1 < episodes.length) return { episode: episodes[index + 1], resuming: false };
-    return { episode: episodes[index], resuming: !isFinished(latest) };
+    return { episode: episodes[index], resuming: !isFinished(latest) && latest.position > 20 };
   })();
 
   const isWatched = userData.watched.has(itemID);

@@ -1,17 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
-import { startTransition, useEffect, useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PosterGrid } from '@/components/LibraryBrowser';
 import { BlurredBackdrop } from '@/components/MediaHome';
+import { Loader } from '@/components/Loader';
 import { Text } from '@/components/Text';
 import { Theme } from '@/components/theme';
 import { Glass, openList, PageHeader, PosterRow } from '@/components/ui';
-import { GENRE_ROWS } from '@/lib/discover';
-import { hasGenre } from '@/lib/genres';
-import { popularOf, type ServicePage, wholeOffer } from '@/lib/services';
-import { sortPosters } from '@/lib/sortTitles';
+import { ownTitles, type ServiceList, type ServicePage, serviceRows } from '@/lib/services';
+import { spreadRows } from '@/lib/spreadRows';
 import type { PosterItem } from '@/lib/types';
 import { normalize, tmdbBackdrop, unstash } from '@/lib/utils';
 import { useLibrary } from '@/state/AppState';
@@ -21,7 +20,7 @@ const LEAST = 4;
 /** Zoveel staan er in een rij; de pijl opent de hele lijst */
 const IN_ROW = 30;
 
-/** Streamingdienst met een eigen pagina: Populair, Nieuw toegevoegd, Hoogst gewaardeerd en een rij per genre. */
+/** Streamingdienst met een eigen pagina, met alleen wat de dienst zelf heeft uitgebracht: wat er nu populair is, wat er net is uitgekomen, de beste scores en een rij per genre. */
 export default function ServiceScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const [page] = useState(() => unstash<ServicePage>(key));
@@ -29,40 +28,28 @@ export default function ServiceScreen() {
   const library = useLibrary();
   /** Leeg = niet aan het zoeken */
   const [query, setQuery] = useState<string>();
-  const [popular, setPopular] = useState<PosterItem[]>([]);
-  const [titles, setTitles] = useState(page?.items ?? []);
-  // Staat "Alleen uit mijn playlist" uit, dan hoort hier alles wat de dienst heeft
-  useEffect(() => {
-    if (!page || !library.showOutside) return;
-    let alive = true;
-    wholeOffer(page, { ...library, categories: library.snapshot.categories }, library.contentKey).then((all) => { if (alive && all && all.length > page.items.length) startTransition(() => setTitles(all)); }).catch(() => {});
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+  const [titles, setTitles] = useState<PosterItem[]>([]);
+  /** Alles is opgezocht */
+  const [searched, setSearched] = useState(false);
   useEffect(() => {
     if (!page) return;
     let alive = true;
-    popularOf(page, library).then((list) => { if (alive) setPopular(list); }).catch(() => {});
+    ownTitles(page, library, () => alive, (list) => { if (alive) startTransition(() => setTitles(list)); }).catch(() => {}).finally(() => { if (alive) setSearched(true); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
-  const image = useMemo(() => tmdbBackdrop((popular.length ? popular : titles).find((p) => p.subject.tmdb?.backdropPath)?.subject.tmdb), [popular, titles]);
+  const image = useMemo(() => tmdbBackdrop(titles.find((p) => p.subject.tmdb?.backdropPath)?.subject.tmdb), [titles]);
 
+  const before = useRef<ServiceList[]>([]);
   const rows = useMemo(() => {
-    const inGenre = (g: (typeof GENRE_ROWS)[number]) => titles.filter((p) => {
-      const { movie, series, tmdb } = p.subject;
-      const own = movie ?? series;
-      const genre = movie ? g.movieGenre : g.tvGenre;
-      return !!genre && (!!tmdb?.genreIDs?.includes(genre) || (!!own && hasGenre(own, genre, g.keywords)));
-    });
-    return [
-      { title: `Populair op ${page?.title}`, all: popular },
-      { title: 'Nieuw toegevoegd', all: sortPosters(titles, 'recent', library) },
-      { title: 'Hoogst gewaardeerd', all: titles.filter((p) => (p.subject.tmdb?.voteAverage ?? 0) >= 7).sort((a, b) => b.subject.tmdb!.voteAverage - a.subject.tmdb!.voteAverage) },
-      ...GENRE_ROWS.map((g) => ({ title: g.title, all: inGenre(g) })),
-    ].filter((r) => r.all.length >= LEAST).map((r) => ({ ...r, shown: r.all.slice(0, IN_ROW) }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, titles, popular, library.contentKey]);
+    if (!page) return [];
+    // Heeft de dienst er maar een paar, dan staan ze toch op de pagina
+    const filled = serviceRows(page.kind, titles).filter((r) => r.items.length >= (r.id === 'popular' ? 1 : LEAST));
+    // Een titel staat maar in één genre; de rijen erboven mogen hem wel ook tonen
+    const genres = filled.filter((r) => r.id.startsWith('genre-'));
+    const spread = before.current = spreadRows(genres, [], before.current);
+    return filled.map((r) => ({ ...r, shown: (spread.find((x) => x.id === r.id)?.items ?? r.items).slice(0, IN_ROW) }));
+  }, [titles, page]);
 
   const hits = useMemo(() => {
     const q = normalize(query ?? '');
@@ -95,14 +82,15 @@ export default function ServiceScreen() {
       <BlurredBackdrop url={image} heroHeight={700} />
       <FlatList
         data={rows}
-        keyExtractor={(r) => r.title}
-        renderItem={({ item }) => <PosterRow title={item.title} items={item.shown} onSeeAll={() => openList(item.title, item.all)} />}
+        keyExtractor={(r) => r.id}
+        renderItem={({ item }) => <PosterRow title={item.title} items={item.shown} onSeeAll={() => openList(item.title, item.items)} />}
         ItemSeparatorComponent={() => <View style={{ height: 30 }} />}
         initialNumToRender={4}
         windowSize={5}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         ListHeaderComponent={header}
-        ListFooterComponent={page ? (
+        ListEmptyComponent={searched ? <Text style={{ color: Theme.secondaryText, fontSize: 16, textAlign: 'center', marginTop: 120, paddingHorizontal: 40 }}>{`Geen eigen titels van ${page?.title} gevonden`}</Text> : <Loader size={34} style={{ marginTop: 120 }} />}
+        ListFooterComponent={page && titles.length ? (
           <View style={{ alignItems: 'center', marginTop: 34 }}>
             <Pressable onPress={() => openList(page.title, titles)} accessibilityRole="button">
               <Glass style={{ paddingHorizontal: 24, height: 44, justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 16, fontWeight: '500' }}>{`Alle ${titles.length} titels`}</Text></Glass>

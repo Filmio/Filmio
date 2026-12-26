@@ -13,7 +13,7 @@ import { tmdbBackdrop } from './utils';
 const KEY = 'watchtivo.serviceDay';
 /** Zo lang komt een titel niet terug */
 const REST = 10;
-interface Face { day: string; url: string; /** Titels van de afgelopen dagen, die van vandaag voorop */ before: number[]; makers?: number[] }
+interface Face { day: string; url: string; /** Titels van de afgelopen dagen, die van vandaag voorop */ before: number[] }
 
 let faces: Record<string, Face> = {};
 const listeners = new Set<() => void>();
@@ -30,7 +30,7 @@ async function choose(id: string) {
   if (busy.has(id) || old?.day === day) return;
   busy.add(id);
   try {
-    const { titles, makers } = await serviceFaces(id, old?.makers);
+    const titles = await serviceFaces(id);
     // Staat een titel bij meer diensten, dan krijgt elke dienst toch een eigen beeld
     const taken = new Set(Object.values(faces).filter((f) => f.day === day).map((f) => f.before[0]));
     const free = titles.filter((x) => !old?.before.includes(x.id) && !taken.has(x.id)).slice(0, 14);
@@ -46,7 +46,7 @@ async function choose(id: string) {
     const url = first && tmdbBackdrop(first);
     if (!pick && url) pick = { title: first, url };
     if (!pick) return;
-    faces = { ...faces, [id]: { day, url: pick.url, before: [pick.title.id, ...(old?.before ?? [])].slice(0, REST), makers } };
+    faces = { ...faces, [id]: { day, url: pick.url, before: [pick.title.id, ...(old?.before ?? [])].slice(0, REST) } };
     AsyncStorage.setItem(KEY, JSON.stringify(faces)).catch(() => {});
     changed();
   } finally { busy.delete(id); }

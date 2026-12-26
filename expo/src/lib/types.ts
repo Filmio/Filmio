@@ -247,6 +247,8 @@ export interface TMDBItem {
   posterPath?: string;
   backdropPath?: string;
   voteAverage: number;
+  votes?: number;
+  popularity?: number;
   releaseDate?: string;
   genreIDs?: number[];
 }

@@ -26,6 +26,54 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.108.1',
+    date: '2026-12-26',
+    title: 'Everything a streaming service released',
+    intro: 'With Alleen uit mijn bronnen switched off, the page of a streaming service now shows its complete list of own films and series.',
+    improved: [
+      { title: 'The complete list', text: 'Turn off Alleen uit mijn bronnen under Settings, Synchroniseren, and open a streaming service. You now get every film and series the service released itself that the app can find, also titles that are not in your sources. Before, the app stopped after a few hundred films, and films that the service does not offer in the Netherlands at the moment were missing.' },
+      { title: 'Films appear sooner', text: 'Films the service made under its own name now show up right away when you open the page. Others are added while you look around, and are remembered for next time.' },
+    ],
+  },
+  {
+    version: '1.108.0',
+    date: '2026-12-26',
+    title: 'Streaming services with only their own titles',
+    intro: 'Open Netflix, Disney+ or another streaming service and you now see only the films and series that service released itself.',
+    improved: [
+      { title: 'Only titles from the service itself', text: 'On Films and Series, tap a tile under Streamingdiensten. Popular, new, top rated and every genre on that page now contain only films and series the service released itself. Before, the page also showed titles from other studios that happened to be available there, so the same film could turn up at several services.' },
+      { title: 'Search within a service', text: 'The search button at the top of a service page now looks through its own titles only as well.' },
+      { title: 'Services without own titles are hidden', text: 'If a service has no film or series of its own in what you can watch, its tile no longer appears. Because the app checks films one by one, the first time you open a service its films may appear a few at a time; after that they are remembered.' },
+    ],
+  },
+  {
+    version: '1.107.1',
+    date: '2026-12-26',
+    title: 'Everything shown with only a media server',
+    intro: 'Use Watchtivo with just a Jellyfin server? Then you now see all films and series straight away.',
+    improved: [
+      { title: 'On by itself with only a Jellyfin server', text: 'If a Jellyfin server is your only source, Films, Series and Search now also show titles that are not on your server, without you having to change anything. Add a playlist and the app shows only your own titles again. Once you set the switch yourself, your choice always stays.' },
+      { title: 'A clearer name', text: 'The switch under Settings, Synchroniseren is now called Alleen uit mijn bronnen instead of Alleen uit mijn playlist, because it also counts your media server.' },
+    ],
+  },
+  {
+    version: '1.107.0',
+    date: '2026-12-26',
+    title: 'Categories with titles you know',
+    intro: 'The categories on Films and Series and the pages of streaming services now start with what people are watching right now.',
+    improved: [
+      { title: 'Popular titles in every category', text: 'Action, Comedy, Drama and all other categories on Films and Series now begin with what is trending this week, followed by the most popular titles. Before, they began with whatever was last added to your playlist, and those were often films nobody knows. Only when a category has very few well-known titles do other titles from your playlist fill it up.' },
+      { title: 'New films on a streaming service', text: 'Open a streaming service on Films or Series. The row that used to be called Nieuw toegevoegd is now Nieuwe films or Nieuwe series, and shows titles that were really released recently, newest first. Before, it also showed old films that your provider had only just added.' },
+      { title: 'Better rows on a streaming service', text: 'The rest of that page is better too: what is popular now, the best rated titles, series made by the service itself, and a row for each genre with the most popular titles first.' },
+      { title: 'Inside or outside your playlist', text: 'With Alleen uit mijn playlist on (Settings, Synchroniseren), all these rows only show titles you can find in your playlist. Turn it off and they show everything.' },
+      { title: 'Genres in Search', text: 'Open a genre in Search and the best-known titles now come first there as well.' },
+    ],
+    fixed: [
+      { title: 'A series missing from Verder kijken', text: 'A series could say Hervat on its own page and still be missing from Verder kijken. This could happen when your progress is kept in sync with MDBList, Trakt or Simkl: a service counts an episode as finished a little earlier than Watchtivo and stops listing it, and the app took that to mean you had removed it. Now the app only removes a title when the service really knew where you were. Is a series still missing? Play it for half a minute and it is back.' },
+      { title: 'Hervat after only a few seconds', text: 'If you opened an episode for less than 20 seconds, the page said Hervat. It now simply says Afspelen, the same as for films.' },
+    ],
+  },
+  {
     version: '1.106.3',
     date: '2026-12-26',
     title: 'New Trakt icon',

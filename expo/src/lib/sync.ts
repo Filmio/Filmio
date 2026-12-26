@@ -28,6 +28,8 @@ interface Saved {
   playing?: string[]; seen?: string[];
   /** Wat de dienst de vorige keer op Verder kijken had staan, met de tijd erbij */
   shown?: Record<string, number>;
+  /** En hoe ver je daar toen was */
+  shownPercent?: Record<string, number>;
   /** Vorige keer opeens bijna alles weg: pas geloven als het de volgende keer nog zo is */
   vanished?: string[];
   /** Hier weggehaald en daar ook verwijderd, maar daar nog niet zien verdwijnen */
@@ -37,6 +39,8 @@ interface Saved {
   /** Zoveel favorieten passen er niet meer bij */
   over?: number;
   at?: number;
+  /** Toen begon het synchroniseren: wat je daarna keek, zat er nog niet bij */
+  began?: number;
 }
 export interface SyncStatus { profile?: string; on?: boolean; progress?: boolean; watched?: boolean; busy: boolean; error?: string; at?: number; missing?: string[]; over?: number }
 export interface RemotePosition extends Position { playback?: number; item: TMDBItem; season?: number; number?: number; minutes?: number }
@@ -125,7 +129,7 @@ export function createSync(service: SyncService, useLink: () => string) {
   async function setSync(profile: string, part: SyncPart, on: boolean) {
     const old = await load(profile);
     // Opnieuw aanzetten begint schoon: dan wordt er alleen aangevuld en niets verwijderd
-    await save(profile, { ...old, [part]: on, ...(part === 'on' ? { both: {}, sent: {}, dropped: [] } : part === 'progress' ? { playing: [], shown: {}, vanished: [], cleared: {} } : { seen: [] }) });
+    await save(profile, { ...old, [part]: on, ...(part === 'on' ? { both: {}, sent: {}, dropped: [] } : part === 'progress' ? { playing: [], shown: {}, shownPercent: {}, vanished: [], cleared: {} } : { seen: [] }) });
     if (status.profile === profile) show({ [part]: on, error: undefined });
     if (on) request();
   }
@@ -246,10 +250,10 @@ export function createSync(service: SyncService, useLink: () => string) {
             const local = new Map([...known].filter(([, p]) => p.position > 20 && !p.dismissed && !isFinished(p)).map(([k, p]) => [k, { percent: (p.position / p.duration) * 100, at: p.updatedAt }]));
             const remote = await service.fetchPlaying(key);
             if (!same()) return;
-            const since = saved.at ?? 0;
+            const since = saved.began ?? saved.at ?? 0;
             const removed = new Map(Object.entries(saved.cleared ?? {}));
             for (const [k, p] of known) if (p.dismissed) removed.set(k, p.dismissedAt ?? Math.max(p.updatedAt, since) + 60_000);
-            const plan = planProgress({ local, remote, before: new Set(saved.playing), shown: saved.shown ?? {}, removed, since, keeps: service.keeps });
+            const plan = planProgress({ local, remote, before: new Set(saved.playing), shown: saved.shown ?? {}, shownPercent: saved.shownPercent, removed, since, keeps: service.keeps });
             // Opeens een heleboel tegelijk weg is eerder een storing: dan eerst nog een keer kijken
             const sure = plan.drop.length < 5 || plan.drop.every((k) => saved.vanished?.includes(k));
             next.vanished = sure ? [] : plan.drop;
@@ -299,6 +303,7 @@ export function createSync(service: SyncService, useLink: () => string) {
             next.cleared = Object.fromEntries(plan.clear.map((k) => [k, removed.get(k) ?? started]));
             const kept = sure ? [] : plan.drop;
             next.shown = Object.fromEntries([...[...remote].filter(([k]) => local.has(k) || done.has(k)).map(([k, r]) => [k, r.at] as const), ...kept.map((k) => [k, saved.shown![k]] as const)]);
+            next.shownPercent = Object.fromEntries([...[...remote].filter(([k]) => k in next.shown!).map(([k, r]) => [k, r.percent] as const), ...kept.map((k) => [k, saved.shownPercent![k]] as const)]);
             next.playing = [...new Set([...local.keys(), ...done])].filter((k) => !dropped.has(k) && !push.slice(40).includes(k));
           }
 
@@ -337,7 +342,7 @@ export function createSync(service: SyncService, useLink: () => string) {
         // Tijdens het synchroniseren kan er een schakelaar zijn omgezet: die keuze blijft staan
         const { on, progress, watched } = await load(profile);
         if (!same()) return;
-        await save(profile, { ...next, on, progress, watched, at: Date.now() });
+        await save(profile, { ...next, on, progress, watched, at: Date.now(), began: started });
         if (rest) { dirty.current = false; seenActivity.current = now; fullAt.current = Date.now(); }
         show({ at: Date.now(), error: undefined, missing: next.missing, over: next.over });
         // Net iets doorgegeven: even later nakijken of het er echt staat. Pas dan telt een wijziging op de website weer als nieuw

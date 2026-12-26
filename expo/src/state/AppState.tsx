@@ -88,7 +88,7 @@ interface LibraryValue {
   /** Alleen de tv-gids opnieuw ophalen (met voortgangsmelding). */
   refreshEPG(): Promise<void>;
   categories(kind: MediaKind): MediaCategory[];
-  /** Hoort bij een titel uit je playlists. Staat "Alleen titels uit mijn playlist tonen" uit, dan ook titels die er niet in staan (outside) */
+  /** Hoort bij een titel uit je playlists. Staat "Alleen uit mijn bronnen" uit, dan ook titels die er niet in staan (outside) */
   matchMovie(t: TMDBItem): Movie | undefined;
   matchSeries(t: TMDBItem): Series | undefined;
   /** Alleen wat echt in een playlist staat */
@@ -269,7 +269,10 @@ function LibraryProvider({ children }: { children: ReactNode }) {
 
   // Samengevoegde bibliotheek: alleen ingeschakelde accounts, met hun Live tv / Films en series-keuze.
   const hiddenMedia = useHiddenMedia();
-  const showOutside = !usePref('onlyPlaylist');
+  // Gebruik je alleen een mediaserver, dan is er geen playlist om je aan te houden: zonder eigen keuze staat dan alles aan
+  const onlyOwn = usePref('onlyPlaylist');
+  const ownChoice = usePref('onlyPlaylistSet');
+  const showOutside = !onlyOwn || (!ownChoice && visiblePlaylists.length > 0 && visiblePlaylists.every((p) => p.kind === 'jellyfin'));
   const [outside, setOutside] = useState<Outside>({ movies: [], series: [] });
   const hideAnime = usePref('hideAnime');
   const hideAdult = usePref('hideAdult');
