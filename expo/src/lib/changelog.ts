@@ -26,6 +26,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.108.0',
+    date: '2026-12-26',
+    title: 'Streaming services with only their own titles',
+    intro: 'Open Netflix, Disney+ or another streaming service and you now see only the films and series that service released itself.',
+    improved: [
+      { title: 'Only titles from the service itself', text: 'On Films and Series, tap a tile under Streamingdiensten. Popular, new, top rated and every genre on that page now contain only films and series the service released itself. Before, the page also showed titles from other studios that happened to be available there, so the same film could turn up at several services.' },
+      { title: 'Search within a service', text: 'The search button at the top of a service page now looks through its own titles only as well.' },
+      { title: 'Services without own titles are hidden', text: 'If a service has no film or series of its own in what you can watch, its tile no longer appears. Because the app checks films one by one, the first time you open a service its films may appear a few at a time; after that they are remembered.' },
+    ],
+  },
+  {
     version: '1.107.1',
     date: '2026-12-26',
     title: 'Everything shown with only a media server',
