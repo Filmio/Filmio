@@ -4,7 +4,7 @@ import { useLibrary } from '@/state/AppState';
 import { buildRow, GENRE_ROWS, type Matcher, runLimited, toPosters } from './discover';
 import { loadCatalogue, readSaved, writeSaved } from './catalogue';
 import { cachedHome, saveHome } from './homeCache';
-import { discoverRaw, filmOrigin, networksOf, providerIDs } from './tmdb';
+import { companiesNamed, discoverRaw, filmOrigin, networksOf, providerIDs } from './tmdb';
 import type { PosterItem, TMDBItem } from './types';
 import { tmdbImage } from './utils';
 
@@ -18,6 +18,8 @@ interface Known {
   makes?: string;
   /** Zo heten de makers en het webadres van eigen titels, als dat anders is dan de map */
   made?: RegExp;
+  /** Woorden om de makers van de films mee op te zoeken; anders de naam van de dienst */
+  seek?: string[];
   region?: string;
   /** Hier te krijgen: ook zonder eigen map herkennen, aan de titels */
   here?: boolean;
@@ -26,15 +28,15 @@ interface Known {
 /** Diensten die de app kan herkennen. Wat er in je playlist staat, bepaalt welke je ziet. */
 const SERVICES: Known[] = [
   { id: 'netflix', title: 'Netflix', folder: /netflix|\bnf\b/i, ids: '8', makes: '213', made: /netflix/i, here: true },
-  { id: 'prime', title: 'Prime Video', folder: /\bprime\b|amazon/i, ids: '119', makes: '1024', made: /amazon|prime ?video/i, here: true },
-  { id: 'disney', title: 'Disney+', folder: /disney/i, ids: '337', makes: '2739', made: /disney|pixar|marvel studios|lucasfilm/i, here: true },
-  { id: 'apple', title: 'Apple TV+', folder: /apple ?tv|\bapple\b/i, ids: '350', makes: '2552', made: /apple (tv|original|studios)|tv\.apple/i, here: true },
-  { id: 'hbo', title: 'HBO Max', folder: /\bhbo\b|(?<!vrt ?)\bmax\b/i, ids: '1899', makes: '49|3186', made: /\bhbo|\bmax\.com/i, here: true },
+  { id: 'prime', title: 'Prime Video', folder: /\bprime\b|amazon/i, ids: '119', makes: '1024', made: /amazon|prime ?video/i, seek: ['Amazon', 'Prime Video'], here: true },
+  { id: 'disney', title: 'Disney+', folder: /disney/i, ids: '337', makes: '2739', made: /disney|pixar|marvel studios|lucasfilm/i, seek: ['Disney', 'Pixar', 'Marvel Studios', 'Lucasfilm'], here: true },
+  { id: 'apple', title: 'Apple TV+', folder: /apple ?tv|\bapple\b/i, ids: '350', makes: '2552', made: /apple (tv|original|studios)|tv\.apple/i, seek: ['Apple'], here: true },
+  { id: 'hbo', title: 'HBO Max', folder: /\bhbo\b|(?<!vrt ?)\bmax\b/i, ids: '1899', makes: '49|3186', made: /\bhbo|\bmax\.com/i, seek: ['HBO'], here: true },
   { id: 'videoland', title: 'Videoland', folder: /videoland/i, name: /^videoland/i, here: true },
   { id: 'viaplay', title: 'Viaplay', folder: /viaplay/i, name: /^viaplay$/i, here: true },
   { id: 'skyshowtime', title: 'SkyShowtime', folder: /sky ?showtime/i, ids: '1773', here: true },
   { id: 'paramount', title: 'Paramount+', folder: /paramount/i, ids: '531|2303|2616|582', here: true },
-  { id: 'npo', title: 'NPO Start', folder: /\bnpo\b/i, name: /^npo\b/i, made: /\bnpo/i, here: true },
+  { id: 'npo', title: 'NPO Start', folder: /\bnpo\b/i, name: /^npo\b/i, made: /\bnpo/i, seek: ['NPO'], here: true },
   { id: 'nlziet', title: 'NLZIET', folder: /nl ?ziet/i, name: /^nlziet/i, here: true },
   { id: 'discovery', title: 'Discovery+', folder: /discovery/i, name: /^discovery ?(\+|plus)$/i, here: true },
   { id: 'crunchyroll', title: 'Crunchyroll', folder: /crunchy ?roll/i, name: /^crunchyroll$/i, here: true },
@@ -106,6 +108,13 @@ function makersOf(s: Known): Promise<string> {
   return known;
 }
 
+/** Films die de dienst onder eigen naam heeft gemaakt, ook als ze hier nu niet bij de dienst staan. */
+async function madeBy(s: Known): Promise<{ with_companies: string } | undefined> {
+  const words = s.seek ?? [s.title.replace(/\+$/, '')];
+  const found = (await Promise.all(words.map((w) => companiesNamed(w).catch(() => [])))).flat().filter((c) => isOf(s, c.name));
+  return found.length ? { with_companies: [...new Set(found.map((c) => c.id))].join('|') } : undefined;
+}
+
 /**
  * Van films weet TMDB niet bij welke dienst ze horen. Wel per film: het webadres, wie hem maakte en waar hij als eerste uitkwam.
  * Het antwoord verandert niet meer en blijft dus bewaard: 1 = van de dienst zelf.
@@ -130,9 +139,7 @@ async function check(s: Known, films: TMDBItem[], /** Gaat door zolang dit waar 
   if (count) writeSaved(`eigen-${s.id}`, known);
 }
 
-/** Zoveel films worden er hooguit nagekeken als je een dienst opent; de rest een volgende keer */
-const CHECKS = 600;
-/** Eigen films of series van een dienst, de populairste voorop. onMore komt telkens als er weer iets bij is gekomen. */
+/** Alle eigen films of series van een dienst, de populairste voorop. onMore komt telkens als er weer iets bij is gekomen. */
 async function originals(kind: 'movie' | 'series', s: Known, m: Match, on: () => boolean, onMore: (list: TMDBItem[]) => void): Promise<void> {
   if (kind === 'series') {
     const by = await makersOf(s);
@@ -142,22 +149,28 @@ async function originals(kind: 'movie' | 'series', s: Known, m: Match, on: () =>
     if (all && on()) onMore(all);
     return;
   }
-  const ids = await numbersOf('movie', s);
-  if (!ids) return;
   const known = await verdictsOf(s);
+  const own = new Map<number, TMDBItem>();
+  const tell = () => { if (on()) onMore([...own.values()].sort((x, y) => (y.popularity ?? 0) - (x.popularity ?? 0))); };
+  const put = (list: TMDBItem[]) => { for (const x of list) own.set(x.id, x); tell(); };
+  /** Films uit het aanbod: alleen die van de dienst zelf */
   const look = async (list: TMDBItem[]) => {
     const mine = list.filter((x) => m.matchMovie(x));
-    const tell = () => { if (on()) onMore(mine.filter((x) => known[x.id] === 1)); };
-    let last = 0;
-    tell();
-    let left = CHECKS;
-    await check(s, mine.filter((x) => known[x.id] === undefined && left-- > 0), on, () => { if (Date.now() - last > 500) { last = Date.now(); tell(); } });
-    tell();
+    const sure = () => put(mine.filter((x) => known[x.id] === 1));
+    let last = Date.now();
+    sure();
+    await check(s, mine.filter((x) => !own.has(x.id)), on, () => { if (Date.now() - last > (own.size > 400 ? 4000 : 800)) { last = Date.now(); sure(); } });
+    sure();
   };
-  await look(await pagesOf('movie', 5, offerOf(s, ids)));
-  // Daarna het hele aanbod: ook minder bekende films uit je playlist
-  const all = on() ? await loadCatalogue(`${s.id}-movie`, 'movie', offerOf(s, ids)) : undefined;
-  if (all && on()) await look(all);
+  const by = await madeBy(s);
+  if (by) put(await pagesOf('movie', 5, by));
+  const ids = await numbersOf('movie', s);
+  if (ids) await look(await pagesOf('movie', 5, offerOf(s, ids)));
+  // Daarna alles: ook minder bekende films. Wat is nagekeken blijft bewaard, dus dit duurt maar één keer
+  const made = by && on() ? await loadCatalogue(`${s.id}-makers`, 'movie', by) : undefined;
+  if (made) put(made);
+  const offer = ids && on() ? await loadCatalogue(`${s.id}-films`, 'movie', offerOf(s, ids)) : undefined;
+  if (offer && on()) await look(offer);
 }
 
 /** Zoveel films worden er nagekeken om te weten of een dienst zelf iets uitbrengt */
@@ -171,6 +184,9 @@ async function titlesOf(kind: 'movie' | 'series', s: Known, m: Matcher, libraryK
     const own = by ? toPosters(await pagesOf('series', 3, { with_networks: by }), m) : [];
     return folder || own.length >= ENOUGH ? own : [];
   }
+  const by = await madeBy(s);
+  const made = by ? toPosters(await pagesOf('movie', 3, by), m) : [];
+  if (made.length && (folder || made.length >= ENOUGH)) return made;
   const ids = await numbersOf(kind, s);
   if (!ids) return [];
   const offer = await buildRow(kind, `service-${s.id}`, offerOf(s, ids), () => false, m, libraryKey, 'rating');
@@ -180,7 +196,7 @@ async function titlesOf(kind: 'movie' | 'series', s: Known, m: Matcher, libraryK
   const own = () => films.filter((x) => known[x.id] === 1);
   let left = TRY;
   if (!own().length) await check(s, films.filter((x) => known[x.id] === undefined && left-- > 0), () => !own().length, () => {});
-  return toPosters(own(), m);
+  return [...made, ...toPosters(own(), m)];
 }
 
 export interface ServicePage { id: string; title: string; kind: Kind }

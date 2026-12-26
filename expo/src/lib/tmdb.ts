@@ -71,6 +71,7 @@ function parseTMDB(json: Json, kind?: 'movie' | 'series'): TMDBItem | undefined 
     backdropPath: J.str(json.backdrop_path),
     voteAverage: J.num(json.vote_average) ?? 0,
     votes: J.int(json.vote_count),
+    popularity: J.num(json.popularity),
     releaseDate: J.str(json.release_date) ?? J.str(json.first_air_date),
     genreIDs: (Array.isArray(json.genre_ids) ? (json.genre_ids as unknown[]).map(Number) : J.arr(json.genres).map((g) => J.int(J.obj(g)?.id) ?? 0)).filter((n) => n > 0),
   };
@@ -595,6 +596,10 @@ export async function discoverRaw(kind: 'movie' | 'series', params: Record<strin
 /** De zenders en diensten die een serie hebben gemaakt. */
 export const networksOf = (tvID: number): Promise<{ id: number; name: string }[]> =>
   daily(`zenders-${tvID}`, async () => J.arr((await get(`/tv/${tvID}`)).networks).flatMap((n) => { const o = J.obj(n); const id = J.int(o?.id); return id ? [{ id, name: J.str(o?.name) ?? '' }] : []; })).catch(() => []);
+
+/** Filmmaatschappijen met deze woorden in hun naam. */
+export const companiesNamed = (query: string): Promise<{ id: number; name: string }[]> =>
+  daily(`makers-${query}`, async () => (await Promise.all(['1', '2', '3'].map((page) => get('/search/company', { query, page })))).flatMap((json) => J.arr(json.results)).flatMap((r) => { const o = J.obj(r); const id = J.int(o?.id); return id ? [{ id, name: J.str(o?.name) ?? '' }] : []; }));
 
 /** Waar een film vandaan komt: het webadres, de makers en waar hij als eerste te zien was (voor zover TMDB het weet). */
 export async function filmOrigin(id: number): Promise<{ site: string; makers: string[]; first: string[] }> {

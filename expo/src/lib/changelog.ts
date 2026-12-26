@@ -26,6 +26,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.108.1',
+    date: '2026-12-26',
+    title: 'Everything a streaming service released',
+    intro: 'With Alleen uit mijn bronnen switched off, the page of a streaming service now shows its complete list of own films and series.',
+    improved: [
+      { title: 'The complete list', text: 'Turn off Alleen uit mijn bronnen under Settings, Synchroniseren, and open a streaming service. You now get every film and series the service released itself that the app can find, also titles that are not in your sources. Before, the app stopped after a few hundred films, and films that the service does not offer in the Netherlands at the moment were missing.' },
+      { title: 'Films appear sooner', text: 'Films the service made under its own name now show up right away when you open the page. Others are added while you look around, and are remembered for next time.' },
+    ],
+  },
+  {
     version: '1.108.0',
     date: '2026-12-26',
     title: 'Streaming services with only their own titles',

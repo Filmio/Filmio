@@ -248,6 +248,7 @@ export interface TMDBItem {
   backdropPath?: string;
   voteAverage: number;
   votes?: number;
+  popularity?: number;
   releaseDate?: string;
   genreIDs?: number[];
 }
